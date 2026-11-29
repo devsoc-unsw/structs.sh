@@ -7,10 +7,12 @@ import { scoreRun, tryScoreOf } from './templates';
 /** A try scored and saved when Run was pressed, waiting to be shown when its run ends. */
 export type HeldTry = { score: TryScore; tries: SavedTry[]; outcome: PersistOutcome };
 
+type HeldSlot = { status: 'idle' } | { status: 'pending'; runId: number; result: Promise<HeldTry> };
+
 /**
  * Pressing Run uses the try: `hold` scores and saves it at once, so a reload mid-run can't
- * hand it back. `held` gives what the save did, for the page to show once the run ends; it
- * rejects when the try couldn't be scored, and then nothing was saved.
+ * hand it back. `held(runId)` gives what the save did for the page to show once the run ends
+ * (rejecting when no matching try was held), and `releaseHeld(runId)` clears the slot.
  */
 export const useHeldTry = (
   challenge: Challenge,
@@ -18,9 +20,9 @@ export const useHeldTry = (
   savedTries: RefObject<SavedTry[]>,
   onRecordTries: (tries: SavedTry[]) => Promise<PersistOutcome>
 ) => {
-  const pending = useRef<Promise<HeldTry> | null>(null);
+  const slot = useRef<HeldSlot>({ status: 'idle' });
 
-  const hold = (input: PlayInput): Promise<HeldTry> => {
+  const hold = (runId: number, input: PlayInput): Promise<HeldTry> => {
     const before = savedTries.current;
     const next = scoreRun(challenge, input).then(async (evaluation) => {
       const score = tryScoreOf(challenge, evaluation);
@@ -29,21 +31,29 @@ export const useHeldTry = (
     });
     // Reported when the run ends; until then a failed score must not count as unhandled.
     next.catch(() => {});
-    pending.current = next;
+    slot.current = { status: 'pending', runId, result: next };
     return next;
   };
 
-  /** Shows `result` at this run's end: a try another tab ran, scored and saved. */
-  const follow = (result: Promise<HeldTry>) => {
+  /** Shows `result` at `runId`'s end: a try another tab ran, scored and saved. */
+  const follow = (runId: number, result: Promise<HeldTry>) => {
     result.catch(() => {});
-    pending.current = result;
+    slot.current = { status: 'pending', runId, result };
   };
 
   const held = useCallback(
-    (): Promise<HeldTry> =>
-      pending.current ?? Promise.reject(new Error('No try was held for this run.')),
+    (runId: number): Promise<HeldTry> =>
+      slot.current.status === 'pending' && slot.current.runId === runId
+        ? slot.current.result
+        : Promise.reject(new Error(`No try was held for run ${runId}.`)),
     []
   );
 
-  return { hold, follow, held };
+  const releaseHeld = useCallback((runId: number) => {
+    if (slot.current.status === 'pending' && slot.current.runId === runId) {
+      slot.current = { status: 'idle' };
+    }
+  }, []);
+
+  return { hold, follow, held, releaseHeld };
 };

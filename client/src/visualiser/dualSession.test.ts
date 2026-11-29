@@ -221,4 +221,46 @@ describe('DualSession shared timeline', () => {
     left.dispose();
     right.dispose();
   });
+
+  it('stops the shared clock and resets to paused idle when a child stage reloads data', () => {
+    const [leftTarget, rightTarget] = mountTargets(['left-reload', 'right-reload']);
+    const left = new VisualiserSession(leftTarget);
+    const right = new VisualiserSession(rightTarget);
+    const dual = new DualSession(left, right);
+    const notifications: string[] = [];
+    const unsubscribe = dual.subscribe(() => notifications.push(dual.getSnapshot().playback));
+
+    left.attach(sorting.title, canvasThemes.light, [5, 3, 8, 1], undefined, true);
+    right.attach(sorting.title, canvasThemes.light, [5, 3, 8, 1], undefined, true);
+    dual.run('insertion', 'merge');
+    vi.advanceTimersByTime(64);
+    expect(dual.getSnapshot().playback, 'dual run should be playing before child reload').toBe(
+      'playing'
+    );
+
+    left.loadData([1, 2, 3, 4], canvasThemes.light, true);
+    expect(
+      dual.getSnapshot().playback,
+      'reloading one stage mid-run must stop playback and report paused'
+    ).toBe('paused');
+    expect(
+      dual.getSnapshot().progress,
+      'reloading one stage mid-run must reset shared progress to 0'
+    ).toBe(0);
+    expect(
+      notifications.at(-1),
+      'subscriber should be notified synchronously when child reload stops the dual run'
+    ).toBe('paused');
+
+    vi.advanceTimersByTime(500);
+    expect(
+      dual.getSnapshot().progress,
+      'cancelled shared clock must not advance progress after child reload'
+    ).toBe(0);
+
+    unsubscribe();
+    dual.dispose();
+    left.dispose();
+    right.dispose();
+  });
 });

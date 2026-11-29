@@ -5,12 +5,19 @@ import { MAX_TRIES, PlayEvent, PlayInput, PlayState } from './playMachine';
 import { valuesForInput } from './templates';
 import { HeldTry, useHeldTry } from './useHeldTry';
 
+/** External history detected from another tab waiting to be applied once no run is active. */
+export type ExternalSync = { status: 'idle' } | { status: 'pending'; tries: SavedTry[] };
+
+type SaveStatus = 'ok' | 'failed';
+
 /** What the page gives `Play` to resume, save, and sync today's tries. */
 export type SavedTriesProps = {
   /** Tries saved from an earlier visit today, resumed on load. */
   initialTries: SavedTry[];
-  /** Bumps when another tab updates saved history via the storage event. */
-  storageRevision: number;
+  /** Tries updated from storage outside this tab, applied once the run is idle. */
+  externalSync: ExternalSync;
+  /** Marks a pending `externalSync` as handled. */
+  onAcknowledgeSync: () => void;
   /** Saves every try so far under a cross-tab lock and reports the persistence outcome. */
   onRecordTries: (tries: SavedTry[]) => Promise<PersistOutcome>;
   /** Called when a try saved at Run is shown at its run's end, so the page catches up. */
@@ -30,7 +37,7 @@ type SavedTriesOptions = SavedTriesProps & {
 /**
  * Keeps the tries `Play` shows in step with what is saved. `hold` saves a try when Run is
  * pressed; its run's end shows what the save did. Tries another tab saved are shown once no
- * run is playing. `saveFailed` is set while the latest try couldn't be saved.
+ * run is playing. `saveFailed` is true while the latest try couldn't be saved.
  */
 export const useSavedTries = ({
   challenge,
@@ -38,18 +45,18 @@ export const useSavedTries = ({
   dispatch,
   draw,
   initialTries,
-  storageRevision,
+  externalSync,
+  onAcknowledgeSync,
   onRecordTries,
   onTriesShown,
   onRestoreInput,
 }: SavedTriesOptions) => {
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('ok');
   const savedTries = useRef(initialTries);
-  const appliedRevision = useRef(storageRevision);
 
   const applySynced = useEffectEvent((tries: SavedTry[]) => {
     savedTries.current = tries;
-    setSaveFailed(false);
+    setSaveStatus('ok');
     if (tries.length >= MAX_TRIES) {
       const finalInput = tries.at(-1)?.input;
       if (finalInput) {
@@ -60,12 +67,12 @@ export const useSavedTries = ({
     dispatch({ type: 'synced', scores: tries.map((saved) => saved.score) });
   });
 
-  const { hold, follow, held } = useHeldTry(challenge, savedTries, onRecordTries);
+  const { hold, follow, held, releaseHeld } = useHeldTry(challenge, savedTries, onRecordTries);
   const showHeld = useEffectEvent(({ score, tries, outcome }: HeldTry) => {
     if (outcome.status === 'synced') {
       applySynced(outcome.tries);
     } else {
-      setSaveFailed(outcome.status === 'failed');
+      setSaveStatus(outcome.status === 'failed' ? 'failed' : 'ok');
       savedTries.current = outcome.status === 'saved' ? outcome.tries : tries;
       dispatch({ type: 'scored', score });
     }
@@ -73,32 +80,39 @@ export const useSavedTries = ({
   });
 
   useEffect(() => {
-    if (storageRevision === appliedRevision.current) return;
+    if (externalSync.status !== 'pending') return;
     if (play.stage === 'running' || play.stage === 'scoring') return;
-    appliedRevision.current = storageRevision;
-    if (sameTries(initialTries, savedTries.current)) {
-      setSaveFailed(false);
+    onAcknowledgeSync();
+    if (sameTries(externalSync.tries, savedTries.current)) {
+      setSaveStatus('ok');
       return;
     }
-    if (initialTries.length > 0 && extendsExisting(initialTries, savedTries.current)) return;
-    applySynced(initialTries);
-  }, [initialTries, play.stage, storageRevision]);
+    if (externalSync.tries.length > 0 && extendsExisting(externalSync.tries, savedTries.current)) {
+      return;
+    }
+    applySynced(externalSync.tries);
+  }, [externalSync, play.stage, onAcknowledgeSync]);
 
   useEffect(() => {
     if (play.stage !== 'scoring') return undefined;
+    const { runId } = play;
     let cancelled = false;
-    held()
+    held(runId)
       .then((result) => {
-        if (!cancelled) showHeld(result);
+        if (cancelled) return;
+        releaseHeld(runId);
+        showHeld(result);
       })
       .catch((error) => {
         console.error(error);
-        if (!cancelled) dispatch({ type: 'score-failed' });
+        if (cancelled) return;
+        releaseHeld(runId);
+        dispatch({ type: 'score-failed' });
       });
     return () => {
       cancelled = true;
     };
-  }, [play, held, dispatch]);
+  }, [play, held, releaseHeld, dispatch]);
 
-  return { saveFailed, hold, follow };
+  return { saveFailed: saveStatus === 'failed', hold, follow };
 };

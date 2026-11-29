@@ -1,5 +1,5 @@
 import '@fontsource-variable/fredoka';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import logo from '@/assets/img/structs.png';
 import hero from '@/landing/HeroSection.module.css';
@@ -18,21 +18,23 @@ import {
   loadHistory,
   type PersistOutcome,
   persistChallengeTriesLocked,
-  sameTries,
   SavedTry,
   savedTriesForChallenge,
   streakForChallenge,
 } from './history';
+import { historyReducer, initHistoryState } from './historyState';
 import type { ArrayChallenge, Challenge, IndexDriftChallenge } from './challenge';
 import type { PlayInput } from './playMachine';
 import { stagePlanFor } from './templates';
 import { useChallenge } from './useChallenge';
+import type { ExternalSync } from './useSavedTries';
 import styles from './Daily.module.css';
 
 /** What `Play` needs to resume today's tries and save new ones. */
 type Progress = {
   initialTries: SavedTry[];
-  storageRevision: number;
+  externalSync: ExternalSync;
+  onAcknowledgeSync: () => void;
   streak?: number;
   /** Saves tries at Run; the page (streak badge, tries) catches up when `onTriesShown` runs at run end. */
   onRecordTries: (tries: SavedTry[]) => Promise<PersistOutcome>;
@@ -129,37 +131,47 @@ const IndexDriftView = ({ challenge, theme, progress }: ViewProps<IndexDriftChal
 };
 
 const ChallengeView = ({ challenge, theme }: { challenge: Challenge; theme: Theme }) => {
-  const [history, setHistory] = useState(() => loadHistory());
-  const [storageRevision, setStorageRevision] = useState(0);
-  const persistedTries = useRef(savedTriesForChallenge(history, challenge));
+  const [historyState, dispatchHistory] = useReducer(historyReducer, challenge, initHistoryState);
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key === null || event.key === HISTORY_STORAGE_KEY) {
         const nextHistory = loadHistory();
-        setHistory(nextHistory);
-        const nextTries = savedTriesForChallenge(nextHistory, challenge);
-        if (!sameTries(nextTries, persistedTries.current)) {
-          persistedTries.current = nextTries;
-          setStorageRevision((revision) => revision + 1);
-        }
+        dispatchHistory({
+          type: 'storage-changed',
+          history: nextHistory,
+          tries: savedTriesForChallenge(nextHistory, challenge),
+        });
       }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, [challenge]);
+
+  const acknowledgeSync = useCallback(() => dispatchHistory({ type: 'ack-external-sync' }), []);
   const dated = isIsoDate(challenge.date);
-  const initialTries = savedTriesForChallenge(history, challenge);
-  const streak = dated ? streakForChallenge(history, challenge) : undefined;
+  const initialTries = savedTriesForChallenge(historyState.history, challenge);
+  const streak = dated ? streakForChallenge(historyState.history, challenge) : undefined;
   const progress: Progress = {
     initialTries,
-    storageRevision,
+    externalSync: historyState.externalSync,
+    onAcknowledgeSync: acknowledgeSync,
     streak,
     onRecordTries: async (tries) => {
       const outcome = await persistChallengeTriesLocked(challenge, tries);
-      persistedTries.current = savedTriesForChallenge(outcome.history, challenge);
+      dispatchHistory({
+        type: 'recorded',
+        tries: savedTriesForChallenge(outcome.history, challenge),
+      });
       return outcome;
     },
-    onTriesShown: () => setHistory(loadHistory()),
+    onTriesShown: () => {
+      const nextHistory = loadHistory();
+      dispatchHistory({
+        type: 'shown',
+        history: nextHistory,
+        tries: savedTriesForChallenge(nextHistory, challenge),
+      });
+    },
   };
 
   return (
@@ -225,7 +237,13 @@ const Daily = () => {
         {(state.status === 'unreachable' ||
           state.status === 'unavailable' ||
           state.status === 'error') && <Notice text={NOTICES[state.status]} retry={retry} />}
-        {state.status === 'ready' && <ChallengeView challenge={state.challenge} theme={theme} />}
+        {state.status === 'ready' && (
+          <ChallengeView
+            key={`${state.challenge.template}-${state.challenge.number}-${state.challenge.date ?? 'undated'}`}
+            challenge={state.challenge}
+            theme={theme}
+          />
+        )}
       </main>
     </div>
   );

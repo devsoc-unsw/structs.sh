@@ -10,6 +10,11 @@ import { valuesForInput } from './templates';
 /** What a try runs on the stages: the values they start from and, in `list-ops` mode, the operations. */
 type StageRun = { values: number[]; operations?: ListOperation[] };
 
+type RestoreState =
+  | { status: 'none' }
+  | { status: 'pending'; run: StageRun }
+  | { status: 'restored' };
+
 /** The run a try on `input` plays on the stages. */
 export const stageRunOf = (challenge: Challenge, input: PlayInput): StageRun => ({
   values: valuesForInput(challenge, input),
@@ -30,7 +35,9 @@ type StageRunOptions = {
  */
 export const useStageRun = ({ rig, theme, restored }: StageRunOptions) => {
   const [stageTheme, setStageTheme] = useState(theme);
-  const pendingRestore = useRef(restored);
+  const restoreState = useRef<RestoreState>(
+    restored ? { status: 'pending', run: restored } : { status: 'none' }
+  );
   const attached = useStageSnapshot(rig.stages[0], (snapshot) => snapshot.topicTitle !== null);
 
   /** Draws `values` on every stage in the page's theme, dropping any run. */
@@ -48,23 +55,24 @@ export const useStageRun = ({ rig, theme, restored }: StageRunOptions) => {
   };
 
   const restore = useEffectEvent(() => {
-    const run = pendingRestore.current;
-    pendingRestore.current = undefined;
-    if (run && start(run) !== null) rig.playback.finish();
+    const { current } = restoreState;
+    if (current.status !== 'pending') return;
+    restoreState.current = { status: 'restored' };
+    if (start(current.run) !== null) rig.playback.finish();
   });
 
   useEffect(() => {
     if (attached) restore();
   }, [attached]);
 
-  const retheme = useEffectEvent(() => {
-    setStageTheme(theme);
-    rig.stages.forEach(({ session }) => session.retheme(canvasThemes[theme]));
+  const applyTheme = useEffectEvent((targetTheme: Theme) => {
+    setStageTheme(targetTheme);
+    rig.stages.forEach(({ session }) => session.retheme(canvasThemes[targetTheme]));
   });
 
   useEffect(() => {
-    if (stageTheme !== theme) retheme();
-  }, [stageTheme, theme]);
+    if (attached && stageTheme !== theme) applyTheme(theme);
+  }, [attached, stageTheme, theme]);
 
   return { stageTheme, draw, start };
 };

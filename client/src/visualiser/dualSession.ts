@@ -1,57 +1,21 @@
 import { defaultSpeed } from '@/visualiser-src/common/constants';
-import type { PlaybackStage } from '@/visualiser-src/controller/VisualiserController';
-import type { Playback, PlaybackSnapshot } from './playback';
+import type { Playback } from './playback';
 import type { VisualiserSession } from './session';
-import type { VisualiserSnapshot } from './sessionSnapshot';
-
-/** Both stages' snapshots, and the one timeline the shared toolbar shows for them. */
-export interface DualSnapshot extends PlaybackSnapshot {
-  stages: [VisualiserSnapshot, VisualiserSnapshot];
-}
+import {
+  type DualRunState,
+  type DualSnapshot,
+  bothComplete,
+  bothRan,
+  combine,
+  mergedStepTimes,
+  playheadOf,
+  sameSnapshot,
+  snappedTime,
+} from './dualSessionState';
 
 type Link = { status: 'unlinked' } | { status: 'linked'; unlink: () => void };
 
-type ClockState =
-  | { status: 'stopped' }
-  | { status: 'playing'; frame: number; lastFrameTime: number };
-
-const isStageComplete = (stage: VisualiserSnapshot): boolean =>
-  stage.playback === 'complete' || (stage.duration === 0 && stage.lastRun !== null);
-
-const mergedStepTimes = (left: VisualiserSnapshot, right: VisualiserSnapshot): number[] =>
-  [...left.stepTimes, ...right.stepTimes]
-    .sort((a, b) => a - b)
-    .filter((t, i, sorted) => i === 0 || t - sorted[i - 1] > 2);
-
-const combine = (
-  left: VisualiserSnapshot,
-  right: VisualiserSnapshot,
-  playheadMs: number,
-  clock: ClockState['status']
-): DualSnapshot => {
-  const duration = Math.max(left.duration, right.duration);
-  const ran = left.lastRun !== null && right.lastRun !== null;
-  const complete = ran && isStageComplete(left) && isStageComplete(right);
-  const playback: PlaybackStage =
-    clock === 'playing' || left.playback === 'playing' || right.playback === 'playing'
-      ? 'playing'
-      : complete
-        ? 'complete'
-        : 'paused';
-  const playhead = Math.max(0, Math.min(duration, playheadMs));
-  const stepTimes = mergedStepTimes(left, right);
-  const progress =
-    playback === 'complete' ? 100 : duration > 0 ? Math.min(100, (playhead / duration) * 100) : 0;
-  return {
-    stages: [left, right],
-    playback,
-    progress,
-    step: stepTimes.filter((t) => t <= playhead + 1).length,
-    stepCount: stepTimes.length,
-    duration,
-    speed: left.speed,
-  };
-};
+type DispatchMode = 'live' | 'batched';
 
 /**
  * Two sessions driven by one shared clock and timeline, for a page that plays two algorithms side
@@ -69,16 +33,14 @@ export class DualSession implements Playback {
 
   private link: Link = { status: 'unlinked' };
 
-  private clock: ClockState = { status: 'stopped' };
+  private runState: DualRunState = { status: 'idle' };
 
-  private playheadMs = 0;
-
-  private batchDepth = 0;
+  private dispatchMode: DispatchMode = 'live';
 
   constructor(left: VisualiserSession, right: VisualiserSession) {
     this.left = left;
     this.right = right;
-    this.snapshot = combine(left.getSnapshot(), right.getSnapshot(), 0, 'stopped');
+    this.snapshot = combine(left.getSnapshot(), right.getSnapshot(), this.runState);
   }
 
   private get sessions(): VisualiserSession[] {
@@ -94,7 +56,7 @@ export class DualSession implements Playback {
     return () => {
       this.listeners.delete(listener);
       if (this.listeners.size > 0 || this.link.status === 'unlinked') return;
-      this.stopClock();
+      this.pauseClock();
       this.link.unlink();
       this.link = { status: 'unlinked' };
     };
@@ -107,31 +69,40 @@ export class DualSession implements Playback {
 
   /** Builds both stages' timelines paused at 0, each running its command with `args`, and starts them together on the shared clock. */
   run = (leftCommand: string, rightCommand: string, args: string[] = []): string => {
-    this.stopClock();
+    this.cancelClockFrame();
+    this.runState = { status: 'idle' };
     let error = '';
     this.batch(() => {
       error = this.left.run(leftCommand, args, false);
       if (error) return;
       error = this.right.run(rightCommand, args, false);
     });
-    if (error) return error;
-    this.playheadMs = 0;
-    if (this.duration() > 0) this.startClock();
+    if (error) {
+      this.emit();
+      return error;
+    }
+    if (this.duration() > 0) this.startClockFrom(0);
+    else if (bothComplete(this.left.getSnapshot(), this.right.getSnapshot())) {
+      this.runState = { status: 'complete', playheadMs: 0 };
+    } else {
+      this.runState = { status: 'paused', playheadMs: 0 };
+    }
     this.emit();
     return '';
   };
 
   play = (): void => {
-    if (this.clock.status === 'playing') return;
+    if (this.runState.status === 'playing') return;
     const snapshot = this.getSnapshot();
     if (snapshot.duration === 0) return;
-    if (snapshot.playback === 'complete') this.applyPlayhead(0);
-    this.startClock();
+    const startMs = snapshot.playback === 'complete' ? 0 : playheadOf(this.runState);
+    if (snapshot.playback === 'complete') this.syncStages(0);
+    this.startClockFrom(startMs);
     this.emit();
   };
 
   pause = (): void => {
-    this.stopClock();
+    this.pauseClock();
     this.emit();
   };
 
@@ -141,41 +112,41 @@ export class DualSession implements Playback {
   };
 
   stepForward = (): void => {
-    this.stopClock();
+    this.cancelClockFrame();
     const snapshot = this.getSnapshot();
     if (snapshot.playback === 'complete' || snapshot.duration === 0) return;
     const steps = mergedStepTimes(snapshot.stages[0], snapshot.stages[1]);
-    const next = steps.find((t) => t > this.playheadMs + 1) ?? snapshot.duration;
-    this.applyPlayhead(next);
+    const next = steps.find((t) => t > playheadOf(this.runState) + 1) ?? snapshot.duration;
+    this.moveStoppedPlayhead(next);
     this.emit();
   };
 
   stepBackward = (): void => {
-    this.stopClock();
+    this.cancelClockFrame();
     const snapshot = this.getSnapshot();
     if (snapshot.duration === 0) return;
     const steps = mergedStepTimes(snapshot.stages[0], snapshot.stages[1]);
-    const prev = [...steps].reverse().find((t) => t + 25 < this.playheadMs) ?? 0;
-    this.applyPlayhead(prev);
+    const prev = [...steps].reverse().find((t) => t + 25 < playheadOf(this.runState)) ?? 0;
+    this.moveStoppedPlayhead(prev);
     this.emit();
   };
 
   rewind = (): void => {
-    this.stopClock();
-    this.applyPlayhead(0);
+    this.cancelClockFrame();
+    this.moveStoppedPlayhead(0);
     this.emit();
   };
 
   finish = (): void => {
-    this.stopClock();
-    this.applyPlayhead(this.duration());
+    this.cancelClockFrame();
+    this.moveStoppedPlayhead(this.duration());
     this.emit();
   };
 
   /** Seeks both stages to the same time: `percent` of the longer run. */
   seekToPercent = (percent: number): void => {
-    this.stopClock();
-    this.applyPlayhead((percent / 100) * this.duration());
+    this.cancelClockFrame();
+    this.moveStoppedPlayhead((percent / 100) * this.duration());
     this.emit();
   };
 
@@ -185,7 +156,7 @@ export class DualSession implements Playback {
   };
 
   dispose = (): void => {
-    this.stopClock();
+    this.pauseClock();
     if (this.link.status === 'linked') {
       this.link.unlink();
       this.link = { status: 'unlinked' };
@@ -196,84 +167,92 @@ export class DualSession implements Playback {
     return Math.max(this.left.getSnapshot().duration, this.right.getSnapshot().duration);
   }
 
-  private startClock(): void {
-    if (this.clock.status === 'playing') return;
-    this.clock = {
+  private cancelClockFrame(): void {
+    if (this.runState.status === 'playing') cancelAnimationFrame(this.runState.frame);
+  }
+
+  private startClockFrom(playheadMs: number): void {
+    this.runState = {
       status: 'playing',
+      playheadMs,
       frame: requestAnimationFrame(this.tick),
       lastFrameTime: performance.now(),
     };
   }
 
-  private stopClock(): void {
-    if (this.clock.status !== 'playing') return;
-    cancelAnimationFrame(this.clock.frame);
-    this.clock = { status: 'stopped' };
+  private pauseClock(): void {
+    if (this.runState.status !== 'playing') return;
+    cancelAnimationFrame(this.runState.frame);
+    this.runState = { status: 'paused', playheadMs: this.runState.playheadMs };
   }
 
   private tick = (now: number): void => {
-    if (this.clock.status !== 'playing') return;
-    const dt = Math.max(0, now - this.clock.lastFrameTime);
-    const rate = this.left.getSnapshot().speed * defaultSpeed;
-    const total = this.duration();
-    const next = Math.min(total, this.playheadMs + dt * rate);
-    if (next >= total - 1) {
-      this.stopClock();
-      this.applyPlayhead(total);
+    if (this.runState.status !== 'playing') return;
+    if (!bothRan(this.left.getSnapshot(), this.right.getSnapshot())) {
+      this.runState = { status: 'idle' };
       this.emit();
       return;
     }
-    this.clock = {
+    const dt = Math.max(0, now - this.runState.lastFrameTime);
+    const rate = this.left.getSnapshot().speed * defaultSpeed;
+    const total = this.duration();
+    const next = snappedTime(this.runState.playheadMs + dt * rate, total);
+    if (next >= total) {
+      this.syncStages(total);
+      this.runState = { status: 'complete', playheadMs: total };
+      this.emit();
+      return;
+    }
+    this.runState = {
       status: 'playing',
+      playheadMs: next,
       frame: requestAnimationFrame(this.tick),
       lastFrameTime: now,
     };
-    this.applyPlayhead(next);
+    this.syncStages(next);
     this.emit();
   };
 
-  private applyPlayhead(time: number): void {
-    const total = this.duration();
-    const clamped = Math.max(0, Math.min(time, total));
-    this.playheadMs = total > 0 && clamped >= total - 1 ? total : clamped;
+  private syncStages(playheadMs: number): void {
     this.batch(() => {
       this.sessions.forEach((session) => {
-        if (session.getSnapshot().duration > 0) session.seekToTime(this.playheadMs);
+        if (session.getSnapshot().duration > 0) session.seekToTime(playheadMs);
         else session.pause();
       });
     });
   }
 
+  private moveStoppedPlayhead(time: number): void {
+    const left = this.left.getSnapshot();
+    const right = this.right.getSnapshot();
+    if (!bothRan(left, right)) {
+      this.runState = { status: 'idle' };
+      return;
+    }
+    const total = this.duration();
+    const playheadMs = snappedTime(time, total);
+    this.syncStages(playheadMs);
+    this.runState = bothComplete(this.left.getSnapshot(), this.right.getSnapshot())
+      ? { status: 'complete', playheadMs }
+      : { status: 'paused', playheadMs };
+  }
+
   private batch(work: () => void): void {
-    this.batchDepth += 1;
+    if (this.dispatchMode === 'batched') {
+      work();
+      return;
+    }
+    this.dispatchMode = 'batched';
     try {
       work();
     } finally {
-      this.batchDepth -= 1;
+      this.dispatchMode = 'live';
     }
   }
 
   private refresh(): boolean {
-    const left = this.left.getSnapshot();
-    const right = this.right.getSnapshot();
-    if (left.lastRun === null || right.lastRun === null) {
-      this.stopClock();
-      this.playheadMs = 0;
-    }
-    const next = combine(left, right, this.playheadMs, this.clock.status);
-    const prev = this.snapshot;
-    if (
-      prev.stages[0] === next.stages[0] &&
-      prev.stages[1] === next.stages[1] &&
-      prev.playback === next.playback &&
-      prev.progress === next.progress &&
-      prev.step === next.step &&
-      prev.stepCount === next.stepCount &&
-      prev.duration === next.duration &&
-      prev.speed === next.speed
-    ) {
-      return false;
-    }
+    const next = combine(this.left.getSnapshot(), this.right.getSnapshot(), this.runState);
+    if (sameSnapshot(this.snapshot, next)) return false;
     this.snapshot = next;
     return true;
   }
@@ -283,7 +262,11 @@ export class DualSession implements Playback {
   }
 
   private onStageChange = (): void => {
-    if (this.batchDepth > 0) return;
+    if (this.dispatchMode === 'batched') return;
+    if (!bothRan(this.left.getSnapshot(), this.right.getSnapshot())) {
+      this.cancelClockFrame();
+      this.runState = { status: 'idle' };
+    }
     this.emit();
   };
 }

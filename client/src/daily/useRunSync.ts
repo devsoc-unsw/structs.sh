@@ -4,6 +4,24 @@ import { loadHistory, sameTries, savedTriesForChallenge } from './history';
 import type { PlayEvent, PlayInput, PlayState, TryScore } from './playMachine';
 import { Rig, useStageSnapshot } from './rig';
 import {
+  activeKey,
+  canAcceptCatchUp,
+  type FollowResult,
+  isWithinJoinWindow,
+  type JoinState,
+  markLocalPlaybackChange,
+  sharedResultOf,
+  startFollowing,
+  startHosting,
+  startJoin,
+  type SyncState,
+  transitionFollowFinished,
+  transitionOnFollowFailed,
+  transitionOnFollowResult,
+  transitionOnHostResult,
+  transitionToAlone,
+} from './runSyncMachine';
+import {
   applyChange,
   isTabMessage,
   moveTo,
@@ -25,19 +43,6 @@ const JOIN_WINDOW_MS = 750;
 /** How long a tab playing another tab's run waits for that tab's save before reading storage. */
 const RESULT_WAIT_MS = 3000;
 
-/** The run this tab shows that other tabs may show too. */
-type SharedRun = { key: string; input: PlayInput; scores: TryScore[]; result?: HeldTry };
-
-/** Whether this tab shares a run with other tabs, and how. */
-type Sync =
-  | { stage: 'alone' }
-  /** Another tab's run playing here; set before React re-renders with the run busy. */
-  | { stage: 'following'; run: SharedRun }
-  /** This tab's run, or a followed run that has ended. */
-  | { stage: 'shared'; run: SharedRun };
-
-const runOf = (sync: Sync): SharedRun | null => (sync.stage === 'alone' ? null : sync.run);
-
 type RunSyncOptions = {
   challenge: Challenge;
   rig: Rig;
@@ -50,7 +55,7 @@ type RunSyncOptions = {
   /** Puts another tab's input in this tab's editor. */
   onRestoreInput: (input: PlayInput) => void;
   /** Shows the given try at the followed run's end, without saving it again. */
-  follow: (result: Promise<HeldTry>) => void;
+  follow: (runId: number, result: Promise<HeldTry>) => void;
 };
 
 /** What another tab's try came to, read from storage when that tab never said. */
@@ -96,78 +101,76 @@ export const useRunSync = ({
 }: RunSyncOptions) => {
   const day = challenge.date ?? '';
   const channel = useRef<BroadcastChannel | null>(null);
-  const sync = useRef<Sync>({ stage: 'alone' });
-  /** Kept apart from `sync`: a late `result` for an earlier run must still resolve its promise. */
-  const awaitingResult = useRef<{ key: string; resolve: (result: HeldTry) => void } | null>(null);
-  /**
-   * Counts playback changes this tab's player made, to spot a stale answer. Changes from another
-   * tab don't count: a tab's answer comes after every change it sent, so it already has them.
-   */
-  const changes = useRef(0);
-  /** When this tab last asked where the run is: answers count `until` then, `changes` as asked. */
-  const asked = useRef<{ until: number; changes: number } | null>(null);
-  const joining = () => asked.current !== null && Date.now() <= asked.current.until;
-  /**
-   * Whether an answer saying where the shared run is still counts: it came while joining, and this
-   * tab's player has changed nothing since asking. The last answer that counts wins.
-   */
-  const answerIsCurrent = () => joining() && changes.current === asked.current?.changes;
+  const sync = useRef<SyncState>({ stage: 'alone' });
+  const join = useRef<JoinState>({ status: 'idle' });
   const attached = useStageSnapshot(rig.stages[0], (snapshot) => snapshot.topicTitle !== null);
   const busy = play.stage === 'running' || play.stage === 'scoring';
+
   useEffect(() => {
-    const now = sync.current;
-    if (!busy && now.stage === 'following') sync.current = { stage: 'shared', run: now.run };
+    if (!busy) sync.current = transitionFollowFinished(sync.current);
   }, [busy]);
 
   const post = (message: TabMessage) => channel.current?.postMessage(message);
 
   const [playback] = useState(() =>
     sharedPlayback(rig.playback, (change: PlaybackChange) => {
-      const run = runOf(sync.current);
-      changes.current += 1;
-      if (run) post({ type: 'playback', key: run.key, change, date: day });
+      join.current = markLocalPlaybackChange(join.current);
+      const key = activeKey(sync.current);
+      if (key) post({ type: 'playback', key, change, date: day });
     })
   );
 
-  const resultOf = (run: RunMessage): Promise<HeldTry> => {
-    if (run.result) return Promise.resolve(run.result);
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        awaitingResult.current = null;
-        resultFromStorage(challenge, run).then(resolve, reject);
-      }, RESULT_WAIT_MS);
-      awaitingResult.current = {
-        key: run.key,
-        resolve: (result) => {
-          clearTimeout(timer);
-          resolve(result);
-        },
+  const createFollowOutcome = (
+    run: RunMessage
+  ): { outcome: FollowResult; promise: Promise<HeldTry> } => {
+    if (run.result) {
+      return {
+        outcome: { status: 'resolved', value: run.result },
+        promise: Promise.resolve(run.result),
       };
+    }
+    let waiter!: Extract<FollowResult, { status: 'waiting' }>['waiter'];
+    const promise = new Promise<HeldTry>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        resultFromStorage(challenge, run).then(
+          (value) => {
+            sync.current = transitionOnFollowResult(sync.current, run.key, value, 'fallback');
+          },
+          (error) => {
+            const prev = sync.current;
+            const next = transitionOnFollowFailed(prev, run.key);
+            sync.current = next;
+            if (next !== prev) reject(error);
+          }
+        );
+      }, RESULT_WAIT_MS);
+      waiter = { resolve, cancelTimer: () => clearTimeout(timer) };
     });
+    return { outcome: { status: 'waiting', waiter }, promise };
   };
 
   const followRun = (run: RunMessage) => {
-    if (busy || sync.current.stage === 'following' || runOf(sync.current)?.key === run.key) return;
-    if (run.at && !joining()) return;
+    if (busy || sync.current.stage === 'following' || activeKey(sync.current) === run.key) return;
+    if (run.at && !isWithinJoinWindow(join.current, Date.now())) return;
     if (!showsTriesBefore(play.scores, run)) return;
     onRestoreInput(run.input);
     rig.playback.setSpeed(run.speed);
     const runId = start(stageRunOf(challenge, run.input));
     if (runId === null) return;
     if (run.at) moveTo(rig.playback, run.at);
-    const { key, input, scores, result } = run;
-    sync.current = { stage: 'following', run: { key, input, scores, result } };
-    follow(resultOf(run));
+    const { outcome, promise } = createFollowOutcome(run);
+    sync.current = startFollowing(sync.current, run.key, run.input, run.scores, outcome);
+    follow(runId, promise);
     dispatch({ type: 'follow', input: run.input, runId, scores: run.scores });
   };
 
   const receive = useEffectEvent((data: unknown) => {
     if (!isTabMessage(data) || data.date !== day) return;
-    const run = runOf(sync.current);
+    const { current } = sync;
     switch (data.type) {
       case 'run':
-        if (data.at && run?.key === data.key) {
-          if (!answerIsCurrent()) return;
+        if (data.at && activeKey(current) === data.key) {
+          if (!canAcceptCatchUp(join.current, Date.now())) return;
           rig.playback.setSpeed(data.speed);
           moveTo(rig.playback, data.at);
           return;
@@ -175,24 +178,29 @@ export const useRunSync = ({
         followRun(data);
         return;
       case 'join':
-        if (!run || (play.stage !== 'running' && data.key !== run.key)) return;
+        if (current.stage === 'alone' || (play.stage !== 'running' && data.key !== current.key)) {
+          return;
+        }
         post({
           type: 'run',
-          key: run.key,
-          input: run.input,
-          scores: run.scores,
+          key: current.key,
+          input: current.input,
+          scores: current.scores,
           speed: rig.playback.getSnapshot().speed,
           at: playbackAt(rig.playback),
-          result: run.result,
+          result: sharedResultOf(current),
           date: day,
         });
         return;
       case 'result':
-        if (run?.key === data.key) run.result = data.result;
-        if (awaitingResult.current?.key === data.key) awaitingResult.current.resolve(data.result);
+        if (current.stage === 'hosting') {
+          sync.current = transitionOnHostResult(current, data.key, data.result);
+        } else {
+          sync.current = transitionOnFollowResult(current, data.key, data.result, 'host');
+        }
         return;
       case 'playback':
-        if (run?.key === data.key) applyChange(rig.playback, data.change);
+        if (activeKey(current) === data.key) applyChange(rig.playback, data.change);
         return;
       default:
         data satisfies never;
@@ -207,14 +215,15 @@ export const useRunSync = ({
     return () => {
       opened.close();
       channel.current = null;
+      sync.current = transitionToAlone(sync.current);
     };
   }, []);
 
   /** Asks the other tabs for the run they play, or where the run this tab shares now is. */
   const askWhere = useEffectEvent(() => {
     if (!channel.current) return;
-    asked.current = { until: Date.now() + JOIN_WINDOW_MS, changes: changes.current };
-    post({ type: 'join', key: runOf(sync.current)?.key, date: day });
+    join.current = startJoin(Date.now(), JOIN_WINDOW_MS);
+    post({ type: 'join', key: activeKey(sync.current) ?? undefined, date: day });
   });
 
   useEffect(() => {
@@ -238,20 +247,19 @@ export const useRunSync = ({
   /** Sends this tab's run to the other tabs, and later what its try came to. */
   const announce = (input: PlayInput, scores: TryScore[], held: Promise<HeldTry>) => {
     const key = newRunKey();
-    const run: SharedRun = { key, input, scores };
-    sync.current = { stage: 'shared', run };
+    sync.current = startHosting(sync.current, key, input, scores);
     const { speed } = rig.playback.getSnapshot();
     post({ type: 'run', key, input, scores, speed, date: day });
     held
       .then((result) => {
-        run.result = result;
+        sync.current = transitionOnHostResult(sync.current, key, result);
         post({ type: 'result', key, result, date: day });
       })
       .catch(() => {});
   };
 
   const drawAlone = (values: number[]) => {
-    sync.current = { stage: 'alone' };
+    sync.current = transitionToAlone(sync.current);
     draw(values);
   };
 

@@ -103,7 +103,7 @@ export const Play = (props: PlayProps) => {
     const focusSkip = document.activeElement === runButton.current;
     const runId = start(stageRunOf(challenge, input));
     if (runId === null) return;
-    sync.announce(input, play.scores, hold(input));
+    sync.announce(input, play.scores, hold(runId, input));
     dispatch({ type: 'run', input, runId, focusSkip });
     runner.current?.scrollIntoView?.({
       behavior: reducedMotion ? 'auto' : 'smooth',

@@ -22,21 +22,33 @@ const readBytes = async (url: URL) => {
   return new Uint8Array(await response.arrayBuffer());
 };
 
-let challengesLoad: Promise<ChallengesExports> | null = null;
+type LoaderState =
+  | { status: 'unloaded' }
+  | { status: 'loading'; promise: Promise<ChallengesExports> }
+  | { status: 'loaded'; exports: ChallengesExports };
+
+let loader: LoaderState = { status: 'unloaded' };
 
 /** Loads the challenges wasm once (client/src/Services/challenges/generated/challenges.wasm, built by `pnpm run challenges` from the repo root). A failed load can be tried again. */
 export const loadChallenges = (): Promise<unknown> => {
-  challengesLoad ??= readBytes(CHALLENGES_URL)
+  if (loader.status === 'loaded') return Promise.resolve(loader.exports);
+  if (loader.status === 'loading') return loader.promise;
+  const promise = readBytes(CHALLENGES_URL)
     .then((bytes) => WebAssembly.instantiate(bytes, {}))
-    .then(({ instance }) => instance.exports as unknown as ChallengesExports)
+    .then(({ instance }) => {
+      const exports = instance.exports as unknown as ChallengesExports;
+      loader = { status: 'loaded', exports };
+      return exports;
+    })
     .catch((error) => {
-      challengesLoad = null;
+      loader = { status: 'unloaded' };
       const reason = error instanceof Error ? error.message : String(error);
       throw new Error(
         `The challenges could not be loaded (run "pnpm run challenges" to build them): ${reason}`
       );
     });
-  return challengesLoad;
+  loader = { status: 'loading', promise };
+  return promise;
 };
 
 const callWasm = (challenges: ChallengesExports, request: Uint8Array): unknown => {

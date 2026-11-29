@@ -2,7 +2,10 @@ import { CSSProperties, KeyboardEvent, useEffect, useLayoutEffect, useRef, useSt
 import { LockIcon } from '@/ui/icons';
 import styles from './ChallengeArray.module.css';
 
-type Selection = { kind: 'idle' } | { kind: 'selected'; index: number; focusNonce: number };
+type Selection =
+  | { kind: 'idle' }
+  | { kind: 'clicked'; index: number }
+  | { kind: 'keyboard-moved'; index: number; moveCount: number };
 
 type Props = {
   values: number[];
@@ -43,14 +46,14 @@ const ChallengeArray = ({ values, fixed, frozen = false, onSwap }: Props) => {
   const slots = useRef<(HTMLButtonElement | null)[]>([]);
   const valueEls = useRef<(HTMLSpanElement | null)[]>([]);
 
-  const selected = !frozen && selection.kind === 'selected' ? selection.index : null;
+  const selected = !frozen && selection.kind !== 'idle' ? selection.index : null;
 
   useEffect(() => {
     if (frozen) setSelection({ kind: 'idle' });
   }, [frozen]);
 
   useLayoutEffect(() => {
-    if (selection.kind !== 'selected' || selection.focusNonce === 0) return;
+    if (selection.kind !== 'keyboard-moved') return;
     slots.current[selection.index]?.focus();
   }, [selection]);
 
@@ -68,7 +71,7 @@ const ChallengeArray = ({ values, fixed, frozen = false, onSwap }: Props) => {
   };
 
   const handleClick = (index: number) => {
-    if (selected === null) setSelection({ kind: 'selected', index, focusNonce: 0 });
+    if (selected === null) setSelection({ kind: 'clicked', index });
     else if (selected === index) setSelection({ kind: 'idle' });
     else {
       swap(selected, index);
@@ -88,9 +91,9 @@ const ChallengeArray = ({ values, fixed, frozen = false, onSwap }: Props) => {
     if (target === null) return;
     swap(index, target);
     setSelection((prev) => ({
-      kind: 'selected',
+      kind: 'keyboard-moved',
       index: target,
-      focusNonce: prev.kind === 'selected' ? prev.focusNonce + 1 : 1,
+      moveCount: prev.kind === 'keyboard-moved' ? prev.moveCount + 1 : 1,
     }));
   };
 

@@ -46,11 +46,12 @@ describe('playReducer', () => {
     const scoring = playReducer(first, { type: 'animation-completed', runId: 1 });
     expect(
       scoring,
-      'matching animation-completed should enter scoring with the same tagged input'
+      'matching animation-completed should enter scoring with the same tagged input and runId'
     ).toEqual({
       stage: 'scoring',
       scores: [],
       input: { kind: 'arrangement', arrangement: [3, 1, 2] },
+      runId: 1,
     });
 
     const afterTry1 = playReducer(scoring, { type: 'scored', score: 30 });
