@@ -33,6 +33,8 @@ export interface VisualiserSnapshot {
   bounds: DrawingBounds | null;
   /** The part of the drawing the active step works on, so a stage too small for all of it can follow it. */
   focus: DrawingBounds | null;
+  /** Short status line for the active step, or null when the producer has none or playback hasn't started. */
+  status: string | null;
   /** How many values the structure holds, including a run that is still playing. */
   size: number;
 }
@@ -57,10 +59,54 @@ export const initialSnapshot: VisualiserSnapshot = {
   trace: null,
   bounds: null,
   focus: null,
+  status: null,
 };
 
 /** Picks the random data a topic starts with, or returns undefined to use the engine's own. */
 export type InitialDataSource = (topicTitle: string) => number[] | undefined;
+
+export type InitialContent =
+  | { kind: 'random' }
+  | { kind: 'values'; values: number[] }
+  | { kind: 'state'; state: unknown };
+
+export type RunStart = { status: 'none' } | { status: 'captured'; state: unknown };
+
+export type TickerState =
+  | { status: 'sleeping' }
+  | { status: 'running'; frame: number; idleFrames: number };
+
+export const normalizeInitial = (initial?: InitialContent | number[]): InitialContent => {
+  if (initial === undefined) return { kind: 'random' };
+  if (Array.isArray(initial)) return { kind: 'values', values: initial };
+  return initial;
+};
+
+/** Restores initial state, loads values, or generates random values for `topicTitle`. */
+export const applyInitialContent = (
+  controller: VisualiserController,
+  topicTitle: string | null,
+  initial?: InitialContent | number[],
+  getInitialData?: InitialDataSource
+): void => {
+  const content = normalizeInitial(initial);
+  switch (content.kind) {
+    case 'state':
+      controller.restoreState(content.state);
+      return;
+    case 'values':
+      controller.loadData(content.values);
+      return;
+    case 'random': {
+      const data = topicTitle ? getInitialData?.(topicTitle) : undefined;
+      if (data) controller.loadData(data);
+      else controller.generateDataStructure();
+      return;
+    }
+    default:
+      content satisfies never;
+  }
+};
 
 /** What the snapshot shows of `controller` at its current time. */
 export const sampleOf = (
@@ -80,6 +126,7 @@ export const sampleOf = (
     trace: duration > 0 ? controller.traceAt(time) : null,
     bounds: duration > 0 ? controller.boundsAt(time) : null,
     focus: duration > 0 ? controller.track.focusAt(time) : null,
+    status: duration > 0 ? controller.track.statusAt(time) : null,
   };
 };
 
@@ -100,4 +147,5 @@ export const sampleChanged = (
   sample.counters !== snapshot.counters ||
   sample.trace !== snapshot.trace ||
   sample.bounds !== snapshot.bounds ||
-  sample.focus !== snapshot.focus;
+  sample.focus !== snapshot.focus ||
+  sample.status !== snapshot.status;

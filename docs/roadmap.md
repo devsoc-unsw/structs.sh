@@ -70,6 +70,10 @@ The visualiser track, in order:
 5. The existing visualisers move onto the step log.
 6. The rest of COMP2521's core: hash tables, union-find and tries, plus an
    LRU cache.
+   - **[Hash tables (v1)](hash-table.md)** (linear probing with tombstones) are
+     the first step-log visualiser, proving the `step_log` WASM boundary inside
+     `daily-challenges` / `challenges.wasm` behind `AnimationProducer` before
+     existing visualisers move over.
 7. Later-year content: DP tables, KMP, flow networks.
 8. Interview patterns: binary search, sliding window, two pointers,
    monotonic stack and queue, bitmasks.
