@@ -51,8 +51,9 @@ For a wide diff, you may hand separate areas (for example `client/` and `instrum
 | 9 | Docs | READMEs, `docs/`, and `e2e/README.md` still describe the code. Outdated docs are a finding. |
 | 10 | Scope | Every change relates to the branch's purpose. Flag drive-by edits. |
 | 11 | State machines | Follows `.claude/skills/explicit-state-machines/SKILL.md`. Stateful flows use explicit discriminated unions and exhaustive transitions, with no implicit state encoded in flag combinations, nullable refs, sentinel counters, or cross-field invariants. |
+| 12 | Visualiser parts | Follows `.claude/rules/visualisers.md`. Every drawn element and motion comes from an existing visualiser's part (tree nodes, sorting bars and pointer, list nodes, shared sizes, theme tokens and timings), or the plan gives an agreed reason for a new one. There are no new duration constants, no topic-only branches or fields in shared code, and no shared styles changed to fit one visualiser. |
 
-Correctness, removal safety, security, and implicit state machine findings are blockers. Style nits are warnings.
+Correctness, removal safety, security, implicit state machine, and bespoke visualiser part findings are blockers. Style nits are warnings.
 
 CI already fails a PR for these, so don't spend review time on them: unused imports and variables (ESLint), dead files (knip), page internals or sleeps in e2e tests (e2e lint), debugger changes with no test change, deleted or gutted test files, `[DEBUG-` lines, and forbidden files. See `scripts/pr-rules.mjs`.
 
