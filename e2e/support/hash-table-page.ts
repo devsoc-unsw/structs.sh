@@ -3,6 +3,19 @@ import { TransportControls } from './transport-controls';
 
 export type SlotKind = 'empty' | 'occupied' | 'tombstone';
 
+/** A rectangle in the drawing's own coordinates (the canvas SVG's user space, before the camera). */
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
 /** One drawn bucket, read from `[data-hash-slot="i"]`. */
 export interface DrawnSlot {
   /** The bucket's position, from its `data-hash-slot` attribute. */
@@ -10,24 +23,57 @@ export interface DrawnSlot {
   /** The bucket number drawn under it (`[data-hash-index]`). */
   label: string;
   kind: SlotKind;
-  /** The visible value text: a key, `DEL`, or '' for an empty bucket. */
+  /** The visible key text: a key, `DEL`, or '' for an empty bucket. */
   value: string;
-  /** Opacity of the solid border (1 for empty and occupied buckets). */
-  solid: number;
-  /** Opacity of the dashed border (1 for a tombstone). */
-  dashed: number;
-  /** Opacity of the probe highlight. */
-  highlight: number;
+  /** The bucket rect's border: dashed for a DEL bucket, solid otherwise. */
+  border: 'solid' | 'dashed';
+  /** The bucket rect's computed fill and stroke colours. */
+  fill: string;
+  stroke: string;
+  /** Whether the bucket is lit: painted in one highlight colour, fill and border alike. */
+  lit: boolean;
+  /** The bucket rect, in drawing coordinates. */
+  box: Box | null;
+  /** The centre of the bucket number text, in drawing coordinates. */
+  labelCentre: Point | null;
+  /** The centre of the key text, in drawing coordinates, or null when the bucket shows none. */
+  valueCentre: Point | null;
+}
+
+/** The probe pointer under the buckets. */
+export interface DrawnPointer {
+  /** How many pointers are drawn (there should be one at most). */
+  count: number;
+  shown: boolean;
+  box: Box | null;
+  /** The bucket whose centre the shown pointer sits under, or null. */
+  under: number | null;
+}
+
+/** What the code panel's narration shows: the title naming the operation, and any text under it. */
+export interface Narration {
+  title: string;
+  body: string;
 }
 
 /** What the hash table shows at one moment. */
 export interface HashTableState {
   slots: DrawnSlot[];
-  banner: string;
   wrapShown: boolean;
-  highlighted: number[];
+  /** The lit buckets, in bucket order. */
+  lit: number[];
+  /** Each lit bucket's colour. */
+  litColours: Record<number, string>;
+  pointer: DrawnPointer;
   /** The C line marked current in the code panel, trimmed, or null when none is. */
   codeLine: string | null;
+  narration: Narration;
+}
+
+/** Sorting's row as drawn: each bar's rect and each value's text centre, left to right. */
+export interface SortingRow {
+  bars: Box[];
+  values: Point[];
 }
 
 /** The buckets as "0:_ 1:12 2:DEL ...", for failure messages and whole-table comparisons. */
@@ -40,9 +86,14 @@ export const keysOf = (slots: DrawnSlot[]): number[] =>
 
 const CHALLENGES_WASM = /challenges[^/]*\.wasm(\?.*)?$/;
 
+/** The v1 parts that must be gone: separate highlight and target rects, banners and the step status line. */
+const RETIRED_PARTS = ['[data-hash-highlight]', '[data-hash-target]', '[data-hash-banner]', '[data-hash-phone-banner]', '[data-step-status]'];
+
+type Drawing = { slots: DrawnSlot[]; pointer: DrawnPointer; wrapShown: boolean };
+
 /**
  * Reads the hash table visualiser's drawing (the `data-hash-*` markup promised in
- * docs/hash-table.md, step 2b), its code panel's current line, and the wasm loading
+ * docs/hash-table.md, step R), its code panel's narration and current line, and the wasm loading
  * and error views. Like `VisualiserPage`, only this file knows that markup.
  */
 export class HashTablePage {
@@ -54,57 +105,158 @@ export class HashTablePage {
 
   // ---------------------------------------------------------------- drawing
 
-  async slots(): Promise<DrawnSlot[]> {
-    return this.page.locator('#visualiser-canvas [data-hash-slot]').evaluateAll((groups) => {
-      const opacity = (el: Element | null | undefined) => {
+  /** The buckets, pointer and wrap arc, read at one moment. */
+  async drawing(): Promise<Drawing> {
+    const canvas = this.page.locator('#visualiser-canvas');
+    if ((await canvas.count()) === 0) return { slots: [], pointer: { count: 0, shown: false, box: null, under: null }, wrapShown: false };
+    return canvas.evaluate((svg): Drawing => {
+      const round = (n: number) => Math.round(n * 100) / 100;
+      const opacity = (el: Element | null) => {
         let total = 1;
-        for (let node: Element | null = el ?? null; node && node.tagName.toLowerCase() !== 'svg'; node = node.parentElement) {
+        for (let node: Element | null = el; node && node !== svg.parentElement; node = node.parentElement) {
           total *= Number(getComputedStyle(node).opacity);
+          if (node === svg) break;
         }
-        return el ? Math.round(total * 100) / 100 : 0;
+        return el ? total : 0;
       };
-      return groups
+      /** The element's box in the canvas SVG's user space: its getBBox() through its and its ancestors' transforms. */
+      const boxOf = (el: Element | null) => {
+        if (!el) return null;
+        const graphic = el as SVGGraphicsElement;
+        const b = graphic.getBBox();
+        let m = new DOMMatrix();
+        for (let node: Element | null = el; node && node !== svg; node = node.parentElement) {
+          const list = (node as SVGGraphicsElement).transform?.baseVal;
+          if (!list) continue;
+          let own = new DOMMatrix();
+          for (let i = 0; i < list.numberOfItems; i += 1) {
+            const t = list.getItem(i).matrix;
+            own = own.multiply(new DOMMatrix([t.a, t.b, t.c, t.d, t.e, t.f]));
+          }
+          m = own.multiply(m);
+        }
+        const p1 = new DOMPoint(b.x, b.y).matrixTransform(m);
+        const p2 = new DOMPoint(b.x + b.width, b.y + b.height).matrixTransform(m);
+        return {
+          x: round(Math.min(p1.x, p2.x)),
+          y: round(Math.min(p1.y, p2.y)),
+          width: round(Math.abs(p2.x - p1.x)),
+          height: round(Math.abs(p2.y - p1.y)),
+        };
+      };
+      const centreOf = (el: Element | null) => {
+        const box = boxOf(el);
+        return box ? { x: round(box.x + box.width / 2), y: round(box.y + box.height / 2) } : null;
+      };
+      const slots = Array.from(svg.querySelectorAll('[data-hash-slot]'))
         .map((group) => {
-          const rects = Array.from(group.querySelectorAll('rect'));
-          const stroked = rects.filter((rect) => !rect.hasAttribute('data-hash-highlight') && (rect.getAttribute('stroke') ?? 'none') !== 'none');
-          const dashed = stroked.find((rect) => rect.hasAttribute('stroke-dasharray'));
-          const solid = stroked.find((rect) => !rect.hasAttribute('stroke-dasharray'));
-          const values = Array.from(group.querySelectorAll('[data-hash-value]'))
-            .map((text) => ({ text: (text.textContent ?? '').trim(), opacity: opacity(text) }))
-            .filter((text) => text.opacity >= 0.5);
-          const value = values.length > 0 ? values[values.length - 1].text : '';
+          const rect = group.querySelector('[data-hash-box]');
+          const style = rect ? getComputedStyle(rect) : null;
+          const fill = style?.fill ?? '';
+          const stroke = style?.stroke ?? '';
+          const dash = (style?.strokeDasharray ?? '').trim();
+          // The key text that is visible (there should be one; take the last if more are).
+          const shownValues = Array.from(group.querySelectorAll('[data-hash-value]')).filter(
+            (text) => (text.textContent ?? '').trim() !== '' && opacity(text) >= 0.5,
+          );
+          const valueEl = shownValues.length > 0 ? shownValues[shownValues.length - 1] : null;
+          const value = (valueEl?.textContent ?? '').trim();
           const kind = value === 'DEL' ? 'tombstone' : /^\d+$/.test(value) ? 'occupied' : 'empty';
+          const label = group.querySelector('[data-hash-index]');
           return {
             index: Number(group.getAttribute('data-hash-slot')),
-            label: (group.querySelector('[data-hash-index]')?.textContent ?? '').trim(),
+            label: (label?.textContent ?? '').trim(),
             kind: kind as 'empty' | 'occupied' | 'tombstone',
             value,
-            solid: opacity(solid),
-            dashed: opacity(dashed),
-            highlight: opacity(group.querySelector('[data-hash-highlight]')),
+            border: (dash !== '' && dash !== 'none' ? 'dashed' : 'solid') as 'solid' | 'dashed',
+            fill,
+            stroke,
+            lit: !!rect && fill !== '' && fill === stroke,
+            box: boxOf(rect),
+            labelCentre: centreOf(label),
+            valueCentre: centreOf(valueEl),
           };
         })
         .sort((a, b) => a.index - b.index);
+      const pointers = Array.from(svg.querySelectorAll('[data-hash-pointer]'));
+      const pointerEl = pointers.length === 1 ? pointers[0] : null;
+      const shown = !!pointerEl && opacity(pointerEl) >= 0.5;
+      const pointerBox = boxOf(pointerEl);
+      const pointerCentre = pointerBox ? pointerBox.x + pointerBox.width / 2 : NaN;
+      const under = shown
+        ? (slots.find((slot) => slot.box && Math.abs(slot.box.x + slot.box.width / 2 - pointerCentre) <= 1.5)?.index ?? null)
+        : null;
+      const wrap = svg.querySelector('[data-hash-wrap]');
+      return {
+        slots,
+        pointer: { count: pointers.length, shown, box: pointerBox, under },
+        wrapShown: !!wrap && opacity(wrap) >= 0.5,
+      };
     });
   }
 
-  /** The step status shown inside the Code panel's narration box, or '' when idle. */
-  async banner(): Promise<string> {
-    const status = this.page.locator('[data-step-status]');
-    if ((await status.count()) === 0) return '';
-    return ((await status.first().textContent()) ?? '').trim();
-  }
-
-  /** Number of operation status banners drawn on the SVG canvas or stage overlay (should stay 0). */
-  async canvasBannerCount(): Promise<number> {
-    return this.page.locator('#visualiser-canvas [data-hash-banner], [data-hash-phone-banner]').count();
+  async slots(): Promise<DrawnSlot[]> {
+    return (await this.drawing()).slots;
   }
 
   /** Whether the 10 → 0 wrap-around arc is visible. */
   async wrapShown(): Promise<boolean> {
-    const wrap = this.page.locator('#visualiser-canvas [data-hash-wrap]');
-    if ((await wrap.count()) === 0) return false;
-    return wrap.first().evaluate((el) => Number(getComputedStyle(el).opacity) >= 0.5);
+    return (await this.drawing()).wrapShown;
+  }
+
+  /** The v1 selectors still in the page: separate highlight/target rects, banners, the step status line. Should be []. */
+  async retiredParts(): Promise<string[]> {
+    const found: string[] = [];
+    for (const selector of RETIRED_PARTS) {
+      if ((await this.page.locator(selector).count()) > 0) found.push(selector);
+    }
+    return found;
+  }
+
+  /** The code panel's narration: its title, and the text under it ('' for none). Both '' when idle. */
+  async narration(): Promise<Narration> {
+    const paragraphs = this.page.locator('aside[aria-labelledby="code-title"] [aria-live] p');
+    const texts = (await paragraphs.allTextContents()).map((text) => text.replace(/\s+/g, ' ').trim());
+    return { title: texts[0] ?? '', body: texts.slice(1).join(' ').trim() };
+  }
+
+  /**
+   * Reads the sorting visualiser's row, once `count` bars are drawn (open /visualiser/sorting-algorithms
+   * first): each bar's rect and each value text's centre, left to right, in drawing coordinates.
+   */
+  async sortingRow(count: number): Promise<SortingRow> {
+    const read = () =>
+      this.page.locator('#visualiser-canvas').evaluate((svg): SortingRow => {
+        const round = (n: number) => Math.round(n * 100) / 100;
+        const visible = (el: Element) => {
+          for (let node: Element | null = el; node && node !== svg; node = node.parentElement) {
+            if (Number(getComputedStyle(node).opacity) < 0.5) return false;
+          }
+          return true;
+        };
+        const boxOf = (el: Element) => {
+          const b = (el as SVGGraphicsElement).getBBox();
+          return { x: round(b.x), y: round(b.y), width: round(b.width), height: round(b.height) };
+        };
+        const bars = Array.from(svg.querySelectorAll('rect'))
+          .filter(visible)
+          .map(boxOf)
+          .filter((box) => box.width === 50)
+          .sort((a, b) => a.x - b.x);
+        const values = Array.from(svg.querySelectorAll('text'))
+          .filter((text) => visible(text) && /^\d+$/.test((text.textContent ?? '').trim()))
+          .map(boxOf)
+          .map((box) => ({ x: round(box.x + box.width / 2), y: round(box.y + box.height / 2) }))
+          .sort((a, b) => a.x - b.x);
+        return { bars, values };
+      });
+    await expect
+      .poll(async () => {
+        const row = await read();
+        return [row.bars.length, row.values.length];
+      }, { message: `/visualiser/sorting-algorithms: ${count} visible bars (50 wide) and value texts should be drawn` })
+      .toEqual([count, count]);
+    return read();
   }
 
   /** The C line marked as current (aria-current="step") in the code panel, or null when no line is. */
@@ -132,17 +284,20 @@ export class HashTablePage {
   }
 
   async state(): Promise<HashTableState> {
-    const slots = await this.slots();
+    const { slots, pointer, wrapShown } = await this.drawing();
+    const lit = slots.filter((slot) => slot.lit);
     return {
       slots,
-      banner: await this.banner(),
-      wrapShown: await this.wrapShown(),
-      highlighted: slots.filter((slot) => slot.highlight >= 0.5).map((slot) => slot.index),
+      wrapShown,
+      lit: lit.map((slot) => slot.index),
+      litColours: Object.fromEntries(lit.map((slot) => [slot.index, slot.fill])),
+      pointer,
       codeLine: await this.codeLine(),
+      narration: await this.narration(),
     };
   }
 
-  /** Waits for 11 buckets to be drawn and for the drawing, banner and playback to stop changing, then returns them. */
+  /** Waits for 11 buckets to be drawn and for the drawing, code panel and playback to stop changing, then returns them. */
   async settled(context: string): Promise<HashTableState> {
     await expect
       .poll(async () => (await this.slots()).length, {
@@ -160,7 +315,7 @@ export class HashTablePage {
           previous = now;
           return still;
         },
-        { intervals: [200], message: `${context}: the hash table drawing, banner and Animation progress should stop changing` },
+        { intervals: [200], message: `${context}: the hash table drawing, code panel and Animation progress should stop changing` },
       )
       .toBe(true);
     return state!;

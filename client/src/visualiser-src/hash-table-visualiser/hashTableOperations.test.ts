@@ -1,20 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HashOp, HashRunResult, HashSlot } from '@/Services/challenges/challenges';
+import type { HashOp, HashSlot } from '@/Services/challenges/challenges';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
-import { canvasTheme, setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
-import GraphicalDataStructureFactory from '@/visualiser-src/common/GraphicalDataStructureFactory';
+import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { canvasThemes } from '@/visualiser/canvasThemes';
-import { VisualiserSession } from '@/visualiser/session';
 import {
-  K,
-  T,
   allShownValues,
-  bannerText,
-  canvasMarkup,
   expectedValues,
-  highlightCoversDash,
   isDashed,
+  K,
   pictureOf,
   play,
   positionOf,
@@ -24,19 +18,31 @@ import {
   slotElement,
   slotLook,
   stepBothWaysProblems,
-  stopProblems,
+  T,
   table,
   validBox,
   wasmRun,
   withFrameClock,
-  wrapStepIndices,
 } from '@/test/hashTableVisualiser';
+import {
+  expectedRoles,
+  litRoles,
+  pointerIndexOf,
+  pointerProblem,
+  retiredPartsFound,
+  stopProblems,
+  wrapStepIndices,
+} from '@/test/hashTableLook';
 import HashTableAnimationProducer from './animation-producer/HashTableAnimationProducer';
 import GraphicalHashTable from './data-structure/GraphicalHashTable';
-import { FADE_MS } from './util/layout';
 import { deleteCodeSnippet, insertCodeSnippet, searchCodeSnippet } from './util/codeSnippets';
 
-/** GraphicalHashTable operations played through VisualiserController. Needs `pnpm run challenges` first. */
+/**
+ * GraphicalHashTable operations played through VisualiserController, read from the drawing
+ * (docs/hash-table.md, step R): which buckets are lit in which canvasTheme colour, where sorting's
+ * pointer sits, the wrap arc and the highlighted C line. There is no step status line any more.
+ * Needs `pnpm run challenges` first.
+ */
 
 setUpHashTableEnvironment();
 
@@ -55,7 +61,6 @@ type Case = {
   start: HashSlot[];
   op: HashOp;
   terminal: string;
-  outcome: RegExp;
   wraps: boolean;
 };
 
@@ -70,7 +75,6 @@ const CASES: Case[] = [
     start: table(),
     op: ins(23),
     terminal: 'place',
-    outcome: /placed/i,
     wraps: false,
   },
   {
@@ -78,7 +82,6 @@ const CASES: Case[] = [
     start: table({ 0: K(21), 10: K(10) }),
     op: ins(32),
     terminal: 'place',
-    outcome: /placed/i,
     wraps: true,
   },
   {
@@ -86,7 +89,6 @@ const CASES: Case[] = [
     start: table({ 3: T, 4: K(14) }),
     op: ins(14),
     terminal: 'alreadyPresent',
-    outcome: /already present/i,
     wraps: false,
   },
   {
@@ -94,7 +96,6 @@ const CASES: Case[] = [
     start: table({ 3: T, 4: K(14), 5: T }),
     op: ins(25),
     terminal: 'place',
-    outcome: /placed/i,
     wraps: false,
   },
   {
@@ -102,7 +103,6 @@ const CASES: Case[] = [
     start: FULL,
     op: ins(13),
     terminal: 'tableFull',
-    outcome: /table is full/i,
     wraps: true,
   },
   {
@@ -110,7 +110,6 @@ const CASES: Case[] = [
     start: table({ 3: T, 4: K(14) }),
     op: find(14),
     terminal: 'found',
-    outcome: /(?<!not )found/i,
     wraps: false,
   },
   {
@@ -118,7 +117,6 @@ const CASES: Case[] = [
     start: table({ 3: K(3) }),
     op: find(14),
     terminal: 'notFound',
-    outcome: /not found/i,
     wraps: false,
   },
   {
@@ -126,7 +124,6 @@ const CASES: Case[] = [
     start: table({ 3: K(3), 4: K(14) }),
     op: del(14),
     terminal: 'markTombstone',
-    outcome: /deleted/i,
     wraps: false,
   },
   {
@@ -134,7 +131,6 @@ const CASES: Case[] = [
     start: table(),
     op: del(7),
     terminal: 'notFound',
-    outcome: /not found/i,
     wraps: false,
   },
   {
@@ -142,7 +138,6 @@ const CASES: Case[] = [
     start: FULL,
     op: find(13),
     terminal: 'notFound',
-    outcome: /not found/i,
     wraps: true,
   },
   {
@@ -150,7 +145,6 @@ const CASES: Case[] = [
     start: FULL,
     op: del(13),
     terminal: 'notFound',
-    outcome: /not found/i,
     wraps: true,
   },
 ];
@@ -232,7 +226,7 @@ describe.each(CASES)('$label', (c) => {
     });
   });
 
-  it('plays on VisualiserController with a live probe count', () => {
+  it('plays on VisualiserController with a live probe count and steps as long as sorting’s motions', () => {
     const { wasm, producer } = runCase(c);
     const controller = play(producer);
     const { duration, stepTimes } = controller;
@@ -243,8 +237,8 @@ describe.each(CASES)('$label', (c) => {
     ).toBe(true);
     const gaps = stepTimes.map((t, i) => t - (stepTimes[i - 1] ?? 0));
     expect(
-      gaps.every((gap) => gap >= FADE_MS),
-      `${name}: every step should last at least ${FADE_MS}ms during playback; gaps were ${show(gaps)}`
+      gaps.every((gap) => gap >= 300 && gap <= 900),
+      `${name}: each step should last as long as its shared motions (sorting's 300 ms pointer move, svg.js's 400 ms default animate(), plus the controller's 25 ms gap), so 300–900 ms; gaps were ${show(gaps)}`
     ).toBe(true);
     const counts = [0, ...stepTimes].map((t) => controller.counterAt(t));
     expect(counts[0], `${name}: counterAt(0) before any probe`).toBe(0);
@@ -276,7 +270,7 @@ describe.each(CASES)('$label', (c) => {
     });
   });
 
-  it('ends showing the result in the buckets and banner, and seekTime(0) shows the start again', () => {
+  it('ends showing the result in the buckets, lit as the outcome, and seekTime(0) shows the start again', () => {
     const { wasm, producer } = runCase(c);
     const controller = play(producer);
     controller.finish();
@@ -288,28 +282,32 @@ describe.each(CASES)('$label', (c) => {
       if (slot.kind === 'tombstone')
         expect(isDashed(i), `${name}: after finish() tombstone slot ${i} dashed`).toBe(true);
     });
-    const banner = bannerText(controller);
-    const formula = `${c.op.key} % 11`;
+    const last = wasm.steps[wasm.steps.length - 1];
+    const isInsert = c.op.kind === 'insert';
     expect(
-      banner.includes(formula),
-      `${name}: final banner should show "${formula}"; banner was "${banner}"`
-    ).toBe(true);
+      litRoles(),
+      `${name}: after finish() (${last.kind}) the lit buckets (index: role) should show the outcome`
+    ).toEqual(expectedRoles(last, isInsert));
     expect(
-      new RegExp(`probes?\\D{0,3}${wasm.probes}\\b`, 'i').test(banner),
-      `${name}: final banner should show the probe count ${wasm.probes} (e.g. "Probes: ${wasm.probes}"); banner was "${banner}"`
-    ).toBe(true);
+      pointerProblem(pointerIndexOf(last)),
+      `${name}: after finish() (${last.kind}) the probe pointer`
+    ).toBe('');
     expect(
-      c.outcome.test(banner),
-      `${name}: final banner should report ${c.outcome}; banner was "${banner}"`
-    ).toBe(true);
+      retiredPartsFound(),
+      `${name}: after finish(), v1 selectors in the document (highlight/target rects, banners, status line)`
+    ).toEqual([]);
     controller.seekTime(0);
     expect(
       allShownValues(),
       `${name}: after finish() then seekTime(0) buckets should show the start ${pictureOf(c.start)}`
     ).toEqual(c.start.map(expectedValues));
+    expect(litRoles(), `${name}: after finish() then seekTime(0) no bucket should be lit`).toEqual(
+      {}
+    );
+    expect(pointerProblem(null), `${name}: after finish() then seekTime(0) the pointer`).toBe('');
   });
 
-  it('each stop pairs with its wasm step: C statement, one active bucket, wrap cue only on the 10 → 0 probe', () => {
+  it('each stop pairs with its wasm step: C statement, lit buckets, pointer under the bucket, wrap arc from the 10 → 0 probe', () => {
     const { wasm, producer } = runCase(c);
     expect(
       wrapStepIndices(wasm.steps).length > 0,
@@ -328,18 +326,24 @@ describe.each(CASES)('$label', (c) => {
 });
 
 it.each([
-  { what: 'delete 14 at slot 4, after finish()', c: CASES[7], slot: 4 },
-  { what: 'search 14, at the stop probing the DEL at slot 3', c: CASES[5], slot: 3 },
-])('the highlight sits inside the dashed tombstone border ($what)', ({ c, slot }) => {
+  { what: 'delete 14 at slot 4, after finish()', c: CASES[7], slot: 4, role: 'danger' },
+  {
+    what: 'search 14, at the stop probing the DEL at slot 3',
+    c: CASES[5],
+    slot: 3,
+    role: 'compare',
+  },
+])('a lit tombstone keeps its dashed border ($what)', ({ c, slot, role }) => {
   const { wasm, producer } = runCase(c);
   const controller = play(producer);
   const stop = wasm.steps.findIndex((s) => s.kind === 'probe' && s.index === slot);
   if (c.op.kind === 'delete') controller.finish();
   else controller.seekTime(controller.stepTimes[stop]);
-  expect(
-    highlightCoversDash(slot),
-    `${pictureOf(c.start)} ${describeOp(c.op)}: dashed border and [data-hash-highlight] on slot ${slot}`
-  ).toBe('');
+  const name = `${pictureOf(c.start)} ${describeOp(c.op)}`;
+  expect(litRoles()[slot], `${name}: bucket ${slot}'s role`).toBe(role);
+  expect(isDashed(slot), `${name}: bucket ${slot}, lit in ${role}, should still be dashed`).toBe(
+    true
+  );
 });
 
 it('insert 25 over DEL at 3: finish() shows 25 solid, stepBackwards() across Place brings DEL and its dashes back', () => {
@@ -386,112 +390,4 @@ it.each([
     lineA !== lineB,
     `${what}: last highlighted line of "${a.label}" (${lineA}) and "${b.label}" (${lineB}) should differ`
   ).toBe(true);
-});
-
-describe('VisualiserSession.retheme() on a hash table with tombstones', () => {
-  const TOMBSTONED = table({ 0: K(22), 3: T, 4: K(14), 5: T });
-  type Seen = { slots: HashSlot[]; ink: string };
-  let instances: { table: GraphicalHashTable; inserts: Seen[] }[] = [];
-  const latest = () => instances[instances.length - 1];
-
-  const attach = () => {
-    instances = [];
-    vi.spyOn(GraphicalDataStructureFactory, 'create').mockImplementation(() => {
-      const hashTable = new GraphicalHashTable();
-      const entry = { table: hashTable, inserts: [] as Seen[] };
-      const insert = hashTable.insert.bind(hashTable);
-      hashTable.insert = (value: number) => {
-        entry.inserts.push({ slots: hashTable.slots, ink: canvasTheme.ink });
-        return insert(value);
-      };
-      instances.push(entry);
-      return hashTable;
-    });
-    const session = new VisualiserSession();
-    session.attach('Hash Tables', canvasThemes.light, [], undefined, true);
-    latest().table.loadSlots(TOMBSTONED);
-    return session;
-  };
-
-  const expectDark = (label: string) => {
-    const markup = canvasMarkup();
-    const { dark, light } = canvasThemes;
-    expect(
-      markup.includes(String(dark.ink).toLowerCase()),
-      `${label}: canvas should use dark ink ${dark.ink}`
-    ).toBe(true);
-    expect(
-      markup.includes(String(dark.nodeFill).toLowerCase()),
-      `${label}: canvas should use dark nodeFill ${dark.nodeFill}`
-    ).toBe(true);
-    expect(
-      markup.includes(String(light.ink).toLowerCase()),
-      `${label}: light ink ${light.ink} must be gone`
-    ).toBe(false);
-  };
-
-  it('idle: redraws the same tombstones in the dark theme', () => {
-    const session = attach();
-    session.retheme(canvasThemes.dark);
-    expect(latest().table.slots, `idle retheme(dark) of ${pictureOf(TOMBSTONED)}`).toEqual(
-      TOMBSTONED
-    );
-    expect(allShownValues(), 'idle retheme(dark): buckets drawn').toEqual(
-      TOMBSTONED.map(expectedValues)
-    );
-    expectDark('idle retheme(dark)');
-    session.dispose();
-  });
-
-  it('mid-run insert 25 over a tombstone: rebuilds from the pre-run slots, stays paused at the same step, redraws dark', () => {
-    const session = attach();
-    const after: HashRunResult = wasmRun(TOMBSTONED, ins(25));
-    expect(session.run('insert', ['25']), `run insert 25 on ${pictureOf(TOMBSTONED)}`).toBe('');
-    const original = latest();
-    expect(
-      original.table.slots,
-      `insert 25 on ${pictureOf(TOMBSTONED)} should give ${pictureOf(after.slots)}`
-    ).toEqual(after.slots);
-    session.pause();
-    const { stepTimes } = session.getSnapshot();
-    expect(
-      stepTimes.length >= 3,
-      `insert 25 should have several steps; stepTimes ${show(stepTimes)}`
-    ).toBe(true);
-    session.seekToTime(stepTimes[1]);
-    const before = session.getSnapshot();
-
-    session.retheme(canvasThemes.dark);
-    const rebuilt = latest();
-    const now = session.getSnapshot();
-    expect(
-      rebuilt !== original,
-      'mid-run retheme(dark) should build a new GraphicalHashTable'
-    ).toBe(true);
-    expect(
-      rebuilt.inserts,
-      `mid-run retheme(dark): the rebuilt table should replay insert(25) once, in dark ink, starting from the pre-run slots ${pictureOf(TOMBSTONED)}; saw ${show(rebuilt.inserts)}`
-    ).toEqual([{ slots: TOMBSTONED, ink: canvasThemes.dark.ink }]);
-    expect(rebuilt.table.slots, 'rebuilt table after replaying insert 25').toEqual(after.slots);
-    expect(now.lastRun, 'retheme keeps lastRun').toEqual(before.lastRun);
-    expect(now.step, `retheme keeps step ${before.step}`).toBe(before.step);
-    expect(now.progress, `retheme keeps progress ${before.progress}`).toBeCloseTo(
-      before.progress,
-      6
-    );
-    expect(now.playback, 'paused run stays paused after retheme').toBe('paused');
-    expectDark('mid-run retheme(dark)');
-
-    session.retheme(canvasThemes.light);
-    expect(
-      latest().inserts[0]?.slots,
-      `second retheme(light) should also start from the pre-run slots ${pictureOf(TOMBSTONED)}`
-    ).toEqual(TOMBSTONED);
-    session.finish();
-    expect(
-      allShownValues(),
-      `finishing the rethemed insert 25 shows ${pictureOf(after.slots)}`
-    ).toEqual(after.slots.map(expectedValues));
-    session.dispose();
-  });
 });

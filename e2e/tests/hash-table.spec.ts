@@ -1,13 +1,29 @@
 import { test, expect } from '../support/test';
-import { describeSlots, keysOf, type DrawnSlot, type HashTableState } from '../support/hash-table-page';
+import { describeSlots, keysOf } from '../support/hash-table-page';
+import {
+  FINISHED,
+  table,
+  probeOrder,
+  summary,
+  shape,
+  expectNoStepStatus,
+  expectPointer,
+  rowMismatches,
+  pointerPlacement,
+  expectGeneratedTable,
+} from '../support/hash-table-checks';
 import { watchPageErrors } from '../support/page-errors';
 import { viewVisualiserInFreshPage, VisualiserStageView, WIDE } from '../support/stage-playback';
 
 /**
- * Checkpoint 3 of docs/hash-table.md: the linear-probing hash table at /visualiser/hash-tables.
- * 11 buckets, h(k) = k % 11, probing +1 and wrapping from bucket 10 to 0. Deleting leaves a DEL
- * tombstone (dashed border) that searches probe past and inserts reuse. The steps come from the
- * Rust runner in challenges.wasm, so the page loads that first and offers Retry if it fails.
+ * The linear-probing hash table at /visualiser/hash-tables (docs/hash-table.md, checkpoint 3 and
+ * step R). 11 buckets, h(k) = k % 11, probing +1 and wrapping from bucket 10 to 0. Deleting leaves
+ * a DEL tombstone (dashed border) that searches probe past and inserts reuse. The steps come from
+ * the Rust runner in challenges.wasm, so the page loads that first and offers Retry if it fails.
+ *
+ * Since step R the table is drawn from sorting's parts: buckets on sorting's row, sorting's pointer
+ * under the probed bucket, and highlights that light a whole bucket. There is no step status line:
+ * the code panel's title names the operation and its body is empty until "Finished…".
  *
  * Tables used here (from share links, so each test starts the same):
  * - CHAIN, the link 122334: 12, 23 and 34 all hash to 1, so they sit in buckets 1, 2 and 3.
@@ -18,46 +34,6 @@ const CHAIN = [12, 23, 34];
 const TOMBSTONE = 's--12xx34--------------';
 const show = (value: unknown) => JSON.stringify(value);
 
-/** The table written as describeSlots writes it: `table({ 1: 12, 2: 'DEL' })` is "0:_ 1:12 2:DEL 3:_ ... 10:_". */
-const table = (filled: Record<number, number | 'DEL'>): string =>
-  Array.from({ length: 11 }, (_, i) => `${i}:${filled[i] ?? '_'}`).join(' ');
-
-/** The buckets highlighted across `steps`, in the order the probe visited them. */
-const probeOrder = (steps: HashTableState[]): number[] =>
-  steps.flatMap((step) => step.highlighted).filter((index, i, all) => i === 0 || all[i - 1] !== index);
-
-/** What a user compares between two moments: the table, banner, probe highlight and C line. */
-const summary = (state: HashTableState) => ({
-  table: describeSlots(state.slots),
-  banner: state.banner,
-  highlighted: state.highlighted,
-  codeLine: state.codeLine,
-});
-
-/** Checks a drawn table is one linear probing could build: every key sits at or after its home bucket with no gap. */
-const expectReachable = (slots: DrawnSlot[], context: string) => {
-  for (const slot of slots.filter((s) => s.kind === 'occupied')) {
-    const key = Number(slot.value);
-    for (let i = key % 11; i !== slot.index; i = (i + 1) % 11) {
-      expect(slots[i].kind, `${context}: key ${key} in bucket ${slot.index} was probed past bucket ${i}, which should be full (${describeSlots(slots)})`).not.toBe('empty');
-    }
-  }
-};
-
-/** Checks a generated table: 5 or 6 distinct keys from 0 to 99, at least two sharing a home bucket, no tombstones. */
-const expectGeneratedTable = (slots: DrawnSlot[], context: string) => {
-  const keys = keysOf(slots);
-  const drawn = describeSlots(slots);
-  expect(keys.length, `${context}: number of keys stored (${drawn})`).toBeGreaterThanOrEqual(5);
-  expect(keys.length, `${context}: number of keys stored (${drawn})`).toBeLessThanOrEqual(6);
-  expect(new Set(keys).size, `${context}: keys should be distinct (${drawn})`).toBe(keys.length);
-  expect(keys.every((key) => key >= 0 && key <= 99), `${context}: every key should be from 0 to 99 (${drawn})`).toBe(true);
-  const homes = keys.map((key) => key % 11);
-  expect(new Set(homes).size, `${context}: at least two keys should share a home bucket k % 11 (homes ${show(homes)}, table ${drawn})`).toBeLessThan(keys.length);
-  expect(slots.filter((s) => s.kind === 'tombstone').map((s) => s.index), `${context}: DEL buckets in a new table (${drawn})`).toEqual([]);
-  expectReachable(slots, context);
-};
-
 test.describe('hash table', () => {
   test('opens with 11 numbered buckets holding 5 or 6 keys, two of them colliding', async ({ visualiser, hashTable }) => {
     const ctx = '/visualiser/hash-tables (no data in the link)';
@@ -67,48 +43,70 @@ test.describe('hash table', () => {
       Array.from({ length: 11 }, (_, i) => String(i)),
     );
     expectGeneratedTable(state.slots, ctx);
-    expect(state.banner, `${ctx}: no step status should appear before an operation runs`).toBe('');
-    expect(await hashTable.canvasBannerCount(), `${ctx}: operation status should stay off the drawing canvas`).toBe(0);
+    expect(state.narration, `${ctx}: the code panel should show no narration before an operation runs`).toEqual({ title: '', body: '' });
+    expect(await hashTable.retiredParts(), `${ctx}: v1 parts still in the page (highlight/target rects, banners, step status line)`).toEqual([]);
+    expect(state.lit, `${ctx}: lit buckets before any operation`).toEqual([]);
+    expectPointer(state, null, ctx);
     expect(await visualiser.values(), `${ctx}: the values drawn, left to right, should be the stored keys without the bucket numbers`).toEqual(
       keysOf(state.slots),
     );
   });
 
-  test('insert shows h(k) = k % 11 and the probe count, and wraps from bucket 10 to bucket 0', async ({ visualiser, hashTable }) => {
+  test('buckets, bucket numbers and the probe pointer sit on sorting’s row', async ({ visualiser, hashTable }) => {
+    const sortingValues = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+    await visualiser.open('sorting-algorithms', sortingValues);
+    const row = await hashTable.sortingRow(11);
+
+    const ctx = '/visualiser/hash-tables/122334, search(34), Back to the start, Next step x2 (probing bucket 1)';
+    await visualiser.open('hash-tables', CHAIN);
+    await visualiser.runToEnd('search', 34);
+    await hashTable.transport.rewind();
+    await hashTable.nextStep(ctx);
+    const state = await hashTable.nextStep(ctx);
+    expect(rowMismatches(state, row), `${ctx}: where the buckets, bucket numbers and keys sit against sorting's row (sorting-algorithms ${show(sortingValues)})`).toEqual([]);
+    expectPointer(state, 1, ctx);
+    expect(
+      pointerPlacement(state, 1),
+      `${ctx}: sorting's pointer is 10 wide and 15 tall, its tip 25 below bucket 1's bottom (textCy + 15); pointer ${show(state.pointer.box)}, bucket ${show(state.slots[1]?.box)}`,
+    ).toEqual({ width: 10, height: 15, belowBucket: 25 });
+  });
+
+  test('insert wraps from bucket 10 to bucket 0, with the pointer under each probed bucket and no step status', async ({ visualiser, hashTable }) => {
     const ctx = '/visualiser/hash-tables/10 (10 in bucket 10), insert(21): 21 % 11 = 10 is taken, so it wraps to bucket 0';
     await visualiser.open('hash-tables', [10]);
     await visualiser.runToEnd('insert', 21);
     const end = await hashTable.settled(`${ctx}, at the end`);
     expect(describeSlots(end.slots), `${ctx}, at the end: the buckets`).toBe(table({ 0: 21, 10: 10 }));
-    expect(end.banner, `${ctx}, at the end: the banner should give the hash`).toContain('h(21) = 21 % 11 = 10');
-    expect(end.banner, `${ctx}, at the end: the banner should count 2 probes (bucket 10, then 0)`).toContain('Probes: 2');
-    expect(end.banner, `${ctx}, at the end: the banner should give the outcome`).toContain('Placed at slot 0');
+    expect(end.narration, `${ctx}, at the end: the code panel`).toEqual({ title: 'Insert 21', body: FINISHED });
+    expect(end.lit, `${ctx}, at the end: the bucket 21 was placed in should be lit`).toEqual([0]);
+    expectPointer(end, 0, `${ctx}, at the end`);
 
     const steps = await hashTable.stepThrough(ctx);
-    const banners = steps.map((step) => step.banner);
-    expect(probeOrder(steps), `${ctx}: buckets highlighted while probing, in order (banners ${show(banners)})`).toEqual([10, 0]);
-    const probes = banners.map((banner) => Number(banner.match(/Probes: (\d+)/)?.[1] ?? -1));
-    expect(probes, `${ctx}: the probe count in each step's banner (${show(banners)})`).toEqual([...probes].sort((a, b) => a - b));
-    expect(probes, `${ctx}: the probe count should reach 1 then 2 (${show(banners)})`).toEqual(expect.arrayContaining([1, 2]));
-    expect(steps[0].wrapShown, `${ctx}, step 1 (${banners[0]}): the wrap arc should be hidden before any wrap`).toBe(false);
-
-    const wrapped = steps.find((step) => step.banner.includes('wrap → 0'));
-    expect(wrapped, `${ctx}: one step's banner should say "wrap → 0" (banners ${show(banners)})`).toBeDefined();
-    expect(wrapped?.wrapShown, `${ctx}, the "wrap → 0" step (${wrapped?.banner}): the 10 → 0 wrap arc should be visible`).toBe(true);
-    expect(wrapped?.highlighted, `${ctx}, the "wrap → 0" step: the highlighted bucket`).toEqual([0]);
+    steps.forEach((step, i) => expectNoStepStatus(step, 'Insert 21', `${ctx}, step ${i + 1}`));
+    expect(await hashTable.retiredParts(), `${ctx}: v1 parts in the page after stepping through`).toEqual([]);
+    expect(probeOrder(steps), `${ctx}: buckets the pointer sat under, in order (pointers ${show(steps.map((s) => s.pointer.under))})`).toEqual([10, 0]);
+    expect(steps[0].wrapShown, `${ctx}, step 1 (hash): the wrap arc should be hidden before any wrap`).toBe(false);
+    const atTen = steps.findIndex((step) => step.pointer.under === 10);
+    expect(steps[atTen]?.wrapShown, `${ctx}, step ${atTen + 1} (probing bucket 10): the wrap arc should still be hidden`).toBe(false);
+    const wrapped = steps.findIndex((step, i) => i > atTen && step.pointer.under === 0);
+    expect(wrapped, `${ctx}: a step should probe bucket 0 after bucket 10 (pointers ${show(steps.map((s) => s.pointer.under))})`).toBeGreaterThan(atTen);
+    expect(steps[wrapped]?.wrapShown, `${ctx}, step ${wrapped + 1} (probing bucket 0 after 10): the 10 → 0 wrap arc should be visible`).toBe(true);
+    expect(steps[wrapped]?.lit, `${ctx}, step ${wrapped + 1}: the lit bucket`).toEqual([0]);
 
     const placed = steps.findIndex((step) => step.slots[0].value === '21');
-    expect(placed, `${ctx}: 21 should appear in bucket 0 only at the last step, after the probes (banners ${show(banners)})`).toBe(steps.length - 1);
+    expect(placed, `${ctx}: 21 should appear in bucket 0 only at the last step, after the probes (tables ${show(steps.map((s) => describeSlots(s.slots)))})`).toBe(steps.length - 1);
     expect(placed, `${ctx}: placement should be animated after at least one probe step`).toBeGreaterThan(0);
   });
 
-  test('inserting a key already present leaves the table as it was and says Already present', async ({ visualiser, hashTable }) => {
+  test('inserting a key already present leaves the table as it was and lights the bucket holding it', async ({ visualiser, hashTable }) => {
     const ctx = '/visualiser/hash-tables/122334, insert(23)';
     await visualiser.open('hash-tables', CHAIN);
     await visualiser.runToEnd('insert', 23);
     const end = await hashTable.settled(`${ctx}, at the end`);
     expect(describeSlots(end.slots), `${ctx}, at the end: the buckets should be unchanged`).toBe(table({ 1: 12, 2: 23, 3: 34 }));
-    expect(end.banner, `${ctx}, at the end: the banner`).toContain('Already present');
+    expect(end.lit, `${ctx}, at the end: bucket 2, which already holds 23, should be lit`).toEqual([2]);
+    expectPointer(end, 2, `${ctx}, at the end`);
+    expect(end.narration, `${ctx}, at the end: the code panel`).toEqual({ title: 'Insert 23', body: FINISHED });
   });
 
   test('search finds a key past collisions, and a missing key stops at an empty bucket', async ({ visualiser, hashTable }) => {
@@ -116,40 +114,63 @@ test.describe('hash table', () => {
     await visualiser.open('hash-tables', CHAIN);
     await visualiser.runToEnd('search', 34);
     const found = await hashTable.settled(`${ctx}, search(34)`);
-    expect(found.banner, `${ctx}, search(34) at the end: the banner`).toContain('Found at slot 3');
-    expect(found.highlighted, `${ctx}, search(34) at the end: the highlighted bucket`).toEqual([3]);
+    expect(found.lit, `${ctx}, search(34) at the end: the lit bucket (34 found in bucket 3)`).toEqual([3]);
+    expectPointer(found, 3, `${ctx}, search(34) at the end`);
+    expect(found.codeLine, `${ctx}, search(34) at the end: the highlighted C line`).toMatch(/return true;/);
     expect(describeSlots(found.slots), `${ctx}, search(34): the buckets should be unchanged`).toBe(table({ 1: 12, 2: 23, 3: 34 }));
+    const searching = await hashTable.stepThrough(`${ctx}, search(34)`);
+    const probing = searching.find((step) => step.pointer.under === 1);
+    expect(probing?.lit, `${ctx}, search(34), the step probing bucket 1: the lit bucket`).toEqual([1]);
+    expect(
+      found.litColours[3],
+      `${ctx}, search(34): a found bucket's colour should differ from a probed bucket's (${probing?.litColours[1]})`,
+    ).not.toBe(probing?.litColours[1]);
 
     const missing = `${ctx}, search(45): 45 % 11 = 1, probing 1, 2, 3 then the empty bucket 4`;
     await visualiser.runToEnd('search', 45);
     const end = await hashTable.settled(`${missing}, at the end`);
-    expect(end.banner, `${missing}, at the end: the banner`).toContain('Not found');
+    expect(end.lit, `${missing}, at the end: no bucket lit for a miss`).toEqual([]);
+    expectPointer(end, null, `${missing}, at the end`);
+    expect(end.codeLine, `${missing}, at the end: the highlighted C line`).toMatch(/return false;/);
     expect(describeSlots(end.slots), `${missing}: the buckets should be unchanged`).toBe(table({ 1: 12, 2: 23, 3: 34 }));
     const steps = await hashTable.stepThrough(missing);
-    expect(probeOrder(steps), `${missing}: buckets highlighted, in order (banners ${show(steps.map((s) => s.banner))})`).toEqual([1, 2, 3, 4]);
+    expect(probeOrder(steps), `${missing}: buckets the pointer sat under, in order (lit ${show(steps.map((s) => s.lit))})`).toEqual([1, 2, 3, 4]);
   });
 
-  test('delete leaves a dashed DEL that search probes past and the next colliding insert reuses', async ({ visualiser, hashTable }) => {
+  test('delete leaves a dashed DEL that search probes past and the next colliding insert remembers and reuses', async ({ visualiser, hashTable }) => {
     const ctx = '/visualiser/hash-tables/122334';
     await visualiser.open('hash-tables', CHAIN);
     await visualiser.runToEnd('delete', 23);
     const deleted = await hashTable.settled(`${ctx}, delete(23)`);
     expect(describeSlots(deleted.slots), `${ctx}, delete(23): the buckets`).toBe(table({ 1: 12, 2: 'DEL', 3: 34 }));
-    expect(deleted.banner, `${ctx}, delete(23): the banner`).toContain('marked DEL');
-    const tomb = deleted.slots[2];
-    expect({ dashed: tomb.dashed, solid: tomb.solid }, `${ctx}, delete(23): bucket 2's border opacities (a DEL bucket is dashed)`).toEqual({ dashed: 1, solid: 0 });
+    expect(deleted.slots[2].border, `${ctx}, delete(23): bucket 2's border should be dashed (DEL)`).toBe('dashed');
+    expect(deleted.lit, `${ctx}, delete(23) at the end: the deleted bucket should be lit`).toEqual([2]);
 
     await visualiser.runToEnd('search', 34);
     const found = await hashTable.settled(`${ctx}, delete(23), search(34)`);
-    expect(found.banner, `${ctx}, delete(23), search(34): the search should probe past DEL in bucket 2`).toContain('Found at slot 3');
+    expect(found.lit, `${ctx}, delete(23), search(34): the search should probe past DEL in bucket 2 and find 34 in bucket 3`).toEqual([3]);
+    expect(
+      deleted.litColours[2],
+      `${ctx}: a deleted bucket's colour should differ from a found one's (${found.litColours[3]})`,
+    ).not.toBe(found.litColours[3]);
 
     const reuse = `${ctx}, delete(23), insert(45): 45 % 11 = 1, the first DEL is bucket 2`;
     await visualiser.runToEnd('insert', 45);
     const end = await hashTable.settled(reuse);
     expect(describeSlots(end.slots), `${reuse}: the buckets`).toBe(table({ 1: 12, 2: 45, 3: 34 }));
-    expect(end.banner, `${reuse}: the banner`).toContain('Placed at slot 2 (reused DEL)');
-    const reused = end.slots[2];
-    expect({ dashed: reused.dashed, solid: reused.solid }, `${reuse}: bucket 2's border opacities (solid again once it holds a key)`).toEqual({ dashed: 0, solid: 1 });
+    expect(end.slots[2].border, `${reuse}: bucket 2's border should be solid again once it holds a key`).toBe('solid');
+    expect(end.lit, `${reuse}, at the end: the bucket 45 was placed in`).toEqual([2]);
+    expectPointer(end, 2, `${reuse}, at the end`);
+
+    const steps = await hashTable.stepThrough(reuse);
+    for (const probed of [3, 4]) {
+      const step = steps.find((s) => s.pointer.under === probed);
+      expect(step?.lit, `${reuse}, the step probing bucket ${probed}: bucket 2 (the remembered DEL) and bucket ${probed} should be lit`).toEqual([2, probed]);
+      expect(
+        step?.litColours[2],
+        `${reuse}, the step probing bucket ${probed}: the remembered DEL's colour should differ from the probed bucket's (${step?.litColours[probed]})`,
+      ).not.toBe(step?.litColours[probed]);
+    }
   });
 
   test('playback controls and the C code panel follow the probe step by step', async ({ visualiser, hashTable }) => {
@@ -157,27 +178,28 @@ test.describe('hash table', () => {
     await visualiser.open('hash-tables', CHAIN);
     await visualiser.runToEnd('insert', 45);
     const steps = await hashTable.stepThrough(ctx);
-    const occupied = 'if (ht->state[idx] == OCCUPIED && ht->keys[idx] == key) {';
+    const occupied = /state\[idx\] == OCCUPIED/;
     const expected = [
-      { banner: 'Start at slot 1', codeLine: 'int start = key % ht->size;', highlighted: [] },
-      { banner: 'slot 1 holds 12', codeLine: occupied, highlighted: [1] },
-      { banner: 'slot 2 holds 23', codeLine: occupied, highlighted: [2] },
-      { banner: 'slot 3 holds 34', codeLine: occupied, highlighted: [3] },
-      { banner: 'slot 4 is empty', codeLine: 'if (ht->state[idx] == EMPTY) {', highlighted: [4] },
-      { banner: 'Placed at slot 4', codeLine: 'ht->keys[target] = key;', highlighted: [4] },
+      { what: 'hash', codeLine: /key % ht->size/, pointer: null, lit: [] },
+      { what: 'probe bucket 1 (12)', codeLine: occupied, pointer: 1, lit: [1] },
+      { what: 'probe bucket 2 (23)', codeLine: occupied, pointer: 2, lit: [2] },
+      { what: 'probe bucket 3 (34)', codeLine: occupied, pointer: 3, lit: [3] },
+      { what: 'probe bucket 4 (empty)', codeLine: /state\[idx\] == EMPTY/, pointer: 4, lit: [4] },
+      { what: 'place 45 in bucket 4', codeLine: /keys\[target\] = key/, pointer: 4, lit: [4] },
     ];
-    expect(steps.map((step) => step.banner), `${ctx}: one Next step per hash, probe and placement (banners shown)`).toHaveLength(expected.length);
+    expect(steps.map((step) => step.codeLine), `${ctx}: one Next step per hash, probe and placement (C lines shown)`).toHaveLength(expected.length);
     for (const [i, want] of expected.entries()) {
-      const at = `${ctx}, step ${i + 1}`;
-      expect(steps[i].banner, `${at}: the banner`).toContain(want.banner);
-      expect(steps[i].codeLine, `${at} (${steps[i].banner}): the highlighted C line`).toBe(want.codeLine);
-      expect(steps[i].highlighted, `${at} (${steps[i].banner}): the highlighted bucket`).toEqual(want.highlighted);
+      const at = `${ctx}, step ${i + 1} (${want.what})`;
+      expect(steps[i].codeLine, `${at}: the highlighted C line`).toMatch(want.codeLine);
+      expect(steps[i].lit, `${at}: the lit buckets`).toEqual(want.lit);
+      expectPointer(steps[i], want.pointer, at);
+      expectNoStepStatus(steps[i], 'Insert 45', at);
     }
 
     await hashTable.transport.rewind();
     const start = await hashTable.settled(`${ctx}, Back to the start`);
     expect(describeSlots(start.slots), `${ctx}, Back to the start: the buckets as before the insert`).toBe(table({ 1: 12, 2: 23, 3: 34 }));
-    expect(start.highlighted, `${ctx}, Back to the start: no bucket highlighted`).toEqual([]);
+    expect(start.lit, `${ctx}, Back to the start: no bucket lit`).toEqual([]);
     await hashTable.nextStep(`${ctx}, Back to the start`);
     await hashTable.nextStep(`${ctx}, Back to the start, Next step`);
     const third = await hashTable.nextStep(`${ctx}, Back to the start, Next step x2`);
@@ -191,9 +213,10 @@ test.describe('hash table', () => {
       .toBe(100);
     const played = await hashTable.settled(`${ctx}, played to the end`);
     expect(summary(played), `${ctx}, Play to the end: should match the last step of the step-through`).toEqual(summary(steps[steps.length - 1]));
+    expect(played.narration, `${ctx}, Play to the end: the code panel`).toEqual({ title: 'Insert 45', body: FINISHED });
     await expect
       .poll(() => hashTable.codeLineInView(), {
-        message: `${ctx}, Play to the end: the highlighted placement line should stay scrolled into view after the completion banner expands`,
+        message: `${ctx}, Play to the end: the highlighted placement line should stay scrolled into view after "Finished…" appears`,
       })
       .toBe(true);
 
@@ -229,7 +252,7 @@ test.describe('hash table', () => {
       await view.expectLooks(fresh.looks, `${ctx}, switched light to dark: the drawing should look like a fresh dark page of the same link`);
       const dark = await hashTable.settled(`${ctx}, switched to dark`);
       expect(describeSlots(dark.slots), `${ctx}, switched to dark: the buckets, DEL included`).toBe(describeSlots(before.slots));
-      expect(dark.slots[2].dashed, `${ctx}, switched to dark: bucket 2's dashed DEL border opacity`).toBe(1);
+      expect(dark.slots[2].border, `${ctx}, switched to dark: bucket 2's border should still be dashed (DEL)`).toBe('dashed');
 
       const run = `${ctx}, in dark, insert(45), Back to the start, Next step x3`;
       await visualiser.runToEnd('insert', 45);
@@ -239,7 +262,8 @@ test.describe('hash table', () => {
       const mid = await hashTable.nextStep(run);
       await view.switchTheme('light', run);
       const after = await hashTable.settled(`${run}, switched dark to light`);
-      expect(summary(after), `${run}, switched dark to light: the run should stay at the same step`).toEqual(summary(mid));
+      expect(shape(after), `${run}, switched dark to light: the run should stay at the same step`).toEqual(shape(mid));
+      expect(after.slots[2].border, `${run}, switched dark to light: bucket 2 (remembered DEL) should still be dashed`).toBe('dashed');
       await hashTable.transport.play();
       await expect
         .poll(() => hashTable.transport.roundedProgress(run), { timeout: 30_000, message: `${run}, switched, then Play: Animation progress should reach 100` })
@@ -260,10 +284,11 @@ test.describe('hash table', () => {
     await visualiser.open('hash-tables', link.pathname.split('/').pop());
     const restored = await hashTable.settled(`${ctx}, then opening ${link.pathname}`);
     expect(describeSlots(restored.slots), `opening ${link.pathname}: the buckets`).toBe(table({ 1: 12, 2: 'DEL', 3: 34 }));
-    expect(restored.slots[2].dashed, `opening ${link.pathname}: bucket 2's dashed DEL border opacity`).toBe(1);
+    expect(restored.slots[2].border, `opening ${link.pathname}: bucket 2's border should be dashed (DEL)`).toBe('dashed');
     await visualiser.runToEnd('search', 34);
     const found = await hashTable.settled(`opening ${link.pathname}, search(34)`);
-    expect(found.banner, `opening ${link.pathname}, search(34): the restored DEL should be probed past`).toContain('Found at slot 3');
+    expect(found.lit, `opening ${link.pathname}, search(34): the restored DEL should be probed past and 34 found in bucket 3`).toEqual([3]);
+    expectPointer(found, 3, `opening ${link.pathname}, search(34)`);
   });
 
   test('a plain two-digit link inserts its keys in order', async ({ visualiser, hashTable }) => {
@@ -360,29 +385,29 @@ test.describe('hash table', () => {
   test.describe('phone layout', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
-    test('keeps the canvas free of banners and updates step status in the Code panel on every probe', async ({ visualiser, hashTable }) => {
+    test('keeps the stage free of banners and the Code panel free of step status, while the drawing follows every probe', async ({ visualiser, hashTable }) => {
       const ctx = `/visualiser/hash-tables/${TOMBSTONE} at 390x844, insert(45)`;
       await visualiser.open('hash-tables', TOMBSTONE);
-      expect(await hashTable.canvasBannerCount(), `${ctx}: no banner or overlay pill should sit on the stage`).toBe(0);
+      expect(await hashTable.retiredParts(), `${ctx}: no banner, overlay pill or step status should be in the page`).toEqual([]);
 
       await visualiser.runToEnd('insert', 45);
       await hashTable.transport.rewind();
       const expected = [
-        'Start at slot 1',
-        'Probes: 1 · slot 1 holds 12',
-        'Probes: 2 · slot 2 is DEL',
-        'Probes: 3 · slot 3 holds 34',
-        'Probes: 4 · slot 4 is empty',
-        'Probes: 4 · Placed at slot 2 (reused DEL)',
+        { what: 'hash', pointer: null, lit: [] },
+        { what: 'probe bucket 1 (12)', pointer: 1, lit: [1] },
+        { what: 'probe bucket 2 (DEL)', pointer: 2, lit: [2] },
+        { what: 'probe bucket 3 (34), remembering DEL in 2', pointer: 3, lit: [2, 3] },
+        { what: 'probe bucket 4 (empty), remembering DEL in 2', pointer: 4, lit: [2, 4] },
+        { what: 'place 45 in bucket 2 (reused DEL)', pointer: 2, lit: [2] },
       ];
-      for (const [i, phrase] of expected.entries()) {
-        await hashTable.nextStep(`${ctx}, step ${i + 1}`);
-        expect(
-          await hashTable.banner(),
-          `${ctx}, step ${i + 1}: Code panel status should update immediately with the playhead`,
-        ).toContain(phrase);
+      for (const [i, want] of expected.entries()) {
+        const at = `${ctx}, step ${i + 1} (${want.what})`;
+        const state = await hashTable.nextStep(at);
+        expect(state.lit, `${at}: the lit buckets`).toEqual(want.lit);
+        expectPointer(state, want.pointer, at);
+        expectNoStepStatus(state, 'Insert 45', at);
       }
-      expect(await hashTable.canvasBannerCount(), `${ctx}: canvas should stay free of operation banners during playback`).toBe(0);
+      expect(await hashTable.retiredParts(), `${ctx}: no banner or step status should appear during playback`).toEqual([]);
     });
   });
 });

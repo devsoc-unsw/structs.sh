@@ -116,7 +116,12 @@ export default class GraphicalHashTable extends GraphicalDataStructure {
     const beforeSlots = this.slots;
     const result = runHashTableStepLog({ capacity: HASH_TABLE_CAPACITY, slots: beforeSlots, op });
     this._slots = copySlots(result.slots);
-    const producer = new HashTableAnimationProducer(drawHashTable(beforeSlots), op);
+    const home = ((op.key % HASH_TABLE_CAPACITY) + HASH_TABLE_CAPACITY) % HASH_TABLE_CAPACITY;
+    const producer = new HashTableAnimationProducer(
+      drawHashTable(beforeSlots, home),
+      op,
+      beforeSlots
+    );
     producer.playSteps(result.steps);
     return producer;
   }

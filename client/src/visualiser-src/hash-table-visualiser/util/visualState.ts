@@ -1,5 +1,4 @@
 import type { HashSlot, HashStep } from '@/Services/challenges/challenges';
-import { isWrapProbe } from './bannerText';
 
 export type HighlightRole = 'probe' | 'success' | 'danger';
 
@@ -23,13 +22,11 @@ export type PointerTransition =
   | { kind: 'hide' }
   | { kind: 'appear'; index: number; role: HighlightRole }
   | { kind: 'recolor'; role: HighlightRole }
-  | { kind: 'slide'; index: number; role: HighlightRole; colorChanged: boolean }
-  | { kind: 'snap'; index: number; role: HighlightRole };
+  | { kind: 'slide'; index: number; role: HighlightRole; colorChanged: boolean };
 
 export type WrapTransition = 'unchanged' | 'show' | 'hide';
 
 export interface TableVisualState {
-  readonly start: number;
   readonly probes: number;
   readonly pointer: PointerState;
   readonly target: TargetState;
@@ -51,7 +48,6 @@ export interface VisualStepTransition {
 }
 
 export const INITIAL_VISUAL_STATE: TableVisualState = {
-  start: 0,
   probes: 0,
   pointer: { status: 'hidden' },
   target: { status: 'none' },
@@ -119,15 +115,12 @@ export const transitionPointer = (prev: PointerState, next: PointerState): Point
               ? { kind: 'none' }
               : { kind: 'recolor', role: next.role };
           }
-          if (next.index === prev.index + 1) {
-            return {
-              kind: 'slide',
-              index: next.index,
-              role: next.role,
-              colorChanged: next.role !== prev.role,
-            };
-          }
-          return { kind: 'snap', index: next.index, role: next.role };
+          return {
+            kind: 'slide',
+            index: next.index,
+            role: next.role,
+            colorChanged: next.role !== prev.role,
+          };
         }
         default:
           return next satisfies never;
@@ -137,6 +130,10 @@ export const transitionPointer = (prev: PointerState, next: PointerState): Point
       return prev satisfies never;
   }
 };
+
+/** Whether this probe moved from the last bucket back to bucket 0. */
+const isWrapProbe = (step: HashStep): boolean =>
+  step.kind === 'probe' && step.index === 0 && step.probeNumber > 1;
 
 const transitionWrap = (prev: WrapState, next: WrapState): WrapTransition => {
   if (prev === next) return 'unchanged';
@@ -148,14 +145,13 @@ export const advanceVisualState = (
   prev: TableVisualState,
   step: HashStep
 ): VisualStepTransition => {
-  const start = step.kind === 'computeHash' ? step.index : prev.start;
   const probes = step.kind === 'probe' ? step.probeNumber : prev.probes;
   const lastProbed: LastProbedState =
     step.kind === 'probe' ? { status: 'probed', slot: step.slot } : prev.lastProbed;
   const pointer = pointerForStep(step);
   const target = targetForStep(step);
   const wrap: WrapState = isWrapProbe(step) ? 'shown' : 'hidden';
-  const next: TableVisualState = { start, probes, pointer, target, wrap, lastProbed };
+  const next: TableVisualState = { probes, pointer, target, wrap, lastProbed };
 
   const affected = new Set<number>();
   if (prev.pointer.status === 'shown') affected.add(prev.pointer.index);

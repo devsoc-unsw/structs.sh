@@ -65,20 +65,9 @@ export default class SortsQuickAnimationProducer extends SortsAnimationProducer 
     this.renderCode(quickCodeSnippet);
   }
 
-  public highlightPointer(pointer: Svg, colour: string) {
-    this.addSequenceAnimation(pointer.animate(300).attr({ fill: colour }));
-    this.finishSequence(false);
-  }
-
   public highlightPointers(pointer: Svg, colour: string, pointer2: Svg, colour2: string) {
     this.addSequenceAnimation(pointer.animate(300).attr({ fill: colour }));
     this.addSequenceAnimation(pointer2.animate(300).attr({ fill: colour2 }));
-  }
-
-  public initialisePointer(pointer: Svg, index: number, colour: string) {
-    this.addSequenceAnimation(pointer.animate(300).x(getX(index) + +boxWidth / 2 - 5));
-    this.addSequenceAnimation(pointer.animate(300).attr({ fill: colour }));
-    this.addSequenceAnimation(pointer.animate(300).attr({ opacity: 1 }));
   }
 
   public initialisePointers(
@@ -114,17 +103,6 @@ export default class SortsQuickAnimationProducer extends SortsAnimationProducer 
         this.addSequenceAnimation(x.numberTarget.animate(300).attr({ opacity: 1 }));
       }
     });
-  }
-
-  public hidePointers(pointer: Polygon, pointer2: Polygon) {
-    this.addSequenceAnimation(pointer.animate(300).attr({ opacity: 0 }));
-    this.addSequenceAnimation(pointer2.animate(300).attr({ opacity: 0 }));
-    this.finishSequence(false);
-  }
-
-  public movePointer(pointer: Svg, index: number) {
-    this.addSequenceAnimation(pointer.animate(300).x(getX(index) + +boxWidth / 2 - 5));
-    this.addSequenceAnimation(pointer.animate(300).attr({ opacity: 1 }));
   }
 
   public makeSolved(array: GraphicalSortsElement[]) {

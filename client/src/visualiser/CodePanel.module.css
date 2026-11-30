@@ -80,16 +80,16 @@
   overflow: auto;
   list-style: none;
   font-family: CodeText, monospace;
-  font-size: 12px;
+  font-size: 13px;
   font-variant-ligatures: none;
-  line-height: 1.65;
+  line-height: 1.75;
 }
 
 .codeLine {
   position: relative;
   display: grid;
-  grid-template-columns: 36px 1fr;
-  padding-right: 10px;
+  grid-template-columns: 44px 1fr;
+  padding-right: 14px;
   color: var(--code-text);
   transition:
     background-color 160ms ease,

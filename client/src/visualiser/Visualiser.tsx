@@ -13,30 +13,23 @@ import { Topic } from './topics';
 import { canvasThemes } from './canvasThemes';
 import styles from './Visualiser.module.css';
 
-const Workspace = ({ topic }: { topic: Topic }) => {
-  const isHashTable = topic.slug === 'hash-tables';
-
-  return (
-    <div className={styles.main}>
-      <Operations topic={topic} />
-      <div className={styles.stageWrap}>
-        <Stage
-          label={`${topic.name} drawing`}
-          className={isHashTable ? `${styles.stage} ${styles.hashStage}` : styles.stage}
-        >
-          {(view) => (
-            <>
-              <DataActions topic={topic} />
-              <ZoomControls view={view} />
-            </>
-          )}
-        </Stage>
-        <Transport />
-      </div>
-      <CodePanel topic={topic} />
+const Workspace = ({ topic }: { topic: Topic }) => (
+  <div className={styles.main}>
+    <Operations topic={topic} />
+    <div className={styles.stageWrap}>
+      <Stage label={`${topic.name} drawing`} className={styles.stage}>
+        {(view) => (
+          <>
+            <DataActions topic={topic} />
+            <ZoomControls view={view} />
+          </>
+        )}
+      </Stage>
+      <Transport />
     </div>
-  );
-};
+    <CodePanel topic={topic} />
+  </div>
+);
 
 interface PageProps {
   topic: Topic;

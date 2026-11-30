@@ -6,25 +6,30 @@ import {
   type HashOp,
   type HashRunResult,
   type HashSlot,
-  type HashStep,
 } from '@/Services/challenges/challenges';
 import { getCanvasTarget } from '@/visualiser-src/common/canvasTarget';
+import { nodeWidth } from '@/visualiser-src/common/settings';
 import {
   CODE_CANVAS,
   CODE_CONTAINER,
   VISUALISER_CANVAS,
   defaultSpeed,
+  strokeWidth,
 } from '@/visualiser-src/common/constants';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import type AnimationProducer from '@/visualiser-src/common/AnimationProducer';
 import VisualiserController from '@/visualiser-src/controller/VisualiserController';
+import { getX } from '@/visualiser-src/sorting-visualiser/util/helpers';
+import { textCy } from '@/visualiser-src/sorting-visualiser/util/constants';
 import { setUpParityEnvironment } from './sortingParity';
+import { stubSvgLayout } from './svgLayout';
 
 /**
  * Shared helpers for the hash table visualiser tests. They read the drawing only through the
- * `data-hash-*` attributes the visualiser promises (see docs/hash-table.md, step 2b):
- * `[data-hash-slot="i"]` per bucket, holding `[data-hash-index]` and `[data-hash-value]` text,
- * `[data-hash-banner]` above the buckets, and `[data-hash-wrap]` for the 10 → 0 wrap cue.
+ * `data-hash-*` attributes the visualiser promises (docs/hash-table.md, step R): per bucket a
+ * `[data-hash-slot="i"]` group holding the `[data-hash-box]` rect, the `[data-hash-value]` key text
+ * and the `[data-hash-index]` number text; one `[data-hash-pointer]` polygon (sorting's pointer);
+ * and `[data-hash-wrap]` for the 10 → 0 wrap arc. Colours are read against `canvasTheme`.
  */
 
 export const CAPACITY = 11;
@@ -34,6 +39,7 @@ export const show = (value: unknown) => JSON.stringify(value);
 /** Loads the real challenges.wasm (built by `pnpm run challenges`) before any test in the file. */
 export const setUpHashTableEnvironment = () => {
   setUpParityEnvironment();
+  stubSvgLayout();
   beforeAll(async () => {
     await loadChallenges();
   });
@@ -119,27 +125,55 @@ export const expectedValues = (slot: HashSlot): string[] =>
 /** Every bucket's shown values, for comparing against `slots.map(expectedValues)`. */
 export const allShownValues = () => Array.from({ length: CAPACITY }, (_, i) => shownValues(i));
 
-/** Whether bucket `index` (or a shown element in it) has a dashed stroke. */
-export const isDashed = (index: number) => {
-  const slot = slotElement(index);
-  if (!slot) return false;
-  return [slot, ...Array.from(slot.querySelectorAll('*'))].filter(isShown).some((el) => {
-    const attr = el.getAttribute('stroke-dasharray');
-    const style = (el.getAttribute('style') ?? '').match(/stroke-dasharray\s*:\s*([^;]+)/);
-    const dash = (attr ?? style?.[1] ?? '').trim();
-    return dash !== '' && dash !== 'none' && !/^0(\s*,?\s*0)*$/.test(dash);
-  });
+/** Bucket `index`'s rect: `[data-hash-slot="index"] [data-hash-box]`. */
+export const boxElement = (index: number) =>
+  slotElement(index)?.querySelector('[data-hash-box]') ?? null;
+
+/** Bucket `index`'s key text (a key, `DEL`, or empty): `[data-hash-slot="index"] [data-hash-value]`. */
+export const valueElement = (index: number) =>
+  slotElement(index)?.querySelector('[data-hash-value]') ?? null;
+
+/** Bucket `index`'s number text under it: `[data-hash-slot="index"] [data-hash-index]`. */
+export const indexElement = (index: number) =>
+  slotElement(index)?.querySelector('[data-hash-index]') ?? null;
+
+/** An inline style property's value, e.g. styleValue(el, 'fill'), or undefined. */
+export const styleValue = (el: Element, name: string) =>
+  (el.getAttribute('style') ?? '').match(new RegExp(`(?:^|;)\\s*${name}\\s*:\\s*([^;]+)`))?.[1];
+
+/** A colour as lower-case #rrggbb, whether written #RGB, #RRGGBB or rgb(r, g, b). */
+export const normaliseColour = (value: string | null | undefined) => {
+  const text = (value ?? '').trim().toLowerCase();
+  const rgb = text.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/);
+  if (rgb) {
+    return `#${rgb
+      .slice(1, 4)
+      .map((n) => Number(n).toString(16).padStart(2, '0'))
+      .join('')}`;
+  }
+  const short = text.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/);
+  return short ? `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}` : text;
 };
 
-/** What bucket `index` shows: its value texts and whether its border is dashed. */
+/** The `fill` or `stroke` an element is painted with (its style wins over its attribute), normalised. */
+export const paintOf = (el: Element | null | undefined, name: 'fill' | 'stroke') =>
+  el ? normaliseColour(styleValue(el, name) ?? el.getAttribute(name)) : '<missing element>';
+
+/** Whether bucket `index`'s `[data-hash-box]` is shown with a dashed stroke. */
+export const isDashed = (index: number) => {
+  const box = boxElement(index);
+  if (!box || !isShown(box)) return false;
+  const dash = (styleValue(box, 'stroke-dasharray') ?? box.getAttribute('stroke-dasharray') ?? '')
+    .trim()
+    .toLowerCase();
+  return dash !== '' && dash !== 'none' && !/^0(\s*,?\s*0)*$/.test(dash);
+};
+
+/** What bucket `index` shows: its value texts and whether its box is dashed. */
 export const slotLook = (index: number) => ({
   values: shownValues(index),
   dashed: isDashed(index),
 });
-
-/** The step status recorded on `controller`'s timeline at its current playhead time. */
-export const bannerText = (controller: VisualiserController) =>
-  controller.track.statusAt(controller.time) ?? '';
 
 export const wrapShown = () => isShown(canvasElement().querySelector('[data-hash-wrap]'));
 
@@ -154,6 +188,18 @@ const translationOf = (el: Element) => {
   return translate ? { x: Number(translate[1]), y: Number(translate[2] ?? 0) } : { x: 0, y: 0 };
 };
 
+/** The sum of the translate/matrix shifts on `el` and its ancestors up to the canvas. */
+export const shiftOf = (el: Element) => {
+  const canvas = canvasElement();
+  const shift = { x: 0, y: 0 };
+  for (let node: Element | null = el; node && node !== canvas; node = node.parentElement) {
+    const step = translationOf(node);
+    shift.x += step.x;
+    shift.y += step.y;
+  }
+  return shift;
+};
+
 /**
  * Where an element sits on the canvas: its own `x`/`y` (or, for a group, its first `<rect>`'s, else
  * its first child with `y`), plus any translate/matrix transforms up to the canvas.
@@ -161,18 +207,33 @@ const translationOf = (el: Element) => {
 export const positionOf = (el: Element) => {
   const hasOwn = el.hasAttribute('x') || el.hasAttribute('y');
   const anchor = hasOwn ? el : (el.querySelector('rect') ?? el.querySelector('[y]') ?? el);
-  const point = {
-    x: Number(anchor.getAttribute('x') ?? 0),
-    y: Number(anchor.getAttribute('y') ?? 0),
+  const shift = shiftOf(anchor);
+  return {
+    x: Number(anchor.getAttribute('x') ?? 0) + shift.x,
+    y: Number(anchor.getAttribute('y') ?? 0) + shift.y,
   };
-  const canvas = canvasElement();
-  for (let node: Element | null = anchor; node && node !== canvas; node = node.parentElement) {
-    const shift = translationOf(node);
-    point.x += shift.x;
-    point.y += shift.y;
-  }
-  return point;
 };
+
+/** Bucket `index`'s `[data-hash-box]` on the canvas: position, size and stroke width. */
+export const boxGeometry = (index: number) => {
+  const box = boxElement(index);
+  if (!box) return null;
+  return {
+    ...positionOf(box),
+    width: Number(box.getAttribute('width')),
+    height: Number(box.getAttribute('height')),
+    strokeWidth: Number(styleValue(box, 'stroke-width') ?? box.getAttribute('stroke-width')),
+  };
+};
+
+/** Where sorting's row puts bucket `index`: x = getX(i), bottom on textCy - 10, a 50 px square, stroke 2. */
+export const sortingRowBox = (index: number) => ({
+  x: getX(index),
+  y: textCy - 10 - nodeWidth,
+  width: nodeWidth,
+  height: nodeWidth,
+  strokeWidth,
+});
 
 /** A paused VisualiserController with `producer`'s timeline built, at time 0. */
 export const play = (producer: AnimationProducer) => {
@@ -187,119 +248,6 @@ export const validBox = (box: DrawingBounds | null | undefined) =>
   [box.x, box.y, box.width, box.height].every(Number.isFinite) &&
   box.width > 0 &&
   box.height > 0;
-
-/** Indices of the buckets whose `[data-hash-highlight]` is shown. */
-export const highlightedSlots = () =>
-  Array.from({ length: CAPACITY }, (_, i) => i).filter((i) =>
-    isShown(slotElement(i)?.querySelector('[data-hash-highlight]') ?? null)
-  );
-
-const boxOf = (el: Element) => ({
-  ...positionOf(el),
-  width: Number(el.getAttribute('width')),
-  height: Number(el.getAttribute('height')),
-  stroke: Number(el.getAttribute('stroke-width') ?? 1),
-});
-
-/**
- * Why bucket `index`'s highlight could hide its dashed tombstone border, or '' when the dashed
- * border and `[data-hash-highlight]` are both shown and the highlight's stroke sits strictly inside
- * the border's stroke on every side.
- */
-export const highlightCoversDash = (index: number): string => {
-  const slot = slotElement(index);
-  const dashed = slot?.querySelector('[stroke-dasharray]') ?? null;
-  const highlight = slot?.querySelector('[data-hash-highlight]') ?? null;
-  if (!isShown(dashed)) return `slot ${index}: no shown dashed border (stroke-dasharray)`;
-  if (!isShown(highlight)) return `slot ${index}: [data-hash-highlight] is not shown`;
-  const d = boxOf(dashed as Element);
-  const h = boxOf(highlight as Element);
-  const gap = (d.stroke + h.stroke) / 2;
-  const sides = [
-    h.x - d.x,
-    h.y - d.y,
-    d.x + d.width - h.x - h.width,
-    d.y + d.height - h.y - h.height,
-  ];
-  return sides.every((side) => side > gap)
-    ? ''
-    : `slot ${index}: highlight ${show(h)} should sit inside dashed border ${show(d)} by more than ${gap} on every side (left, top, right, bottom were ${show(sides)}), or its stroke covers the dashes`;
-};
-
-/** A C statement each non-probe step may highlight, matched against `codeLines[line - 1]`. */
-const STATEMENT: Record<Exclude<HashStep['kind'], 'probe'>, RegExp> = {
-  computeHash: /key % ht->size/,
-  place: /ht->(keys|state)\[target\]/,
-  alreadyPresent: /^\s*return;/,
-  tableFull: /Table is full/,
-  found: /return true;/,
-  markTombstone: /= DELETED;/,
-  notFound: /return false;|^\s*return;|Not found/,
-};
-
-const statementFor = (step: HashStep, isInsert: boolean): RegExp => {
-  if (step.kind !== 'probe') return STATEMENT[step.kind];
-  if (step.slot.kind === 'empty') return /state\[idx\]\s*==\s*EMPTY/;
-  if (step.slot.kind === 'tombstone' && isInsert) {
-    return step.firstTombstone === step.index
-      ? /^\s*target = idx;$/
-      : /state\[idx\]\s*==\s*DELETED/;
-  }
-  return /state\[idx\]\s*==\s*OCCUPIED/;
-};
-
-const WRAP_CUE = /wrap\s*(?:→|->)\s*0\b/i;
-
-/** The bucket a step looks at: none for computeHash, notFound and tableFull. */
-const activeSlotOf = (step: HashStep): number[] =>
-  step.kind === 'computeHash' || step.kind === 'notFound' || step.kind === 'tableFull'
-    ? []
-    : [step.index];
-
-/** Indices of the steps that probe bucket 0 straight after probing bucket 10. */
-export const wrapStepIndices = (steps: readonly HashStep[]) =>
-  steps.flatMap((step, i) => {
-    const prev = steps[i - 1];
-    const wraps = step.kind === 'probe' && step.index === 0 && prev?.kind === 'probe';
-    return wraps && prev.index === 10 ? [i] : [];
-  });
-
-/**
- * Seeks to each `controller.stepTimes[i]` and lists where the drawing disagrees with `steps[i]`:
- * the highlighted C statement, the one highlighted bucket, and the wrap cue plus "wrap → 0" banner
- * shown on exactly the 10 → 0 probe.
- */
-export const stopProblems = (controller: VisualiserController, steps: readonly HashStep[]) => {
-  const codeLines = controller.code.split('\n');
-  const isInsert = /void insert\(/.test(controller.code);
-  const wrapAt = wrapStepIndices(steps);
-  return steps.flatMap((step, i) => {
-    controller.seekTime(controller.stepTimes[i]);
-    const line = controller.currentLine;
-    const statement = line === null ? '<no line>' : (codeLines[line - 1] ?? '<past the end>');
-    const wantStatement = statementFor(step, isInsert);
-    const lit = highlightedSlots();
-    const banner = bannerText(controller);
-    const wrapWanted = wrapAt.includes(i);
-    const wrapSeen = wrapShown() || /wrap/i.test(banner);
-    const wrapFull = wrapShown() && WRAP_CUE.test(banner);
-    const issues = [
-      wantStatement.test(statement)
-        ? ''
-        : `highlights line ${line} "${statement.trim()}", want a line matching ${wantStatement}`,
-      show(lit) === show(activeSlotOf(step))
-        ? ''
-        : `[data-hash-highlight] shown on buckets ${show(lit)}, want ${show(activeSlotOf(step))}`,
-      wrapWanted && !wrapFull
-        ? `10 → 0 probe: want [data-hash-wrap] shown (${wrapShown()}) and banner matching ${WRAP_CUE}; banner "${banner}"`
-        : '',
-      !wrapWanted && wrapSeen
-        ? `not the 10 → 0 probe (that is step ${show(wrapAt)}), yet [data-hash-wrap] shown=${wrapShown()}, banner "${banner}"`
-        : '',
-    ].filter(Boolean);
-    return issues.length ? [`stop ${i} ${show(step)}: ${issues.join('; ')}`] : [];
-  });
-};
 
 const FRAME_MS = 1000 / 60;
 
