@@ -97,27 +97,27 @@ agent writes the tests from this spec than writes the implementation.
 
 - **COMP2521-style C in the CodePanel.** Matches Linked Lists, BSTs, AVL Trees,
   and Sorting (`insert`, `search`, `delete` written in clean COMP2521 C).
-- **Horizontal row of `11` slots.** Reinforces the array intuition behind open
-  addressing and fits widescreen canvases naturally. (In v2, separate chaining
-  can hang chains downward from each bucket.)
-- **Tombstone visual label: `DEL`.** Deleted buckets render with a muted/dashed
-  style and a `DEL` label, matching the `DELETED` state in the COMP2521 C code.
-- **Semantic bucket highlights, sliding pointer & remembered `DEL` cue.**
-  Buckets take solid semantic fills while active (`compare` amber on probes,
-  `accent` blue on place/found/already present, `danger` coral on delete) with
-  a downward probe pointer above the active bucket that slides smoothly across
-  adjacent probes (`i → i + 1`) and snaps on wraps (`10 → 0`) or tombstone
-  jump-backs. During `insert`, any remembered first `DEL` slot stays outlined/filled
-  with the `pointer` teal cue until the new key lands there or `Already present`.
+- **Horizontal row of `11` slots, drawn from the other visualisers' parts.**
+  The drawing and motion follow `.claude/rules/visualisers.md`. v1 drew them
+  with code of its own; step R (below) rebuilds them on sorting's and the shared
+  parts. (In v2, separate chaining hangs chains built from the linked list's
+  nodes and arrows.)
+- **Tombstone visual label: `DEL`.** Deleted buckets have a dashed border and
+  a `DEL` label, matching the `DELETED` state in the COMP2521 C code. This and
+  the wrap arc are the two parts no other visualiser has.
+- **Highlights and pointer as sorting does them.** The bucket being probed is
+  lit in `compare`, a bucket that's found, placed into or already holds the key
+  in `accent`, and a deleted one in `danger`. While an insert remembers its
+  first `DEL`, that bucket stays lit in `pointer`. Colours change at once, as
+  sorting's `highlightItem` does. Sorting's pointer sits under the bucket being
+  probed and moves the way sorting moves it.
 - **Wrap-around cue (`10 → 0`).** When probing wraps from slot `10` back to slot
-  `0`, animate a wrap indicator/arc back to slot `0` alongside a `"wrap → 0"`
-  cue in the narration card so `% 11` wrap-around is unmistakable.
-- **Step status in `CodePanel`'s narration card (off the canvas).** Keeps the
-  drawing canvas clean like the other visualisers (buckets, index labels, and
-  wrap arc only) while showing the hash formula, live probe count, and step
-  outcome inside `CodePanel`'s existing narration card (for example:
-  `h(23) = 23 % 11 = 1 · Probes: 2 · Placed at slot 2`, or
-  `Not found`, `Already present`, `Table is full`).
+  `0`, an arc from slot `10` back to slot `0` fades in.
+- **No step-by-step status line** (decided 30 November 2026). Under the code panel's
+  "Code" heading, the narration line names the operation ("Insert 23"), as it does for every other
+  visualiser. v1's line in the code panel
+  (`h(23) = 23 % 11 = 1 · Probes: 2 · Placed at slot 2`) is removed, with the
+  shared code that only it used.
 - **Initial table (`generate()`):** Pre-fills `5`–`6` distinct random keys
   (`0..99`) guaranteeing **at least one collision**, so the table opens ~50%
   full with a cluster ready to probe, search, or delete. `Clear` empties all
@@ -463,14 +463,119 @@ Fix any spacing, contrast, font-size, or camera-framing issues found.
 
 ---
 
+## Step R. Rebuild on the other visualisers' parts
+
+**Why.** v1 (#117) drew and animated the table with code of its own: its own
+cells, sizes and fonts, its own pointer and 280 ms slide (`SLIDE_MS`), its own
+400 ms pacing constant (`FADE_MS`), and highlight rectangles drawn inside each
+bucket. It also added shared code that only the hash table used: a status line
+in the code panel, an `isHashTable` branch and a `.hashStage` CSS class, and
+`slug === 'hash-tables'` branches in `topics.ts`. To make the hash table fit, it
+also changed the code panel's font and line spacing and hard-coded a line-number
+colour for every visualiser. On 30 November 2026 we agreed to rebuild it from
+the existing parts, as heap step 2b does, and to remove the status line.
+`.claude/rules/visualisers.md` came out of the same decision.
+
+The Rust engine, the `step_log` export, the step log, the C snippets' content,
+the share format, `generate()`, `retheme()`, the WASM loading and retry states,
+and the operations stay as they are.
+
+One PR into `dev`, `feat/hash-table-shared-parts`, with a separate test writer
+and implementer.
+
+### Every drawn part and motion, and where it comes from
+
+| Part or motion | From |
+|---|---|
+| Bucket positions | Sorting's row: bucket `i` at `getX(i)`, centred on `getCx(i)`, sitting on the line where sorting's bars sit (bottom at `textCy - 10`) |
+| Bucket | A `nodeWidth` (50 px) square with `nodeStyle`'s fill, stroke and `strokeWidth` |
+| Key inside a bucket | `textStyle` (24 px, the theme font), centred in the bucket |
+| Bucket number under it | Sorting's `textAttributes` at `getCx(i)`, `textCy`, where sorting writes each bar's value |
+| Probe pointer | `GraphicalSortsElement.pointer(index, colour)`, under the bucket number. It appears with `initialisePointer`, moves with `movePointer`, changes colour with `highlightPointer` and hides with `hidePointers`. Every move, including the wrap from `10` to `0`, is sorting's straight 300 ms move |
+| Highlights | `highlightItem(bucket, colour, labelColour)`, so colours change at once, as in sorting. A bucket goes back to `nodeStyle` the same way. Bucket numbers keep their normal style |
+| Key appearing or leaving | svg.js's default `animate()` opacity fade (400 ms), as linked-list and BST nodes fade in and out |
+| `DEL` tombstone (new) | The same bucket with a dashed `stroke-dasharray`, and `DEL` in the bucket number's text attributes, so it fits in 50 px. Its colour comes from theme tokens |
+| Wrap arc (new) | A path in the theme's `pointer` colour, with `lineStyle`'s width and the linked list's arrowhead (`pathD`, `markerLength`). It fades with the default 400 ms |
+| Step length | Each step lasts as long as its motions. A step whose only change is an instant colour change holds for one default `animate()`, with no constant of its own |
+| Camera | Unchanged: `stepBounds` is the whole row and `stepFocus` is the bucket being worked on |
+| Code panel | `CodePanel` as before v1: under the "Code" heading, the narration line names the operation, and the body under it says "Finished…" when the run ends |
+
+### Small changes to shared code
+
+Each one keeps every sorting, BST, AVL and linked-list test passing, and changes
+nothing those visualisers show.
+
+- `initialisePointer`, `movePointer`, `highlightPointer` and `hidePointers` move
+  from `SortsQuickAnimationProducer` up into `SortsAnimationProducer`.
+  They keep taking the pointer element (the `Polygon` from
+  `GraphicalSortsElement.pointer`) as they do today. One change:
+  `hidePointers` takes any number of pointers (today it takes exactly two), so
+  quicksort's two-pointer call works unchanged and the hash table can hide its
+  one.
+- `highlightItem` and `highlightBoxes` accept any item with a `boxTarget` rect
+  and a `numberTarget` text, not only a `GraphicalSortsElement`.
+  `highlightItem` takes an optional stroke colour, so a bucket can go back to
+  `nodeStyle`'s fill with an ink border.
+- `HashTableAnimationProducer` extends `SortsAnimationProducer`.
+- Share links go through a per-topic codec on `Topic`, with an optional
+  `share: { encode, decode }`. Topics without one use today's two-digit codec,
+  and the hash table supplies its slot codec. This replaces the
+  `slug === 'hash-tables'` branches in `shareLink` and `parseSharedInitial`.
+  The heap's `max-…` links use the same hook.
+
+### Removed
+
+- The status line: `RunnerInfo.status`, `AnimationProducer.stepStatus`,
+  `TimelineTrack`'s statuses and `statusAt`, the snapshot's `status`,
+  CodePanel's status body and its `data-step-status` attribute, and
+  `util/bannerText.ts`. The tests of those go with them.
+- `data-structure/HashTableCanvas.ts`'s own shapes and fonts, and
+  `util/layout.ts`'s sizes and the `FADE_MS` and `SLIDE_MS` constants. Only
+  what the table needs that sorting's row doesn't have stays: the wrap arc's
+  path and the camera boxes.
+- `isHashTable` in `Visualiser.tsx` and `.hashStage` in
+  `Visualiser.module.css`. If the zoom buttons then cover the table on a
+  phone, the fix goes in `Stage` for every topic, after checking screenshots of
+  the other topics.
+- v1's shared style changes: the code list goes back to 13 px text with 1.75
+  line height, a 44 px number column and 14 px right padding, and
+  `--code-current-number` back to `var(--faint)`. If a hash table C line then
+  wraps on a 390 px phone, the snippet's line is shortened, as the other
+  visualisers' snippets are.
+- v1's general fixes stay: the code list scrolling only itself
+  (`CodeListing.tsx`), and the structure nav measuring again once fonts load
+  (`StructureNav.tsx`).
+
+### Tests
+
+- The test writer updates the hash table's Vitest suites and its e2e spec and
+  page object (`e2e/support/hash-table-page.ts`) to this table.
+  - There is no status line anywhere: the code panel's body is empty during a
+    run and says "Finished…" at the end.
+  - The pointer sits under the bucket being probed.
+  - Bucket and pointer positions match sorting's row.
+  - Highlights change at once.
+  - The share-link tests go through the topic codec.
+- The behaviours v1's tests check (probing, wrap-around, tombstones, duplicates,
+  playback and stepping, theme switches, share links, loading and retry) stay
+  covered. The ones that read the status line read the drawing and the code
+  line instead.
+- Sorting's, BST's, AVL's and linked list's Vitest and e2e suites run
+  unchanged.
+
+**Done when** every check CI runs passes, and screenshots and the PR video
+show the hash table next to sorting, on desktop and a 390 px phone, in both
+themes, at the same speed. The two should look like one app.
+
 ## Out of scope for v1 (v2 and later)
 
 - **Set / Map (`key → value`) mode:** supporting both Hash Set (keys only, v1)
   and Hash Map (`key → value` entries with `put(key, value)` updating existing
   keys in place, `get(key)`, and `delete(key)`), keeping maps available
   alongside both Hash Tables and the planned LRU Cache visualiser.
-- **Other collision resolution strategies:** separate chaining (hanging downward
-  from each horizontal bucket), quadratic probing, double hashing, and cuckoo
+- **Other collision resolution strategies:** separate chaining (chains hanging
+  down from each bucket, built from the linked list's nodes, arrows and
+  motions), quadratic probing, double hashing, and cuckoo
   hashing (the `algorithm` tag on the `step_log` wire request leaves room for
   these cleanly).
 - **Dynamic resizing / rehashing & custom capacity:** configurable table size
