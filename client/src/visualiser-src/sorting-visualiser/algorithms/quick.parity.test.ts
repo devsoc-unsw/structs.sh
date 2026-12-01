@@ -2,22 +2,22 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { scoreChallenge, type ChallengeInstance } from '@/Services/challenges/challenges';
+import { scoreCrumb, type CrumbInstance } from '@/Services/crumbs/crumbs';
 import { CODE_CANVAS, CODE_CONTAINER, VISUALISER_CANVAS } from '@/visualiser-src/common/constants';
 import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
 import { quickSort } from './quick';
 
-// Needs the challenges wasm built first: `pnpm run wasm` (or `pnpm run challenges`) from the repo root.
+// Needs the crumbs wasm built first: `pnpm run wasm` (or `pnpm run crumbs`) from the repo root.
 
 const QUICKSORT_TEMPLATE = 'quicksort-most-comparisons';
 
-const DAILY_12: ChallengeInstance = {
+const CRUMBS_12: CrumbInstance = {
   template: QUICKSORT_TEMPLATE,
   values: [8, 1, 6, 3, 2, 7, 4, 5],
   fixed: [1, 4, 6],
 };
 
-const DAILY_7: ChallengeInstance = {
+const CRUMBS_7: CrumbInstance = {
   template: QUICKSORT_TEMPLATE,
   values: [4, 2, 6, 8, 1, 5, 3, 7],
   fixed: [2, 5],
@@ -25,11 +25,11 @@ const DAILY_7: ChallengeInstance = {
 
 type FixedParityCase = {
   label: string;
-  challenge: ChallengeInstance;
+  crumb: CrumbInstance;
   arrangement: number[];
 };
 
-const freeChallenge = (values: number[]): ChallengeInstance => ({
+const freeCrumb = (values: number[]): CrumbInstance => ({
   template: QUICKSORT_TEMPLATE,
   values,
   fixed: [],
@@ -37,18 +37,18 @@ const freeChallenge = (values: number[]): ChallengeInstance => ({
 
 const fixedCase = (label: string, values: number[]): FixedParityCase => ({
   label,
-  challenge: freeChallenge(values),
+  crumb: freeCrumb(values),
   arrangement: values,
 });
 
 const FIXED_CASES: FixedParityCase[] = [
-  // Hand-counted challenge arrangements from game-server/challenges/tests/quicksort.rs
-  { label: 'DAILY_12 start', challenge: DAILY_12, arrangement: [8, 1, 6, 3, 2, 7, 4, 5] },
-  { label: 'DAILY_12 goal', challenge: DAILY_12, arrangement: [8, 1, 5, 3, 2, 7, 4, 6] },
-  { label: 'DAILY_12 highFromStart', challenge: DAILY_12, arrangement: [8, 1, 6, 3, 2, 5, 4, 7] },
-  { label: 'DAILY_12 highFromGoal', challenge: DAILY_12, arrangement: [8, 1, 5, 3, 2, 6, 4, 7] },
-  { label: 'DAILY_12 lowFromGoal', challenge: DAILY_12, arrangement: [5, 1, 8, 3, 2, 7, 4, 6] },
-  { label: 'DAILY_7 start', challenge: DAILY_7, arrangement: [4, 2, 6, 8, 1, 5, 3, 7] },
+  // Hand-counted crumb arrangements from game-server/crumbs/tests/quicksort.rs
+  { label: 'CRUMBS_12 start', crumb: CRUMBS_12, arrangement: [8, 1, 6, 3, 2, 7, 4, 5] },
+  { label: 'CRUMBS_12 goal', crumb: CRUMBS_12, arrangement: [8, 1, 5, 3, 2, 7, 4, 6] },
+  { label: 'CRUMBS_12 highFromStart', crumb: CRUMBS_12, arrangement: [8, 1, 6, 3, 2, 5, 4, 7] },
+  { label: 'CRUMBS_12 highFromGoal', crumb: CRUMBS_12, arrangement: [8, 1, 5, 3, 2, 6, 4, 7] },
+  { label: 'CRUMBS_12 lowFromGoal', crumb: CRUMBS_12, arrangement: [5, 1, 8, 3, 2, 7, 4, 6] },
+  { label: 'CRUMBS_7 start', crumb: CRUMBS_7, arrangement: [4, 2, 6, 8, 1, 5, 3, 7] },
   fixedCase('4-value right recursion [2, 4, 1, 3]', [2, 4, 1, 3]),
   fixedCase('4-value left recursion [3, 4, 1, 2]', [3, 4, 1, 2]),
 
@@ -143,10 +143,7 @@ const runTypeScriptQuicksort = (values: number[]): number => {
   return producer.comparisons;
 };
 
-const CHALLENGES_WASM_PATH = resolve(
-  __dirname,
-  '../../../Services/challenges/generated/challenges.wasm'
-);
+const CRUMBS_WASM_PATH = resolve(__dirname, '../../../Services/crumbs/generated/crumbs.wasm');
 
 let restoreFetch: (() => void) | null = null;
 
@@ -155,13 +152,13 @@ beforeAll(() => {
     ({ x: 0, y: 0, width: 0, height: 0 }) as DOMRect;
   (SVGElement.prototype as unknown as SVGGraphicsElement).getCTM = () => null;
 
-  // Under jsdom, Vite resolves `new URL('./generated/challenges.wasm', import.meta.url)`
-  // to an http: URL rather than file:, so challenges.ts fetches it instead of using readFile.
+  // Under jsdom, Vite resolves `new URL('./generated/crumbs.wasm', import.meta.url)`
+  // to an http: URL rather than file:, so crumbs.ts fetches it instead of using readFile.
   const originalFetch = globalThis.fetch;
   const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    if (href.endsWith('/challenges.wasm')) {
-      const bytes = await readFile(CHALLENGES_WASM_PATH);
+    if (href.endsWith('/crumbs.wasm')) {
+      const bytes = await readFile(CRUMBS_WASM_PATH);
       return new Response(new Uint8Array(bytes), {
         status: 200,
         headers: { 'content-type': 'application/wasm' },
@@ -178,30 +175,27 @@ afterAll(() => {
 
 describe('quicksort comparison parity (TypeScript visualiser vs wasm scorer)', () => {
   describe('fixed inputs and edge cases', () => {
-    it.each(FIXED_CASES)(
-      'matches wasm count for $label',
-      async ({ label, challenge, arrangement }) => {
-        const wasmCount = await scoreChallenge(challenge, arrangement);
-        const tsCount = runTypeScriptQuicksort(arrangement);
+    it.each(FIXED_CASES)('matches wasm count for $label', async ({ label, crumb, arrangement }) => {
+      const wasmCount = await scoreCrumb(crumb, arrangement);
+      const tsCount = runTypeScriptQuicksort(arrangement);
 
-        expect(
-          tsCount,
-          `${label} on input ${formatArray(arrangement)}: TS quickSort reported ${tsCount} comparisons, wasm scoreChallenge reported ${wasmCount}`
-        ).toBe(wasmCount);
-      }
-    );
+      expect(
+        tsCount,
+        `${label} on input ${formatArray(arrangement)}: TS quickSort reported ${tsCount} comparisons, wasm scoreCrumb reported ${wasmCount}`
+      ).toBe(wasmCount);
+    });
   });
 
   describe('seeded random inputs', () => {
     it.each(RANDOM_CASES)(
       'matches wasm count for seed $seed ($kind, length $values.length)',
       async ({ seed, kind, values }) => {
-        const wasmCount = await scoreChallenge(freeChallenge(values), values);
+        const wasmCount = await scoreCrumb(freeCrumb(values), values);
         const tsCount = runTypeScriptQuicksort(values);
 
         expect(
           tsCount,
-          `seed ${seed} (${kind}) on input ${formatArray(values)}: TS quickSort reported ${tsCount} comparisons, wasm scoreChallenge reported ${wasmCount}`
+          `seed ${seed} (${kind}) on input ${formatArray(values)}: TS quickSort reported ${tsCount} comparisons, wasm scoreCrumb reported ${wasmCount}`
         ).toBe(wasmCount);
       }
     );

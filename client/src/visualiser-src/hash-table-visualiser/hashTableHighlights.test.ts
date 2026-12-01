@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { HashSlot } from '@/Services/challenges/challenges';
+import type { HashSlot } from '@/Services/crumbs/crumbs';
 import { canvasTheme, setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import type VisualiserController from '@/visualiser-src/controller/VisualiserController';
 import { canvasThemes } from '@/visualiser/canvasThemes';
@@ -39,7 +39,7 @@ import GraphicalHashTable from './data-structure/GraphicalHashTable';
  * GraphicalHashTable's highlights and probe pointer, drawn with sorting's parts
  * (docs/hash-table.md, step R): whole buckets lit in canvasTheme colours at once, sorting's pointer
  * under the probed bucket moving in sorting's 300 ms straight moves, and keys fading in over svg.js's
- * default 400 ms. Needs `pnpm run challenges` first.
+ * default 400 ms. Needs `pnpm run crumbs` first.
  */
 
 setUpHashTableEnvironment();

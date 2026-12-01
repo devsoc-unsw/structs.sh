@@ -1,4 +1,4 @@
-//! The HTTP routes: `GET /api/daily` and `GET /healthz`.
+//! The HTTP routes: `GET /api/crumbs` and `GET /healthz`.
 
 use std::sync::Arc;
 
@@ -8,18 +8,18 @@ use axum::extract::State;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use daily_api::ApiError;
-use daily_db::describe_db_error;
+use crumbs_api::ApiError;
+use crumbs_db::describe_db_error;
 use sqlx::PgPool;
 
 use crate::clock::{Clock, sydney_date};
-use crate::convert::to_daily_challenge;
+use crate::convert::to_crumb_response;
 
-/// The body sent when no challenge is scheduled for today.
-const NOT_SCHEDULED: &str = "No challenge is scheduled for today.";
+/// The body sent when no crumb is scheduled for today.
+const NOT_SCHEDULED: &str = "No crumb is scheduled for today.";
 
 /// The body sent when the database could not be read.
-const LOAD_FAILED: &str = "Failed to load today's challenge.";
+const LOAD_FAILED: &str = "Failed to load today's crumb.";
 
 /// What every handler reads.
 #[derive(Clone)]
@@ -28,23 +28,23 @@ struct AppState {
     clock: Arc<dyn Clock>,
 }
 
-/// The server's routes. Today's challenge is picked by `clock`'s date in
+/// The server's routes. Today's crumb is picked by `clock`'s date in
 /// Sydney, never by anything the request sends.
 pub fn build_router(pool: PgPool, clock: Arc<dyn Clock>) -> Router {
     Router::new()
-        .route("/api/daily", get(daily))
+        .route("/api/crumbs", get(today_crumb))
         .route("/healthz", get(healthz))
         .with_state(AppState { pool, clock })
 }
 
-/// `GET /api/daily`: today's public challenge, or a JSON error.
-async fn daily(State(state): State<AppState>) -> Response {
+/// `GET /api/crumbs`: today's public crumb, or a JSON error.
+async fn today_crumb(State(state): State<AppState>) -> Response {
     let today = sydney_date(state.clock.now());
-    match daily_db::get_public_challenge_by_date(&state.pool, today).await {
-        Ok(Some(challenge)) => no_store(StatusCode::OK, Json(to_daily_challenge(challenge))),
+    match crumbs_db::get_public_crumb_by_date(&state.pool, today).await {
+        Ok(Some(crumb)) => no_store(StatusCode::OK, Json(to_crumb_response(crumb))),
         Ok(None) => error(StatusCode::NOT_FOUND, NOT_SCHEDULED),
         Err(err) => {
-            tracing::error!(%today, error = %describe_db_error(&err), "loading the daily challenge failed");
+            tracing::error!(%today, error = %describe_db_error(&err), "loading today's crumb failed");
             error(StatusCode::INTERNAL_SERVER_ERROR, LOAD_FAILED)
         }
     }

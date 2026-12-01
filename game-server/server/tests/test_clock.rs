@@ -2,10 +2,10 @@
 //! the live-stack e2e suite move a [`FixedClock`] across Sydney midnight and
 //! daylight saving changes, and the guarantees that keep it out of production:
 //! `build_router` never mounts `/clock` (and `binary.rs` checks the binary
-//! refuses `DAILY_TEST_CLOCK_BIND` unless `DAILY_NOW` stops the clock).
+//! refuses `CRUMBS_TEST_CLOCK_BIND` unless `CRUMBS_NOW` stops the clock).
 //!
 //! The Postgres test runs only when `DATABASE_URL` is set (see
-//! `daily_api.rs`); the rest need no database.
+//! `crumbs_api.rs`); the rest need no database.
 
 mod common;
 
@@ -17,8 +17,8 @@ use axum::http::{Method, StatusCode};
 use chrono::{DateTime, Utc};
 use common::fixtures::{TEMPLATE_IDS, date};
 use common::{Reply, UNREACHABLE_DSN, get, schedule, send, send_body, utc, with_test_db};
-use daily_api::ApiError;
-use daily_server::{Clock, FixedClock, build_router, build_test_clock_router};
+use crumbs_api::ApiError;
+use crumbs_server::{Clock, FixedClock, build_router, build_test_clock_router};
 use sqlx::postgres::PgPoolOptions;
 
 /// Sends `method uri` with raw `body` bytes, labelled as JSON, through
@@ -252,9 +252,9 @@ async fn the_public_router_has_no_clock_control() {
 }
 
 #[tokio::test]
-async fn put_clock_changes_todays_challenge_across_daylight_saving() {
+async fn put_clock_changes_todays_crumb_across_daylight_saving() {
     with_test_db(
-        "put_clock_changes_todays_challenge_across_daylight_saving",
+        "put_clock_changes_todays_crumb_across_daylight_saving",
         |pool| async move {
             // Template indexes follow TEMPLATE_IDS.
             let plan = [
@@ -325,13 +325,13 @@ async fn put_clock_changes_todays_challenge_across_daylight_saving() {
                     .unwrap_or_else(|| panic!("test setup: nothing scheduled on {day}"));
                 let want_template = TEMPLATE_IDS[*template];
                 let call = format!(
-                    "GET /api/daily on build_router right after PUT /clock {instant} [{why}]"
+                    "GET /api/crumbs on build_router right after PUT /clock {instant} [{why}]"
                 );
-                let reply = get(&public, "/api/daily").await;
+                let reply = get(&public, "/api/crumbs").await;
                 assert_eq!(
                     reply.status,
                     StatusCode::OK,
-                    "{call}: expected 200 with the {day} {want_template} challenge, got {} body {:?}",
+                    "{call}: expected 200 with the {day} {want_template} crumb, got {} body {:?}",
                     reply.status,
                     reply.text()
                 );

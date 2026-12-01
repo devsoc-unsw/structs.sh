@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { HashSlot } from '@/Services/challenges/challenges';
+import type { HashSlot } from '@/Services/crumbs/crumbs';
 import { setCanvasTheme, canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { canvasThemes } from '@/visualiser/canvasThemes';
 import {
@@ -38,7 +38,7 @@ import { deleteCodeSnippet, insertCodeSnippet, searchCodeSnippet } from './util/
 
 /**
  * GraphicalHashTable's state API and its drawing on sorting's row (docs/hash-table.md, step R).
- * Its highlights and pointer are in hashTableHighlights.test.ts. Needs `pnpm run challenges` first.
+ * Its highlights and pointer are in hashTableHighlights.test.ts. Needs `pnpm run crumbs` first.
  */
 
 setUpHashTableEnvironment();

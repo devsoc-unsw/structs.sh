@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from '@playwright/test';
-import { DailyStageView, viewInFreshContext, type StageView, type Theme } from './daily-stage-view';
+import { CrumbsStageView, viewInFreshContext, type StageView, type Theme } from './crumbs-stage-view';
 import type { TopicSlug } from './topics';
 import { parseStep, TransportControls } from './transport-controls';
 import { VisualiserPage } from './visualiser-page';
@@ -14,22 +14,22 @@ export interface PlaybackState {
 export const WIDE = { width: 1440, height: 900 };
 
 /**
- * `DailyStageView` (theme toggle, stage looks, `Step N of M`) on a visualiser page: its stage, header
- * `Dark mode` toggle and `Playback` toolbar are the same components as on /daily.
+ * `CrumbsStageView` (theme toggle, stage looks, `Step N of M`) on a visualiser page: its stage, header
+ * `Dark mode` toggle and `Playback` toolbar are the same components as on /crumbs.
  */
-export { DailyStageView as VisualiserStageView };
+export { CrumbsStageView as VisualiserStageView };
 
 /**
  * Where playback is, as the player sees it: which of Play, Pause or Replay the toolbar offers, and the step
- * readout. Works on /daily and on the visualiser pages.
+ * readout. Works on /crumbs and on the visualiser pages.
  */
 export class StagePlayback {
   readonly transport: TransportControls;
-  private readonly view: DailyStageView;
+  private readonly view: CrumbsStageView;
 
   constructor(readonly page: Page) {
     this.transport = new TransportControls(page);
-    this.view = new DailyStageView(page);
+    this.view = new CrumbsStageView(page);
   }
 
   async state(context: string): Promise<PlaybackState> {

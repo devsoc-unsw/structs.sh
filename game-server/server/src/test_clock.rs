@@ -15,7 +15,7 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use axum::routing::get;
 use chrono::{DateTime, SecondsFormat, Utc};
-use daily_api::ApiError;
+use crumbs_api::ApiError;
 use serde::{Deserialize, Serialize};
 
 use crate::clock::{Clock, FixedClock, sydney_date};

@@ -1,17 +1,17 @@
-//! Runs the daily game server.
+//! Runs the Structs CRUMBS server.
 //!
 //! Configuration comes from the environment:
-//! - `DATABASE_URL` (required): the Postgres database to read challenges from.
+//! - `DATABASE_URL` (required): the Postgres database to read crumbs from.
 //!   The server never runs migrations.
 //! - `BIND_ADDR`: the address to listen on; defaults to `0.0.0.0:$PORT`.
 //! - `PORT`: the port used when `BIND_ADDR` is unset; defaults to `8080`.
-//! - `DAILY_NOW`: an RFC 3339 time to stop the clock at, for tests and
+//! - `CRUMBS_NOW`: an RFC 3339 time to stop the clock at, for tests and
 //!   previews; unset means the real time.
-//! - `DAILY_TEST_CLOCK_BIND`: an address to serve `GET`/`PUT /clock` on,
-//!   so tests can move the stopped clock. Needs `DAILY_NOW`.
+//! - `CRUMBS_TEST_CLOCK_BIND`: an address to serve `GET`/`PUT /clock` on,
+//!   so tests can move the stopped clock. Needs `CRUMBS_NOW`.
 //! - `RUST_LOG`: the log filter; defaults to `info`.
 //!
-//! `daily-server --healthcheck` instead checks that a server on
+//! `crumbs-server --healthcheck` instead checks that a server on
 //! `127.0.0.1:$PORT` answers `GET /healthz`, for Docker's `HEALTHCHECK`.
 
 use std::io::{Read, Write};
@@ -22,7 +22,7 @@ use std::time::Duration;
 
 use axum::Router;
 use chrono::{DateTime, Utc};
-use daily_server::{
+use crumbs_server::{
     Clock, FixedClock, SystemClock, build_router, build_test_clock_router, describe_db_error,
 };
 use tokio::net::TcpListener;
@@ -124,7 +124,7 @@ fn healthcheck() -> ExitCode {
 /// Reads the config, connects, and serves until a shutdown signal.
 async fn run() -> Result<(), String> {
     let config = read_config()?;
-    let pool = daily_db::connect(&config.database_url)
+    let pool = crumbs_db::connect(&config.database_url)
         .await
         .map_err(|err| {
             format!(
@@ -139,7 +139,7 @@ async fn run() -> Result<(), String> {
             control_bind,
         } => (clock.clone(), control_bind.map(|bind| (bind, clock))),
     };
-    let api = bind(&config.bind_addr, "daily-server").await?;
+    let api = bind(&config.bind_addr, "crumbs-server").await?;
     let control = match control {
         Some((addr, clock)) => Some((bind(&addr, "test clock").await?, clock)),
         None => None,
@@ -188,12 +188,12 @@ async fn serve(
 /// Reads [`Config`] from the environment, without echoing secret values.
 fn read_config() -> Result<Config, String> {
     let bind_addr = configured_bind_addr();
-    let control_bind = non_blank("DAILY_TEST_CLOCK_BIND");
-    let clock = match non_blank("DAILY_NOW") {
+    let control_bind = non_blank("CRUMBS_TEST_CLOCK_BIND");
+    let clock = match non_blank("CRUMBS_NOW") {
         Some(now) => {
             let now = DateTime::parse_from_rfc3339(&now).map_err(|err| {
                 format!(
-                    "DAILY_NOW must be an RFC 3339 time such as 2026-11-24T09:00:00+11:00: {err}"
+                    "CRUMBS_NOW must be an RFC 3339 time such as 2026-11-24T09:00:00+11:00: {err}"
                 )
             })?;
             ServerClock::Fixed {
@@ -203,7 +203,7 @@ fn read_config() -> Result<Config, String> {
         }
         None if control_bind.is_some() => {
             return Err(
-                "DAILY_TEST_CLOCK_BIND needs DAILY_NOW: set DAILY_NOW to the \
+                "CRUMBS_TEST_CLOCK_BIND needs CRUMBS_NOW: set CRUMBS_NOW to the \
                         RFC 3339 time the test clock starts at"
                     .to_owned(),
             );

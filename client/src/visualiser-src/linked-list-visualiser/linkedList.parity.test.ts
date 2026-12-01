@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it } from 'vitest';
-import { evaluateChallenge, type ListOperation } from '@/Services/challenges/challenges';
+import { evaluateCrumb, type ListOperation } from '@/Services/crumbs/crumbs';
 import { DEFAULT_CANVAS_TARGET } from '@/visualiser-src/common/canvasTarget';
 import { actualNodeDiameter } from '@/visualiser-src/common/constants';
 import { formatArray, setUpParityEnvironment } from '@/test/sortingParity';
@@ -9,8 +9,8 @@ import GraphicalLinkedList from './data-structure/GraphicalLinkedList';
 import { nodePathWidth } from './util/constants';
 
 /**
- * GraphicalLinkedList.runOperations vs the challenges wasm. Needs `pnpm run challenges` first.
- * Hand-worked counts use the rule in docs/puzzle-ideas.md (see e2e/support/daily-list-fixtures.ts):
+ * GraphicalLinkedList.runOperations vs the crumbs wasm. Needs `pnpm run crumbs` first.
+ * Hand-worked counts use the rule in docs/puzzle-ideas.md (see e2e/support/crumbs-list-fixtures.ts):
  * insert(v, i) walks min(i, length before) and lands there, delete(i) walks i + 1,
  * cost = operations + nodes walked.
  */
@@ -146,12 +146,12 @@ const freshCanvas = () => {
 };
 
 const wasmCounts = async (start: number[], target: number[], operations: ListOperation[]) => {
-  const result = await evaluateChallenge(
+  const result = await evaluateCrumb(
     { template: 'linked-list-index-drift', start, target },
     operations
   );
   if (result.template !== 'linked-list-index-drift') {
-    throw new Error(`evaluateChallenge(linked-list-index-drift) answered for ${result.template}`);
+    throw new Error(`evaluateCrumb(linked-list-index-drift) answered for ${result.template}`);
   }
   const { solved, operations: ops, nodesWalked, cost } = result;
   return { solved, counts: { operations: ops, nodesWalked, cost } };

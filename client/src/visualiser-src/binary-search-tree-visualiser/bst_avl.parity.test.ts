@@ -11,7 +11,7 @@ import {
   wasmTreeCounts,
 } from '@/test/treeParity';
 
-/** Needs the challenges wasm built first: `pnpm run challenges` from the repo root. */
+/** Needs the crumbs wasm built first: `pnpm run crumbs` from the repo root. */
 
 const same = (a: readonly number[], b: readonly number[]) =>
   a.length === b.length && a.every((value, i) => value === b[i]);

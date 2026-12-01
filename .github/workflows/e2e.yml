@@ -35,10 +35,10 @@ jobs:
         run: pnpm exec playwright install --only-shell chromium
 
       # The debugger loads the instrumenter's .wasm, built from instrumenter/,
-      # and the daily challenge loads its scoring .wasm, built from game-server/. Both
+      # and the crumbs page loads its scoring .wasm, built from game-server/. Both
       # use the Rust in rust-toolchain.toml and are built by the `wasm` script
       # in package.json. The built files are reused until one of those changes.
-      # wasm-cache.yml saves them on dev and daily-game for new PRs; keep its
+      # wasm-cache.yml saves them on the branches it lists for new PRs; keep its
       # path and key the same as here.
       - name: Restore wasm
         id: wasm-cache
@@ -46,7 +46,7 @@ jobs:
         with:
           path: |
             client/src/Services/debugger/wasm/generated/instrumenter.wasm
-            client/src/Services/challenges/generated/challenges.wasm
+            client/src/Services/crumbs/generated/crumbs.wasm
           key: wasm-${{ hashFiles('instrumenter/**', 'game-server/**', 'rust-toolchain.toml', 'package.json') }}
 
       - name: Build wasm
@@ -81,14 +81,14 @@ jobs:
           RESULT: ${{ needs.e2e-shard.result }}
         run: test "$RESULT" = success
 
-  # The daily game tests against the whole stack in docker-compose.daily.yml:
+  # Structs CRUMBS tests against the whole stack in docker-compose.crumbs.yml:
   # Postgres filled with the fixture puzzles, the game server with its clock
   # stopped where the tests can move it, and the production client behind
   # nginx. The server's clock control is only published on loopback. The
-  # other daily game specs answer /api/daily themselves, so they run in the
-  # shards above, and only daily-game-stack.spec.ts runs here.
-  e2e-daily-stack:
-    name: e2e-daily-stack
+  # other crumbs specs answer /api/crumbs themselves, so they run in the
+  # shards above, and only crumbs-stack.spec.ts runs here.
+  e2e-crumbs-stack:
+    name: e2e-crumbs-stack
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -102,30 +102,30 @@ jobs:
       - name: Install browser
         run: pnpm exec playwright install --only-shell chromium
 
-      - name: Start the daily stack
+      - name: Start the crumbs stack
         env:
-          DAILY_NOW: 2026-10-03T13:59:59Z
-          DAILY_TEST_CLOCK_BIND: 0.0.0.0:8081
+          CRUMBS_NOW: 2026-10-03T13:59:59Z
+          CRUMBS_TEST_CLOCK_BIND: 0.0.0.0:8081
           SEED_ONLY_FIXTURES: "1"
-        run: docker compose -f docker-compose.daily.yml up -d --build --wait
+        run: docker compose -f docker-compose.crumbs.yml up -d --build --wait
 
-      - name: Run the daily stack tests
+      - name: Run the crumbs stack tests
         env:
           E2E_BASE_URL: http://127.0.0.1:8080
           E2E_CLOCK_URL: http://127.0.0.1:8081/clock
-        run: pnpm run e2e daily-game-stack
+        run: pnpm run e2e crumbs-stack
 
       - name: Show the stack's logs
         if: failure()
-        run: docker compose -f docker-compose.daily.yml logs --no-color
+        run: docker compose -f docker-compose.crumbs.yml logs --no-color
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: playwright-report-daily-stack
+          name: playwright-report-crumbs-stack
           path: e2e/playwright-report
           retention-days: 7
 
-      - name: Stop the daily stack
+      - name: Stop the crumbs stack
         if: always()
-        run: docker compose -f docker-compose.daily.yml down -v
+        run: docker compose -f docker-compose.crumbs.yml down -v

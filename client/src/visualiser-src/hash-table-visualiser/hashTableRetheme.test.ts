@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HashOp, HashRunResult, HashSlot } from '@/Services/challenges/challenges';
+import type { HashOp, HashRunResult, HashSlot } from '@/Services/crumbs/crumbs';
 import { canvasTheme, setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import GraphicalDataStructureFactory from '@/visualiser-src/common/GraphicalDataStructureFactory';
 import { canvasThemes } from '@/visualiser/canvasThemes';
@@ -24,7 +24,7 @@ import GraphicalHashTable from './data-structure/GraphicalHashTable';
 
 /**
  * VisualiserSession with a hash table: retheme() redraws it, tombstones included, idle or mid-run
- * (docs/hash-table.md, step R). Needs `pnpm run challenges` first.
+ * (docs/hash-table.md, step R). Needs `pnpm run crumbs` first.
  */
 
 setUpHashTableEnvironment();

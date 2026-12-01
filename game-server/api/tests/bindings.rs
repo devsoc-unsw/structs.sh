@@ -1,16 +1,16 @@
-//! The JSON wire shape of every `DailyChallenge` and `ApiError`, and the
-//! TypeScript bindings generated for `client/src/daily/api.ts`.
+//! The JSON wire shape of every `CrumbResponse` and `ApiError`, and the
+//! TypeScript bindings generated for `client/src/crumbs/api.ts`.
 //!
 //! To regenerate the committed bindings, run
-//! `UPDATE_TS_BINDINGS=1 cargo test -p daily-api --test bindings`.
+//! `UPDATE_TS_BINDINGS=1 cargo test -p crumbs-api --test bindings`.
 
 use std::path::PathBuf;
 
 use chrono::NaiveDate;
-use daily_api::{ApiError, DailyChallenge, render_ts_bindings, write_ts_bindings};
+use crumbs_api::{ApiError, CrumbResponse, render_ts_bindings, write_ts_bindings};
 use serde_json::{Value, json};
 
-/// The private-key list shared with the `daily-db` and `daily-server` tests.
+/// The private-key list shared with the `crumbs-db` and `crumbs-server` tests.
 #[path = "../../db/tests/common/private_keys.rs"]
 mod private_keys;
 
@@ -31,11 +31,11 @@ fn date(y: i32, m: u32, d: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(y, m, d).expect("valid test date")
 }
 
-/// One challenge per template, paired with the exact JSON object it must serialize to.
-fn cases() -> Vec<(DailyChallenge, Value)> {
+/// One crumb per template, paired with the exact JSON object it must serialize to.
+fn cases() -> Vec<(CrumbResponse, Value)> {
     vec![
         (
-            DailyChallenge::Quicksort {
+            CrumbResponse::Quicksort {
                 number: 12,
                 values: vec![8, 1, 6, 3, 2, 7, 4, 5],
                 fixed: vec![1, 4, 6],
@@ -52,7 +52,7 @@ fn cases() -> Vec<(DailyChallenge, Value)> {
             }),
         ),
         (
-            DailyChallenge::Bubble {
+            CrumbResponse::Bubble {
                 number: 13,
                 values: vec![5, -3, 9, 0],
                 fixed: vec![0],
@@ -71,7 +71,7 @@ fn cases() -> Vec<(DailyChallenge, Value)> {
             }),
         ),
         (
-            DailyChallenge::InsertionBeatsMerge {
+            CrumbResponse::InsertionBeatsMerge {
                 number: 14,
                 values: vec![4, 3, 2, 1],
                 fixed: vec![],
@@ -88,7 +88,7 @@ fn cases() -> Vec<(DailyChallenge, Value)> {
             }),
         ),
         (
-            DailyChallenge::AvlRotations {
+            CrumbResponse::AvlRotations {
                 number: 15,
                 values: vec![10, 20, 30, 40, 50],
                 fixed: vec![2, 4],
@@ -105,7 +105,7 @@ fn cases() -> Vec<(DailyChallenge, Value)> {
             }),
         ),
         (
-            DailyChallenge::BstForcedOrder {
+            CrumbResponse::BstForcedOrder {
                 number: 16,
                 values: vec![1, 2, 3],
                 target_tree: vec![2, 1, 3],
@@ -122,7 +122,7 @@ fn cases() -> Vec<(DailyChallenge, Value)> {
             }),
         ),
         (
-            DailyChallenge::UpsetBstBeatsAvl {
+            CrumbResponse::UpsetBstBeatsAvl {
                 number: 17,
                 values: vec![7, 3, 11, 1],
                 fixed: vec![3],
@@ -139,7 +139,7 @@ fn cases() -> Vec<(DailyChallenge, Value)> {
             }),
         ),
         (
-            DailyChallenge::LinkedListIndexDrift {
+            CrumbResponse::LinkedListIndexDrift {
                 number: 18,
                 start: vec![1, 2, 3],
                 target: vec![3, 1],
@@ -169,29 +169,29 @@ fn every_template_serializes_to_its_exact_public_json() {
         templates, TEMPLATE_IDS,
         "test fixture: expected one case per launch template, in order"
     );
-    for (challenge, want) in cases {
-        let got = serde_json::to_value(&challenge).expect("serialize DailyChallenge");
+    for (crumb, want) in cases {
+        let got = serde_json::to_value(&crumb).expect("serialize CrumbResponse");
         assert_eq!(
             got, want,
-            "serde_json::to_value({challenge:?}): exact JSON object (keys, camelCase, \
+            "serde_json::to_value({crumb:?}): exact JSON object (keys, camelCase, \
              date as YYYY-MM-DD) expected {want}, got {got}"
         );
         let object = got
             .as_object()
-            .expect("DailyChallenge serializes to an object");
+            .expect("CrumbResponse serializes to an object");
         for key in PRIVATE_KEYS {
             assert!(
                 !object.contains_key(key),
-                "serde_json::to_value({challenge:?}): private key {key:?} must be absent, got {got}"
+                "serde_json::to_value({crumb:?}): private key {key:?} must be absent, got {got}"
             );
         }
     }
 }
 
 #[test]
-fn tree_order_and_linked_list_challenges_have_no_fixed_slots() {
-    for (challenge, _) in cases() {
-        let got = serde_json::to_value(&challenge).expect("serialize DailyChallenge");
+fn tree_order_and_linked_list_crumbs_have_no_fixed_slots() {
+    for (crumb, _) in cases() {
+        let got = serde_json::to_value(&crumb).expect("serialize CrumbResponse");
         let template = got["template"].as_str().unwrap_or("?").to_owned();
         let has_fixed = got.get("fixed").is_some();
         let want_fixed = !matches!(
@@ -207,20 +207,20 @@ fn tree_order_and_linked_list_challenges_have_no_fixed_slots() {
 
 #[test]
 fn every_template_round_trips_through_json() {
-    for (challenge, want) in cases() {
-        let text = serde_json::to_string(&challenge).expect("serialize DailyChallenge");
-        let back: DailyChallenge = serde_json::from_str(&text)
-            .unwrap_or_else(|e| panic!("deserialize {text} back into DailyChallenge failed: {e}"));
+    for (crumb, want) in cases() {
+        let text = serde_json::to_string(&crumb).expect("serialize CrumbResponse");
+        let back: CrumbResponse = serde_json::from_str(&text)
+            .unwrap_or_else(|e| panic!("deserialize {text} back into CrumbResponse failed: {e}"));
         assert_eq!(
-            back, challenge,
-            "round trip of {text}: expected {challenge:?}, got {back:?}"
+            back, crumb,
+            "round trip of {text}: expected {crumb:?}, got {back:?}"
         );
-        let from_wire: DailyChallenge = serde_json::from_value(want.clone()).unwrap_or_else(|e| {
-            panic!("deserialize wire JSON {want} into DailyChallenge failed: {e}")
+        let from_wire: CrumbResponse = serde_json::from_value(want.clone()).unwrap_or_else(|e| {
+            panic!("deserialize wire JSON {want} into CrumbResponse failed: {e}")
         });
         assert_eq!(
-            from_wire, challenge,
-            "deserialize wire JSON {want}: expected {challenge:?}, got {from_wire:?}"
+            from_wire, crumb,
+            "deserialize wire JSON {want}: expected {crumb:?}, got {from_wire:?}"
         );
     }
 }
@@ -250,10 +250,10 @@ fn rejects_unknown_templates_and_snake_case_keys() {
         ),
     ];
     for (label, input) in rejected {
-        let got = serde_json::from_value::<DailyChallenge>(input.clone());
+        let got = serde_json::from_value::<CrumbResponse>(input.clone());
         assert!(
             got.is_err(),
-            "deserialize DailyChallenge from {label} {input}: expected an error, got {got:?}"
+            "deserialize CrumbResponse from {label} {input}: expected an error, got {got:?}"
         );
     }
 }
@@ -261,10 +261,10 @@ fn rejects_unknown_templates_and_snake_case_keys() {
 #[test]
 fn api_error_is_a_single_error_field_and_round_trips() {
     let error = ApiError {
-        error: "no challenge is scheduled for 2026-07-01".to_owned(),
+        error: "no crumb is scheduled for 2026-07-01".to_owned(),
     };
     let got = serde_json::to_value(&error).expect("serialize ApiError");
-    let want = json!({"error": "no challenge is scheduled for 2026-07-01"});
+    let want = json!({"error": "no crumb is scheduled for 2026-07-01"});
     assert_eq!(
         got, want,
         "serde_json::to_value({error:?}): expected {want}, got {got}"
@@ -286,17 +286,22 @@ fn rendered_bindings_export_both_types_and_every_template() {
          got first line {:?}",
         ts.lines().next()
     );
-    for export in ["export type DailyChallenge", "export type ApiError"] {
+    for export in ["export type CrumbResponse", "export type ApiError"] {
         assert!(
             ts.contains(export),
             "render_ts_bindings(): expected {export:?} in the output, got:\n{ts}"
         );
     }
+    assert!(
+        !ts.contains("DailyChallenge"),
+        "render_ts_bindings(): the old type name DailyChallenge should be gone after the \
+         rename to CrumbResponse, got:\n{ts}"
+    );
     for id in TEMPLATE_IDS {
         let literal = format!("\"{id}\"");
         assert!(
             ts.contains(&literal),
-            "render_ts_bindings(): expected template literal {literal} in DailyChallenge, got:\n{ts}"
+            "render_ts_bindings(): expected template literal {literal} in CrumbResponse, got:\n{ts}"
         );
     }
     for key in ["targetPasses", "targetTree", "date: string"] {
@@ -318,9 +323,9 @@ fn rendered_bindings_export_both_types_and_every_template() {
     );
 }
 
-/// `client/src/daily/api.ts`, found from this crate's manifest directory.
+/// `client/src/crumbs/api.ts`, found from this crate's manifest directory.
 fn committed_bindings_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../client/src/daily/api.ts")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../client/src/crumbs/api.ts")
 }
 
 #[test]
@@ -334,14 +339,14 @@ fn committed_api_ts_matches_rendered_bindings() {
     let committed = std::fs::read_to_string(&path).unwrap_or_else(|e| {
         panic!(
             "read committed bindings {}: {e}. Generate it with \
-             `UPDATE_TS_BINDINGS=1 cargo test -p daily-api --test bindings`",
+             `UPDATE_TS_BINDINGS=1 cargo test -p crumbs-api --test bindings`",
             path.display()
         )
     });
     assert!(
         committed == rendered,
         "{} differs from render_ts_bindings() byte for byte; regenerate it with \
-         `UPDATE_TS_BINDINGS=1 cargo test -p daily-api --test bindings`.\n\
+         `UPDATE_TS_BINDINGS=1 cargo test -p crumbs-api --test bindings`.\n\
          --- committed ---\n{committed}\n--- rendered ---\n{rendered}",
         path.display()
     );
@@ -349,7 +354,7 @@ fn committed_api_ts_matches_rendered_bindings() {
 
 #[test]
 fn write_ts_bindings_creates_parent_directories() {
-    let root = std::env::temp_dir().join(format!("daily-api-bindings-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("crumbs-api-bindings-{}", std::process::id()));
     let path = root.join("nested/game/api.ts");
     let _ = std::fs::remove_dir_all(&root);
     let result = write_ts_bindings(&path);

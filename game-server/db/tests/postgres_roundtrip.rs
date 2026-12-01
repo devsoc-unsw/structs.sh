@@ -1,18 +1,18 @@
 //! Postgres integration tests. They run only when `DATABASE_URL` is set, for
-//! example against `docker compose -f docker-compose.daily-db.yml up`:
-//! `DATABASE_URL=postgres://daily:daily@localhost:5432/daily_challenges`.
+//! example against `docker compose -f docker-compose.crumbs-db.yml up`:
+//! `DATABASE_URL=postgres://crumbs:crumbs@localhost:5432/crumbs`.
 //! Each test creates and drops its own disposable schema so scheduled rows in
-//! `public.daily_challenges` are never touched.
+//! `public.crumbs` are never touched.
 
 mod common;
 
 use chrono::NaiveDate;
-use common::{date, expected_record, new_challenge, samples, with_test_db};
-use daily_challenges::linked_list_index_drift::Operation;
-use daily_db::{
-    ChallengeInstance, ChallengeSolution, DailyChallengeRecord, DbError, InsertOutcome,
-    NewDailyChallenge, get_challenge_by_date, get_public_challenge_by_date, insert_challenge,
-    list_challenges_in_range, list_public_challenges_in_range, migrate,
+use common::{date, expected_record, new_crumb, samples, with_test_db};
+use crumbs::linked_list_index_drift::Operation;
+use crumbs_db::{
+    CrumbInstance, CrumbRecord, CrumbSolution, DbError, InsertOutcome, NewCrumb, get_crumb_by_date,
+    get_public_crumb_by_date, insert_crumb, list_crumbs_in_range, list_public_crumbs_in_range,
+    migrate,
 };
 use sqlx::PgPool;
 
@@ -26,22 +26,22 @@ const SEEDS: [u64; 7] = [
     2026,
 ];
 
-async fn insert_new(pool: &PgPool, challenge: &NewDailyChallenge) -> DailyChallengeRecord {
-    match insert_challenge(pool, challenge).await {
+async fn insert_new(pool: &PgPool, crumb: &NewCrumb) -> CrumbRecord {
+    match insert_crumb(pool, crumb).await {
         Ok(InsertOutcome::Inserted(record)) => record,
         other => panic!(
             "insert on empty date {}: got {other:?}, want Inserted",
-            challenge.challenge_date
+            crumb.crumb_date
         ),
     }
 }
 
-/// The seven launch challenges on consecutive days from 2026-12-01.
-fn week() -> Vec<NewDailyChallenge> {
+/// The seven launch crumbs on consecutive days from 2026-12-01.
+fn week() -> Vec<NewCrumb> {
     samples(SEEDS)
         .iter()
         .zip(1..)
-        .map(|(sample, day)| new_challenge(sample, date(2026, 12, day)))
+        .map(|(sample, day)| new_crumb(sample, date(2026, 12, day)))
         .collect()
 }
 
@@ -61,36 +61,36 @@ async fn migrate_runs_cleanly_twice() {
 #[tokio::test]
 async fn inserts_every_template_with_sequential_numbers_and_full_round_trip() {
     with_test_db("inserts_every_template", |pool| async move {
-        let mut challenges = week();
-        challenges[0].bot_goal_rate = 0.0;
-        challenges[0].bot_best_rate = 1.0;
-        challenges[1].bot_goal_rate = 1.0;
-        challenges[1].bot_best_rate = 0.0;
-        challenges[2].bot_goal_rate = 0.123_456_789_012_345_67;
-        challenges[3].template_version = i32::MAX as u32;
-        for (challenge, number) in challenges.iter().zip(1..) {
-            let id = challenge.instance.template_id();
-            let inserted = insert_new(&pool, challenge).await;
+        let mut crumbs = week();
+        crumbs[0].bot_goal_rate = 0.0;
+        crumbs[0].bot_best_rate = 1.0;
+        crumbs[1].bot_goal_rate = 1.0;
+        crumbs[1].bot_best_rate = 0.0;
+        crumbs[2].bot_goal_rate = 0.123_456_789_012_345_67;
+        crumbs[3].template_version = i32::MAX as u32;
+        for (crumb, number) in crumbs.iter().zip(1..) {
+            let id = crumb.instance.template_id();
+            let inserted = insert_new(&pool, crumb).await;
             assert_eq!(
                 inserted,
-                expected_record(challenge, number),
+                expected_record(crumb, number),
                 "{id} seed {}: Inserted record",
-                challenge.seed
+                crumb.seed
             );
-            let stored = get_challenge_by_date(&pool, challenge.challenge_date)
+            let stored = get_crumb_by_date(&pool, crumb.crumb_date)
                 .await
-                .expect("get_challenge_by_date");
+                .expect("get_crumb_by_date");
             assert_eq!(
                 stored,
-                Some(expected_record(challenge, number)),
+                Some(expected_record(crumb, number)),
                 "{id} seed {}: stored record read back by date",
-                challenge.seed
+                crumb.seed
             );
         }
-        let dup_bst = NewDailyChallenge {
-            challenge_date: date(2026, 12, 8),
+        let dup_bst = NewCrumb {
+            crumb_date: date(2026, 12, 8),
             template_version: 1,
-            instance: ChallengeInstance::BstForcedOrder {
+            instance: CrumbInstance::BstForcedOrder {
                 values: vec![1, 2, 2, 3],
                 target_tree: vec![1, 2, 3],
             },
@@ -98,13 +98,13 @@ async fn inserts_every_template_with_sequential_numbers_and_full_round_trip() {
             seed: 9,
             goal: 3,
             best_score: 3,
-            best_solution: ChallengeSolution::Arrangement(vec![1, 2, 3, 2]),
+            best_solution: CrumbSolution::Arrangement(vec![1, 2, 3, 2]),
             bot_goal_rate: 0.5,
             bot_best_rate: 0.5,
         };
         let dup_record = insert_new(&pool, &dup_bst).await;
         assert_eq!(dup_record, expected_record(&dup_bst, 8));
-        let stored_dup = get_challenge_by_date(&pool, dup_bst.challenge_date)
+        let stored_dup = get_crumb_by_date(&pool, dup_bst.crumb_date)
             .await
             .expect("get duplicate-key bst by date");
         assert_eq!(stored_dup, Some(expected_record(&dup_bst, 8)));
@@ -115,31 +115,31 @@ async fn inserts_every_template_with_sequential_numbers_and_full_round_trip() {
 #[tokio::test]
 async fn reinserting_a_scheduled_date_keeps_the_original_and_leaves_no_number_gap() {
     with_test_db("reinserting_a_scheduled_date", |pool| async move {
-        let challenges = week();
-        let original = insert_new(&pool, &challenges[0]).await;
-        assert_eq!(original.number, 1, "first challenge number");
+        let crumbs = week();
+        let original = insert_new(&pool, &crumbs[0]).await;
+        assert_eq!(original.number, 1, "first crumb number");
 
-        let mut clash = challenges[1].clone();
-        clash.challenge_date = challenges[0].challenge_date;
-        let outcome = insert_challenge(&pool, &clash)
+        let mut clash = crumbs[1].clone();
+        clash.crumb_date = crumbs[0].crumb_date;
+        let outcome = insert_crumb(&pool, &clash)
             .await
             .expect("insert on a scheduled date");
         assert_eq!(
             outcome,
             InsertOutcome::AlreadyScheduled(original.clone()),
             "second insert on {} should return the original untouched",
-            clash.challenge_date
+            clash.crumb_date
         );
-        let stored = get_challenge_by_date(&pool, original.challenge_date)
+        let stored = get_crumb_by_date(&pool, original.crumb_date)
             .await
-            .expect("get_challenge_by_date");
+            .expect("get_crumb_by_date");
         assert_eq!(
             stored,
             Some(original),
-            "the clash must not overwrite the stored challenge"
+            "the clash must not overwrite the stored crumb"
         );
 
-        let next = insert_new(&pool, &challenges[2]).await;
+        let next = insert_new(&pool, &crumbs[2]).await;
         assert_eq!(
             next.number, 2,
             "the next new date after a clash gets number 2, not 3 (no gap)"
@@ -151,64 +151,61 @@ async fn reinserting_a_scheduled_date_keeps_the_original_and_leaves_no_number_ga
 #[tokio::test]
 async fn get_by_date_returns_none_when_missing_and_the_record_when_stored() {
     with_test_db("get_by_date", |pool| async move {
-        let challenges = week();
+        let crumbs = week();
         let missing = date(2026, 12, 25);
-        let got = get_challenge_by_date(&pool, missing)
+        let got = get_crumb_by_date(&pool, missing)
             .await
             .expect("get on empty table");
-        assert_eq!(
-            got, None,
-            "get_challenge_by_date({missing}) on an empty table"
-        );
-        let got = get_public_challenge_by_date(&pool, missing)
+        assert_eq!(got, None, "get_crumb_by_date({missing}) on an empty table");
+        let got = get_public_crumb_by_date(&pool, missing)
             .await
             .expect("public get on empty table");
         assert_eq!(
             got, None,
-            "get_public_challenge_by_date({missing}) on an empty table"
+            "get_public_crumb_by_date({missing}) on an empty table"
         );
 
-        let record = insert_new(&pool, &challenges[6]).await;
-        let got = get_challenge_by_date(&pool, record.challenge_date)
+        let record = insert_new(&pool, &crumbs[6]).await;
+        let got = get_crumb_by_date(&pool, record.crumb_date)
             .await
             .expect("get stored date");
         assert_eq!(
             got.as_ref(),
             Some(&record),
-            "get_challenge_by_date({})",
-            record.challenge_date
+            "get_crumb_by_date({})",
+            record.crumb_date
         );
-        let got = get_public_challenge_by_date(&pool, record.challenge_date)
+        let got = get_public_crumb_by_date(&pool, record.crumb_date)
             .await
             .expect("public get");
         assert_eq!(
             got,
             Some(record.to_public()),
-            "get_public_challenge_by_date({})",
-            record.challenge_date
+            "get_public_crumb_by_date({})",
+            record.crumb_date
         );
-        let got = get_challenge_by_date(&pool, missing)
+        let got = get_crumb_by_date(&pool, missing)
             .await
             .expect("get other date");
         assert_eq!(
             got, None,
-            "get_challenge_by_date({missing}) with only {} stored",
-            record.challenge_date
+            "get_crumb_by_date({missing}) with only {} stored",
+            record.crumb_date
         );
     })
     .await;
 }
 
-fn dates(records: &[DailyChallengeRecord]) -> Vec<NaiveDate> {
-    records.iter().map(|record| record.challenge_date).collect()
+fn dates(records: &[CrumbRecord]) -> Vec<NaiveDate> {
+    records.iter().map(|record| record.crumb_date).collect()
 }
 
 #[tokio::test]
 async fn list_in_range_is_inclusive_and_ordered_by_date() {
     with_test_db("list_in_range", |pool| async move {
-        let challenges = week();
+        let crumbs = week();
         for i in [4, 0, 6, 2] {
-            insert_new(&pool, &challenges[i]).await;
+            insert_new(&pool, &crumbs[i]).await;
         }
         let (d1, d3, d5, d7) = (
             date(2026, 12, 1),
@@ -226,39 +223,33 @@ async fn list_in_range_is_inclusive_and_ordered_by_date() {
             (d7, date(2027, 1, 31), vec![d7]),
         ];
         for (start, end, want) in cases {
-            let records = list_challenges_in_range(&pool, start, end)
+            let records = list_crumbs_in_range(&pool, start, end)
                 .await
-                .expect("list_challenges_in_range");
+                .expect("list_crumbs_in_range");
             assert_eq!(
                 dates(&records),
                 want,
-                "list_challenges_in_range({start}, {end}) dates"
+                "list_crumbs_in_range({start}, {end}) dates"
             );
-            let public = list_public_challenges_in_range(&pool, start, end)
+            let public = list_public_crumbs_in_range(&pool, start, end)
                 .await
                 .expect("list public");
-            let want_public: Vec<_> = records
-                .iter()
-                .map(DailyChallengeRecord::to_public)
-                .collect();
+            let want_public: Vec<_> = records.iter().map(CrumbRecord::to_public).collect();
             assert_eq!(
                 public, want_public,
-                "list_public_challenges_in_range({start}, {end})"
+                "list_public_crumbs_in_range({start}, {end})"
             );
         }
     })
     .await;
 }
 
-/// Invalid variants of one valid challenge, each labelled with what is wrong.
-fn invalid_variants(
-    valid: &NewDailyChallenge,
-    drift: &NewDailyChallenge,
-) -> Vec<(&'static str, NewDailyChallenge)> {
-    let with = |label, change: &dyn Fn(&mut NewDailyChallenge)| {
-        let mut challenge = valid.clone();
-        change(&mut challenge);
-        (label, challenge)
+/// Invalid variants of one valid crumb, each labelled with what is wrong.
+fn invalid_variants(valid: &NewCrumb, drift: &NewCrumb) -> Vec<(&'static str, NewCrumb)> {
+    let with = |label, change: &dyn Fn(&mut NewCrumb)| {
+        let mut crumb = valid.clone();
+        change(&mut crumb);
+        (label, crumb)
     };
     let mut cases = vec![
         with("template_version 0", &|p| p.template_version = 0),
@@ -268,20 +259,20 @@ fn invalid_variants(
         with("empty rules", &|p| p.rules = String::new()),
         with("whitespace-only rules", &|p| p.rules = "  \n\t ".to_owned()),
         with("empty quicksort values", &|p| {
-            p.instance = ChallengeInstance::Quicksort {
+            p.instance = CrumbInstance::Quicksort {
                 values: vec![],
                 fixed: vec![],
             };
-            p.best_solution = ChallengeSolution::Arrangement(vec![]);
+            p.best_solution = CrumbSolution::Arrangement(vec![]);
             p.best_score = 0;
             p.goal = 0;
         }),
         with("non-canonical bst targetTree", &|p| {
-            p.instance = ChallengeInstance::BstForcedOrder {
+            p.instance = CrumbInstance::BstForcedOrder {
                 values: vec![1, 2, 3],
                 target_tree: vec![2, 3, 1],
             };
-            p.best_solution = ChallengeSolution::Arrangement(vec![2, 1, 3]);
+            p.best_solution = CrumbSolution::Arrangement(vec![2, 1, 3]);
             p.best_score = 2;
             p.goal = 1;
         }),
@@ -295,17 +286,17 @@ fn invalid_variants(
         with("bot_best_rate 1.1", &|p| p.bot_best_rate = 1.1),
         with("bot_best_rate NaN", &|p| p.bot_best_rate = f64::NAN),
         with("operations solution for an arrangement template", &|p| {
-            p.best_solution = ChallengeSolution::Operations(vec![Operation::Delete { index: 0 }]);
+            p.best_solution = CrumbSolution::Operations(vec![Operation::Delete { index: 0 }]);
         }),
         with("best_score one above the solution's score", &|p| {
             p.best_score += 1
         }),
         with("best_solution the template rejects", &|p| {
-            p.best_solution = ChallengeSolution::Arrangement(vec![i32::MIN]);
+            p.best_solution = CrumbSolution::Arrangement(vec![i32::MIN]);
         }),
     ];
     let mut impossible_low = drift.clone();
-    impossible_low.challenge_date = valid.challenge_date;
+    impossible_low.crumb_date = valid.crumb_date;
     assert!(
         impossible_low.best_score >= 1,
         "fixture: drift must cost at least 1"
@@ -313,39 +304,39 @@ fn invalid_variants(
     impossible_low.goal = impossible_low.best_score - 1;
     cases.push(("lower-wins goal below best_score", impossible_low));
     let mut unsolved = drift.clone();
-    unsolved.challenge_date = valid.challenge_date;
-    unsolved.best_solution = ChallengeSolution::Operations(vec![]);
+    unsolved.crumb_date = valid.crumb_date;
+    unsolved.best_solution = CrumbSolution::Operations(vec![]);
     cases.push((
         "index drift best_solution that does not reach the target",
         unsolved,
     ));
     let mut wrong_kind = drift.clone();
-    wrong_kind.challenge_date = valid.challenge_date;
-    wrong_kind.best_solution = ChallengeSolution::Arrangement(vec![1, 2, 3]);
+    wrong_kind.crumb_date = valid.crumb_date;
+    wrong_kind.best_solution = CrumbSolution::Arrangement(vec![1, 2, 3]);
     cases.push(("arrangement solution for index drift", wrong_kind));
     cases
 }
 
 #[tokio::test]
-async fn validation_rejects_invalid_challenges_before_inserting() {
+async fn validation_rejects_invalid_crumbs_before_inserting() {
     with_test_db("validation_rejects", |pool| async move {
-        let challenges = week();
-        let valid = &challenges[0];
-        let drift = &challenges[6];
-        if let ChallengeInstance::LinkedListIndexDrift { start, target } = &drift.instance {
+        let crumbs = week();
+        let valid = &crumbs[0];
+        let drift = &crumbs[6];
+        if let CrumbInstance::LinkedListIndexDrift { start, target } = &drift.instance {
             assert_ne!(
                 start, target,
                 "fixture: drift seed {} must need operations",
                 drift.seed
             );
         }
-        for (label, challenge) in invalid_variants(valid, drift) {
-            let got = insert_challenge(&pool, &challenge).await;
+        for (label, crumb) in invalid_variants(valid, drift) {
+            let got = insert_crumb(&pool, &crumb).await;
             assert!(
                 matches!(got, Err(DbError::InvalidData(_))),
                 "insert with {label}: got {got:?}, want Err(InvalidData)"
             );
-            let stored = get_challenge_by_date(&pool, challenge.challenge_date)
+            let stored = get_crumb_by_date(&pool, crumb.crumb_date)
                 .await
                 .expect("get after reject");
             assert_eq!(stored, None, "insert with {label} must not store a row");
@@ -353,7 +344,7 @@ async fn validation_rejects_invalid_challenges_before_inserting() {
         let record = insert_new(&pool, valid).await;
         assert_eq!(
             record.number, 1,
-            "rejected inserts must not use up challenge numbers"
+            "rejected inserts must not use up crumb numbers"
         );
     })
     .await;

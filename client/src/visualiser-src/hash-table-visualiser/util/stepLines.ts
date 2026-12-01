@@ -1,4 +1,4 @@
-import type { HashOp, HashSlot, HashStep } from '@/Services/challenges/challenges';
+import type { HashOp, HashSlot, HashStep } from '@/Services/crumbs/crumbs';
 import { deleteCodeSnippet, insertCodeSnippet, searchCodeSnippet } from './codeSnippets';
 
 type OpKind = HashOp['kind'];

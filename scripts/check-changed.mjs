@@ -31,7 +31,7 @@ const under = (prefix) => changed.filter((p) => p.startsWith(prefix));
 const client = under('client/');
 const e2e = under('e2e/');
 const instrumenter = changed.filter((p) => p.startsWith('instrumenter/') || p === 'rust-toolchain.toml');
-const challenges = changed.filter((p) => p.startsWith('game-server/') || p === 'rust-toolchain.toml');
+const crumbs = changed.filter((p) => p.startsWith('game-server/') || p === 'rust-toolchain.toml');
 const scripts = under('scripts/');
 const lintable = (files, prefix) => present(files).filter((p) => /\.(ts|tsx)$/.test(p)).map((p) => p.slice(prefix.length));
 
@@ -80,15 +80,15 @@ if (instrumenter.length) {
     add('instrumenter: tests', 'cargo', ['test'], cwd);
   } else skipped.push('instrumenter: fmt, clippy and tests (cargo is not installed)');
 }
-if (checkClient || instrumenter.length || challenges.length) {
+if (checkClient || instrumenter.length || crumbs.length) {
   const generated = 'client/src/Services';
   const built = {
     instrumenter: existsSync(join(root, generated, 'debugger/wasm/generated/instrumenter.wasm')),
-    challenges: existsSync(join(root, generated, 'challenges/generated/challenges.wasm')),
+    crumbs: existsSync(join(root, generated, 'crumbs/generated/crumbs.wasm')),
   };
   const stale = {
     instrumenter: instrumenter.length > 0 || !built.instrumenter,
-    challenges: challenges.length > 0 || !built.challenges,
+    crumbs: crumbs.length > 0 || !built.crumbs,
   };
   const toBuild = Object.keys(stale).filter((name) => stale[name]);
   const missing = toBuild.filter((name) => !built[name]);

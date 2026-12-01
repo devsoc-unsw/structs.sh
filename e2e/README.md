@@ -20,7 +20,7 @@ From the repo root:
 ```sh
 pnpm install                             # the frontend and the e2e suite
 pnpm exec playwright install chromium
-pnpm run instrumenter                    # needs Rust; see instrumenter/README.md
+pnpm run wasm                            # builds the debugger and crumbs wasm; needs Rust, see instrumenter/README.md
 pnpm run e2e                             # builds the frontend and serves the build
 ```
 
@@ -72,9 +72,9 @@ added silently.
 `pnpm run check:known-failures` checks that every entry names a real test and
 gives a reason. CI runs it on every PR.
 
-## The daily game
+## The crumbs game
 
-The daily game lives at `/daily`. On load, it fetches `GET /api/daily`,
+The crumbs game lives at `/crumbs`. On load, it fetches `GET /api/crumbs`,
 which returns:
 
 ```json
@@ -94,6 +94,23 @@ There is no `best` field: the solver's best score stays on the server, and the
 page must never show a best score. If a response does carry an extra field such
 as `best`, the page ignores it.
 
+The document title is `Structs CRUMBS | structs.sh`. The line above the page
+heading reads `Crumb #<number> · <date> · <template title>`, without the date
+when the response has none. Saved tries and streaks live in
+`localStorage['crumbs.history']`; an old `daily.history` entry is ignored, not
+migrated. The old address `/daily` shows the normal 404 page.
+
+On the landing page, the band between the structure picker and About is a
+`region` labelled by a level-2 heading whose visible text and accessible name
+are exactly `Structs CRUMBS`. The heading is plain text with no letter tiles
+(nothing inside it has a border, background or box-shadow), and on a 1280x800
+desktop it fits on one line. Under it is the line
+`Coding Riddles Using/Manipulating Basic Structures`, in which only the six
+initials C R U M B S are drawn bold (font-weight 700 or more), then the lede,
+and a link `Play today’s crumb` to `/crumbs`. At 390x844 the band doesn't
+overflow sideways, and its heading, acronym line and link stay inside the
+viewport.
+
 A comparison is every evaluation of a comparison between two array values in
 the C code shown beside the animation
 (`client/src/visualiser-src/sorting-visualiser/util/codeSnippets.ts`): each
@@ -105,10 +122,10 @@ animation contains every counted comparison; `quick.ts` also checks
 not count. Index-only checks (`i < j`, `hi <= lo`) do not count.
 
 The sorting visualiser draws into `#visualiser-canvas` as it does today. The
-rest of the e2e tests drive `/daily` only through ARIA roles and accessible
+rest of the e2e tests drive `/crumbs` only through ARIA roles and accessible
 names:
 
-- **Rules:** `region` named `Challenge rules`. It must contain the sentence
+- **Rules:** `region` named `Crumb rules`. It must contain the sentence
   `Swap the numbers to make as many comparisons as possible.`
   It also explains that quicksort picks the leftmost number in each range as
   the pivot (the text mentions both `leftmost` and `pivot`), for example
@@ -122,7 +139,7 @@ names:
     `<summary>` text is exactly `Keyboard controls`. It is closed when the page
     loads, so the keyboard help (text matching `/Enter or Space/i`) is hidden.
     Clicking the summary opens it and shows the help; clicking again closes it.
-- **Challenge array:** `group` named `Challenge array`, containing one `button` per
+- **Crumb array:** `group` named `Crumb array`, containing one `button` per
   slot in left-to-right order.
   - The group shows no static `Pivot` label (no text containing `pivot`).
     Slot 0 is only the first pivot; the pivot moves right as quicksort
@@ -151,7 +168,7 @@ names:
 - **Action buttons (exact names):**
   - `button` `Run`: starts a try on the current arrangement and starts playback
     by itself. Disabled while a run animates, and disabled or hidden once the
-    challenge ends.
+    crumb ends.
     Clicking `Run` also scrolls the page so both the visualiser stage
     (`#visualiser-container`) and the `Playback` toolbar are fully in view,
     on desktop and on a 390x844 phone, so the player can watch the sort.
@@ -159,7 +176,7 @@ names:
     next key press can skip the animation.
   - `button` `Skip`: jumps the animation straight to the final comparison count
     and completes the try, whether playback is playing or paused.
-  - `button` `Share`: visible and enabled once the challenge ends; copies the share
+  - `button` `Share`: visible and enabled once the crumb ends; copies the share
     text to the clipboard via `navigator.clipboard.writeText`.
 - **Playback controls:** the visualiser's controls (`toolbar` `Playback` with
   buttons `Play`, `Pause`, `Replay`, `Previous step`, `Next step`,
@@ -170,13 +187,13 @@ names:
   accessible name with `aria-label`, `aria-labelledby`, or a `<label for>` on
   `<output>`, because `role="status"` does not take its accessible name from its
   inner text:
-  - `status` `Goal`: shows the challenge's goal (the `goal` field in the JSON).
+  - `status` `Goal`: shows the crumb's goal (the `goal` field in the JSON).
   - `status` `Comparisons`: starts at `0`, rises with each comparison during the
     animation (changing by at most `1` per timeline step), and follows the
     timeline so stepping back lowers it (add `aria-live="off"` if you want to
     avoid screen-reader chatter while animating).
   - `status` `Score`: shows the last run's score while tries remain, and the
-    highest score across all tries once the challenge ends.
+    highest score across all tries once the crumb ends.
   - `status` `Tries left`: starts at `3` and decrements after each try (`2`,
     `1`, `0`).
   - `status` `Goal reached`: visible whenever the score shown in `Score`
@@ -184,9 +201,9 @@ names:
     the end when the highest try did. The text inside is up to the page.
   - There is no `Best` or `Best reached` status, at any point.
 
-Players always get three tries, and the challenge never ends early. Reaching or
+Players always get three tries, and the crumb never ends early. Reaching or
 beating the goal announces `Goal reached` and still offers the next try while
-tries remain. After the third try, the challenge ends: `Tries left` is `0`, `Run`
+tries remain. After the third try, the crumb ends: `Tries left` is `0`, `Run`
 is disabled or hidden, `Score` shows the highest of the three scores, and
 `Share` appears.
 
@@ -195,26 +212,26 @@ per try with ` ⭐` at or above the goal. It never includes the arrangement, a
 best score, or ` 🏆`:
 
 ```text
-structs.sh daily #12 · Quicksort · Goal 34
+Structs CRUMBS #12 · Quicksort · Goal 34
 30
 34 ⭐
 36 ⭐
-structs.sh/daily
+structs.sh/crumbs
 ```
 
 ### Checkpoint 2 templates
 
-The checkpoint 2 tests (`tests/daily-game-sorting.spec.ts`, `daily-game-trees.spec.ts`,
-`daily-game-forced-order.spec.ts` and `daily-game-linked-list.spec.ts`) serve one
-challenge per template. Everything above still applies to every template unless this
-section says otherwise: `Challenge rules`, `Challenge array` and its slots (swapping by
+The checkpoint 2 tests (`tests/crumbs-sorting.spec.ts`, `crumbs-trees.spec.ts`,
+`crumbs-forced-order.spec.ts` and `crumbs-linked-list.spec.ts`) serve one
+crumb per template. Everything above still applies to every template unless this
+section says otherwise: `Crumb rules`, `Crumb array` and its slots (swapping by
 tap, keyboard and phone), `Run`, `Skip`, `Share`, the `Playback` toolbar, `Goal`,
 `Score`, `Tries left` and `Goal reached`, three tries, and no best score anywhere.
 `Comparisons` belongs to quicksort only. The JSON shapes are the ones in
-`docs/daily-game.md` (Checkpoint 2, Decisions); `bst-forced-order` has no `fixed`
+`docs/crumbs.md` (Checkpoint 2, Decisions); `bst-forced-order` has no `fixed`
 field, so none of its slots is locked.
 
-**Rules.** `Challenge rules` describes the served template and must contain no text
+**Rules.** `Crumb rules` describes the served template and must contain no text
 matching `/quicksort|pivot/i`. It must contain:
 
 | Template | Text the rules must match |
@@ -285,13 +302,13 @@ its counters at their final counts, and:
   such as `–` or `✗`) and `Goal reached` is hidden, whatever the secondary count.
 
 A solved try always outranks an unsolved one. What `Try result`, `Score` and
-`Goal reached` describe depends on whether the challenge has ended:
+`Goal reached` describe depends on whether the crumb has ended:
 
 - **While tries remain** (after try 1 or 2), all three describe the try that just
   finished. A solved try hides `Try result`, shows its score in `Score`, and shows
   `Goal reached` when it meets the goal. An unsolved try shows `Try result`,
   leaves `Score` with no number and hides `Goal reached`.
-- **Once the third try finishes** (the challenge has ended), `Try result` still
+- **Once the third try finishes** (the crumb has ended), `Try result` still
   describes that third try: visible when it was unsolved, hidden when it was
   solved. `Score` and `Goal reached` instead describe the best solved try across
   all three tries (the highest score, or for index drift the lowest cost), even
@@ -338,7 +355,7 @@ above its children, as in the BST visualiser) and contains its preorder as text
 joined by `, ` (for example `Preorder: 6, 3, 1, 2, 5, 4, 9, 7, 8, 10`, visible
 or visually hidden). It stays visible after each try.
 
-**Operation builder** (`linked-list-index-drift`, which has no `Challenge array`):
+**Operation builder** (`linked-list-index-drift`, which has no `Crumb array`):
 
 - `list` `Start list` and `list` `Target list`, one `listitem` per node, front to
   back, each starting with its number.
@@ -357,19 +374,19 @@ or visually hidden). It stays visible after each try.
 
 | Template | Header |
 |---|---|
-| `bubble-exact-passes` | `structs.sh daily #21 · Bubble sort · Goal 11` |
-| `insertion-beats-merge` | `structs.sh daily #22 · Insertion beats merge · Goal 10` |
-| `avl-most-rotations` | `structs.sh daily #23 · AVL tree · Goal 6` |
-| `bst-forced-order` | `structs.sh daily #24 · Forced order · Goal 5` |
-| `upset-bst-beats-avl` | `structs.sh daily #25 · Upset · Goal 4` |
-| `linked-list-index-drift` | `structs.sh daily #26 · Index drift · Goal 6` |
+| `bubble-exact-passes` | `Structs CRUMBS #21 · Bubble sort · Goal 11` |
+| `insertion-beats-merge` | `Structs CRUMBS #22 · Insertion beats merge · Goal 10` |
+| `avl-most-rotations` | `Structs CRUMBS #23 · AVL tree · Goal 6` |
+| `bst-forced-order` | `Structs CRUMBS #24 · Forced order · Goal 5` |
+| `upset-bst-beats-avl` | `Structs CRUMBS #25 · Upset · Goal 4` |
+| `linked-list-index-drift` | `Structs CRUMBS #26 · Index drift · Goal 6` |
 
 ```text
-structs.sh daily #26 · Index drift · Goal 6
+Structs CRUMBS #26 · Index drift · Goal 6
 ✗
 5 ⭐
 14
-structs.sh/daily
+structs.sh/crumbs
 ```
 
 ## Changing the debugger
@@ -386,7 +403,7 @@ known-failures list: rewinding leaves the timeline at the end, and Create Link
 is never shown.
 
 A redesign replaces `support/landing-page.ts`, `support/visualiser-page.ts` and
-`support/transport-controls.ts` (the playback controls, shared with /daily), and
+`support/transport-controls.ts` (the playback controls, shared with /crumbs), and
 leaves the tests alone. If every test still passes, the redesign does
 everything the current frontend does. A feature it drops on purpose goes on the
 known-failures list with the reason, so the gap is written down and reviewed.

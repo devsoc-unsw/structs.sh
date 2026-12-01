@@ -17,7 +17,7 @@ jobs:
         with:
           runtime: node@22
           cache: true
-      # The client's tests and build load the instrumenter's and daily challenge's
+      # The client's tests and build load the instrumenter's and the crumbs
       # .wasm. rustup is on the runner and installs the version in
       # rust-toolchain.toml.
       - name: Build wasm
@@ -55,19 +55,19 @@ jobs:
       - name: Tests
         run: cargo test
 
-  sanity-daily:
+  sanity-crumbs:
     runs-on: ubuntu-latest
     services:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: daily
-          POSTGRES_PASSWORD: daily
-          POSTGRES_DB: daily_challenges
+          POSTGRES_USER: crumbs
+          POSTGRES_PASSWORD: crumbs
+          POSTGRES_DB: crumbs
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U daily -d daily_challenges"
+          --health-cmd "pg_isready -U crumbs -d crumbs"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
@@ -83,10 +83,10 @@ jobs:
       - name: Clippy
         run: |
           cargo clippy --workspace --all-targets -- -D warnings
-          cargo clippy -p daily-challenges --release --target wasm32-unknown-unknown -- -D warnings
+          cargo clippy -p crumbs --release --target wasm32-unknown-unknown -- -D warnings
       - name: Tests
         env:
-          DATABASE_URL: postgres://daily:daily@localhost:5432/daily_challenges
+          DATABASE_URL: postgres://crumbs:crumbs@localhost:5432/crumbs
         run: cargo test --workspace
 
   sanity-e2e:

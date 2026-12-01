@@ -2,16 +2,16 @@
 
 This is the plan for the first step-log visualiser in `structs.sh`: a **hash
 table using linear probing with tombstones**, backed by Rust compiled into the
-existing `challenges.wasm` bundle.
+existing `crumbs.wasm` bundle.
 
 In `roadmap.md`, stage 2 moves visualisers onto step logs so the visualiser and
-the daily game run one copy of each algorithm. Building the hash table this way
+Structs CRUMBS run one copy of each algorithm. Building the hash table this way
 first proves the step-log boundary on a brand-new structure before any existing
 visualiser is converted.
 
 Other collision resolution strategies (separate chaining, quadratic probing,
-double hashing, cuckoo hashing), dynamic resizing/rehashing, daily puzzle
-templates, and renaming `challenges.wasm` to `algorithms.wasm` are all deferred
+double hashing, cuckoo hashing), dynamic resizing/rehashing, crumb
+templates, and renaming `crumbs.wasm` to `algorithms.wasm` are all deferred
 to v2.
 
 None of the decisions below are final. Change this document when they change.
@@ -31,8 +31,8 @@ agent writes the tests from this spec than writes the implementation.
 
 | Layer | Test runner | What it checks |
 |---|---|---|
-| Rust hash table & step log | `cargo test` (`game-server/challenges`) | Probing, wrap-around, tombstones, duplicates, full tables, exact semantic step sequences |
-| WASM boundary | Vitest (`client/src/Services/challenges/`) | Calling the real `challenges.wasm` `step_log` export synchronously and decoding `HashStep` replies |
+| Rust hash table & step log | `cargo test` (`game-server/crumbs`) | Probing, wrap-around, tombstones, duplicates, full tables, exact semantic step sequences |
+| WASM boundary | Vitest (`client/src/Services/crumbs/`) | Calling the real `crumbs.wasm` `step_log` export synchronously and decoding `HashStep` replies |
 | Step player & visualiser engine | Vitest (`client/src/visualiser-src/hash-table-visualiser/`) | `GraphicalHashTable` driving `VisualiserController`: timestamps, C code-line highlights, stepping forward/back, tombstone preservation on re-theme, and slot-state share encoding |
 | Browser behaviour | Playwright e2e (`e2e/tests/hash-table.spec.ts`) | Navigation, insert/search/delete flows, tombstones, playback controls, theme switching, share links |
 | Visual & layout quality | Browser screenshots (desktop + `390px` phone, light + dark) | Horizontal 11-slot array, tombstone state, probe pointer, formula/status/probe banner, code highlighting |
@@ -43,7 +43,7 @@ agent writes the tests from this spec than writes the implementation.
 
 - **Linear probing with tombstones for v1.** Every bucket is in one of three
   states: `empty`, `occupied(key)`, or `tombstone` (`DELETED`), matching
-  COMP2521's three-state model and future daily puzzles (`Tombstone maze` in
+  COMP2521's three-state model and future crumbs (`Tombstone maze` in
   `docs/puzzle-ideas.md`).
 - **Fixed capacity of `11` slots (`0..10`) for v1.** Prime, easy to check
   `k % 11` by hand, and fits cleanly as a horizontal strip on desktop and phone.
@@ -69,9 +69,9 @@ agent writes the tests from this spec than writes the implementation.
 
 ### Architecture & WASM boundary
 
-- **Keep `challenges.wasm` for now.** New step-log exports live in
-  `game-server/challenges` (`daily-challenges`) and ship inside
-  `client/src/Services/challenges/generated/challenges.wasm`. Renaming to
+- **Keep `crumbs.wasm` for now.** New step-log exports live in
+  `game-server/crumbs` (`crumbs`) and ship inside
+  `client/src/Services/crumbs/generated/crumbs.wasm`. Renaming to
   `algorithms.wasm` (or extracting a shared `algorithms` crate) waits until
   in-flight daily-game branches settle and the step-log design is proven.
 - **Pure semantic steps in Rust; TypeScript owns code-line mapping.** Rust
@@ -84,9 +84,9 @@ agent writes the tests from this spec than writes the implementation.
     state (`capacity` and `slots`) plus one operation (`insert`, `search`, or
     `delete`), and Rust returns the updated `slots` and the `steps` log.
   - `VisualiserController.doOperation` stays synchronous. `VisualiserProvider`
-    preloads `challenges.wasm` **only for WASM-backed topics**, showing a
+    preloads `crumbs.wasm` **only for WASM-backed topics**, showing a
     lightweight loading state and a Retry button on failure (leaving existing
-    non-WASM visualisers completely untouched). Once loaded, `challenges.ts`
+    non-WASM visualisers completely untouched). Once loaded, `crumbs.ts`
     exposes a synchronous helper backed by the instantiated module.
 - **Behind `AnimationProducer`.** The hash table's step player turns Rust
   `HashStep` values into ordinary `AnimationProducer` sequences (`runners`,
@@ -143,14 +143,14 @@ Today ──► 1. Rust engine & WASM step log ──► 2. Drawing & step playe
 
 The linear-probing hash table runs in Rust, emits a structured semantic
 `HashStep` log, and can be called synchronously from TypeScript through
-`challenges.wasm`.
+`crumbs.wasm`.
 
 This retires the riskiest architectural piece first: the JSON wire format, the
 new `step_log` WASM export next to `score`, and synchronous TS calls without
-changing how `challenges.wasm` is built or cached in CI.
+changing how `crumbs.wasm` is built or cached in CI.
 
 **Done when:** `cargo test`, `cargo clippy --target wasm32-unknown-unknown`,
-`pnpm run challenges`, and Vitest WASM contract tests all pass for every
+`pnpm run crumbs`, and Vitest WASM contract tests all pass for every
 operation and edge case.
 
 **Status:** reached (#102, #103; 1c tidy clean with no PR). See "Checkpoint 1, step by step".
@@ -204,9 +204,9 @@ checked.
 
 **Done in #102.**
 
-Add `game-server/challenges/src/hash_table.rs` (`pub mod hash_table;` in
+Add `game-server/crumbs/src/hash_table.rs` (`pub mod hash_table;` in
 `lib.rs`) and its integration test suite in
-`game-server/challenges/tests/hash_table.rs`.
+`game-server/crumbs/tests/hash_table.rs`.
 
 A Claude Opus 5.5 test writer writes `tests/hash_table.rs` first from the
 contract below (with self-explaining failure messages), then a separate Claude
@@ -280,23 +280,23 @@ file.
 **Done in #103.**
 
 - Add `#[unsafe(no_mangle)] pub unsafe extern "C" fn step_log(pointer: *mut u8, len: usize) -> u32`
-  to `game-server/challenges/src/ffi.rs` and dispatch in `wire.rs` (tagged by
+  to `game-server/crumbs/src/ffi.rs` and dispatch in `wire.rs` (tagged by
   `algorithm: "hash-table-linear"` so future step-log visualisers share the same
   export).
-- Update `client/src/Services/challenges/challenges.ts` to:
-  - Cache the loaded `ChallengesExports` synchronously once `loadChallenges()`
+- Update `client/src/Services/crumbs/crumbs.ts` to:
+  - Cache the loaded `CrumbsExports` synchronously once `loadCrumbs()`
     resolves.
-  - Export `isChallengesLoaded()` and `runHashTableStepLog(request)` (synchronous,
-    throwing a clear error if called before `loadChallenges()`).
+  - Export `isCrumbsLoaded()` and `runHashTableStepLog(request)` (synchronous,
+    throwing a clear error if called before `loadCrumbs()`).
   - Export TypeScript types matching Rust's `HashSlot`, `HashOp`, `HashStep`,
     and `HashRunResult`.
 - Add Rust wire tests and Vitest contract tests
-  (`client/src/Services/challenges/challenges.hashTable.test.ts`, written
+  (`client/src/Services/crumbs/crumbs.hashTable.test.ts`, written
   test-first by a separate Opus 5.5 test writer) exercising the real
-  `challenges.wasm` build across insert, search, delete, tombstones, duplicates,
+  `crumbs.wasm` build across insert, search, delete, tombstones, duplicates,
   full tables, and invalid requests.
 
-**You'll know it's done when** `pnpm run challenges`, `cargo clippy -p daily-challenges --release --target wasm32-unknown-unknown -- -D warnings`, `cargo test`, and `cd client && pnpm test` all pass and PR 1b merges into `hash-table`.
+**You'll know it's done when** `pnpm run crumbs`, `cargo clippy -p crumbs --release --target wasm32-unknown-unknown -- -D warnings`, `cargo test`, and `cd client && pnpm test` all pass and PR 1b merges into `hash-table`.
 
 ### 1c. Tidy
 
@@ -374,7 +374,7 @@ Build the step-log visualiser under
     guaranteeing at least one collision), and `data` getter.
 
 **You'll know it's done when** Vitest tests driving `VisualiserController` with
-the real `challenges.wasm` pass for all operations, C code-line highlights,
+the real `crumbs.wasm` pass for all operations, C code-line highlights,
 stepping forward/backward, tombstone reuse, wrap-around, `generate()` collision
 guarantee, and mid-run `retheme()`.
 
@@ -432,8 +432,8 @@ isn't wired yet.
   `client/src/visualiser/topics.ts`, wire the slot-state share-link
   encoder/decoder, and update `Visualiser.tsx` as needed.
 - Update `VisualiserProvider` so topics with `requiresWasm: true` await
-  `loadChallenges()` before calling `session.attach(...)`:
-  - Show a lightweight loading state while `challenges.wasm` loads.
+  `loadCrumbs()` before calling `session.attach(...)`:
+  - Show a lightweight loading state while `crumbs.wasm` loads.
   - Show a clear error state with a Retry button if WASM fails to load.
   - Non-WASM topics continue attaching synchronously with no visual flash.
 
@@ -580,8 +580,8 @@ themes, at the same speed. The two should look like one app.
   these cleanly).
 - **Dynamic resizing / rehashing & custom capacity:** configurable table size
   and animated rehash when load factor crosses a threshold.
-- **Daily game templates:** `Pile-up`, `Tombstone maze`, and `Linear vs
+- **Crumb templates:** `Pile-up`, `Tombstone maze`, and `Linear vs
   quadratic` from `docs/puzzle-ideas.md` (which can reuse the Rust runner from
   checkpoint 1 directly).
-- **Renaming `challenges.wasm` → `algorithms.wasm`:** a standalone cleanup PR
+- **Renaming `crumbs.wasm` → `algorithms.wasm`:** a standalone cleanup PR
   once in-flight daily-game branches have landed.

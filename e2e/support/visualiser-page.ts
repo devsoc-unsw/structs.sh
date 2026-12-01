@@ -13,7 +13,7 @@ import { TransportControls } from './transport-controls';
  *
  * The drawing itself is read from the engine's SVG (#visualiser-canvas), which
  * every version of the UI renders into. The Playback toolbar, timeline and Speed
- * picker are driven through `transport` (`transport-controls.ts`), which /daily
+ * picker are driven through `transport` (`transport-controls.ts`), which /crumbs
  * shares.
  */
 export class VisualiserPage {
@@ -101,11 +101,11 @@ export class VisualiserPage {
     await this.page.getByRole('link', { name: 'Debugger' }).click();
   }
 
-  async openDaily(): Promise<void> {
-    const link = this.page.getByRole('link', { name: 'Daily', exact: true });
+  async openCrumbs(): Promise<void> {
+    const link = this.page.getByRole('link', { name: 'Crumbs', exact: true });
     await expect(
       link,
-      `/visualiser/${this.topic}: the top <header> should contain a link named "Daily" (to /daily) beside Debugger`,
+      `/visualiser/${this.topic}: the top <header> should contain a link named "Crumbs" (to /crumbs) beside Debugger`,
     ).toBeVisible();
     await link.click();
   }

@@ -7,15 +7,15 @@ COPY instrumenter instrumenter
 RUN rustup toolchain install \
  && cargo build --release --target wasm32-unknown-unknown --manifest-path instrumenter/Cargo.toml
 
-# ===== Stage 0b: Building the daily challenge's scoring engine =====
-# The daily challenge's Rust scoring (game-server/), built to .wasm. A separate
+# ===== Stage 0b: Building the crumbs scoring engine =====
+# The Structs CRUMBS Rust scoring (game-server/), built to .wasm. A separate
 # stage, so BuildKit builds it alongside the instrumenter.
-FROM rust:1.99-slim AS challenges
+FROM rust:1.99-slim AS crumbs
 WORKDIR /app
 COPY rust-toolchain.toml ./
 COPY game-server game-server
 RUN rustup toolchain install \
- && cargo build --release --locked --target wasm32-unknown-unknown --manifest-path game-server/Cargo.toml -p daily-challenges
+ && cargo build --release --locked --target wasm32-unknown-unknown --manifest-path game-server/Cargo.toml -p crumbs
 
 # ===== Stage 1: Producing Build Files =====
 # Build from the repo root, because the pnpm lockfile and workspace file live there.
@@ -33,8 +33,8 @@ RUN pnpm install --frozen-lockfile --filter structs-client
 COPY client client
 COPY --from=instrumenter /app/instrumenter/target/wasm32-unknown-unknown/release/structs_instrumenter.wasm \
      client/src/Services/debugger/wasm/generated/instrumenter.wasm
-COPY --from=challenges /app/game-server/target/wasm32-unknown-unknown/release/daily_challenges.wasm \
-     client/src/Services/challenges/generated/challenges.wasm
+COPY --from=crumbs /app/game-server/target/wasm32-unknown-unknown/release/crumbs.wasm \
+     client/src/Services/crumbs/generated/crumbs.wasm
 
 # This outputs production-ready files to `client/build`
 RUN pnpm --dir client run build

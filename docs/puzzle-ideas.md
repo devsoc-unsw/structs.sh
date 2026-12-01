@@ -1,6 +1,6 @@
 # Puzzle ideas
 
-This is the list of templates for the daily game in `roadmap.md`. A template
+This is the list of templates for Structs CRUMBS in `roadmap.md`. A template
 is a kind of puzzle. The player designs an input, such as an array, an
 insert order or a set of edge weights, that pushes an algorithm as far as
 possible in one direction.
@@ -274,8 +274,8 @@ aren't on the track yet.
 
 ## Practice library
 
-These are good lessons with a fixed answer, so they don't work as daily
-puzzles. They fit a practice mode where each one is solved once.
+These are good lessons with a fixed answer, so they don't work as
+crumbs. They fit a practice mode where each one is solved once.
 
 - **One answer for each size:** Minimal AVL, Tall Huffman, Turtles, Merge
   max without fixed values, Shift by one, Many proposals, Slow gcd, Costly

@@ -1,29 +1,29 @@
-//! Turning a stored public challenge into the API's [`DailyChallenge`].
+//! Turning a stored public crumb into the API's [`CrumbResponse`].
 
-use daily_api::DailyChallenge;
-use daily_db::{ChallengeInstance, PublicChallenge};
+use crumbs_api::CrumbResponse;
+use crumbs_db::{CrumbInstance, PublicCrumb};
 
-/// The API form of `challenge`, with the same JSON fields.
-pub fn to_daily_challenge(challenge: PublicChallenge) -> DailyChallenge {
-    let PublicChallenge {
+/// The API form of `crumb`, with the same JSON fields.
+pub fn to_crumb_response(crumb: PublicCrumb) -> CrumbResponse {
+    let PublicCrumb {
         number,
         instance,
         goal,
         date,
-    } = challenge;
+    } = crumb;
     match instance {
-        ChallengeInstance::Quicksort { values, fixed } => DailyChallenge::Quicksort {
+        CrumbInstance::Quicksort { values, fixed } => CrumbResponse::Quicksort {
             number,
             values,
             fixed,
             goal,
             date,
         },
-        ChallengeInstance::Bubble {
+        CrumbInstance::Bubble {
             values,
             fixed,
             target_passes,
-        } => DailyChallenge::Bubble {
+        } => CrumbResponse::Bubble {
             number,
             values,
             fixed,
@@ -31,8 +31,8 @@ pub fn to_daily_challenge(challenge: PublicChallenge) -> DailyChallenge {
             goal,
             date,
         },
-        ChallengeInstance::InsertionBeatsMerge { values, fixed } => {
-            DailyChallenge::InsertionBeatsMerge {
+        CrumbInstance::InsertionBeatsMerge { values, fixed } => {
+            CrumbResponse::InsertionBeatsMerge {
                 number,
                 values,
                 fixed,
@@ -40,32 +40,32 @@ pub fn to_daily_challenge(challenge: PublicChallenge) -> DailyChallenge {
                 date,
             }
         }
-        ChallengeInstance::AvlRotations { values, fixed } => DailyChallenge::AvlRotations {
+        CrumbInstance::AvlRotations { values, fixed } => CrumbResponse::AvlRotations {
             number,
             values,
             fixed,
             goal,
             date,
         },
-        ChallengeInstance::BstForcedOrder {
+        CrumbInstance::BstForcedOrder {
             values,
             target_tree,
-        } => DailyChallenge::BstForcedOrder {
+        } => CrumbResponse::BstForcedOrder {
             number,
             values,
             target_tree,
             goal,
             date,
         },
-        ChallengeInstance::UpsetBstBeatsAvl { values, fixed } => DailyChallenge::UpsetBstBeatsAvl {
+        CrumbInstance::UpsetBstBeatsAvl { values, fixed } => CrumbResponse::UpsetBstBeatsAvl {
             number,
             values,
             fixed,
             goal,
             date,
         },
-        ChallengeInstance::LinkedListIndexDrift { start, target } => {
-            DailyChallenge::LinkedListIndexDrift {
+        CrumbInstance::LinkedListIndexDrift { start, target } => {
+            CrumbResponse::LinkedListIndexDrift {
                 number,
                 start,
                 target,

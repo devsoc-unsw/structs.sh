@@ -343,7 +343,7 @@ describe('protected-paths', () => {
   });
 
   it('protects test and lint settings in game-server Cargo.toml files and clippy.toml', () => {
-    for (const path of ['game-server/Cargo.toml', 'game-server/challenges/Cargo.toml']) {
+    for (const path of ['game-server/Cargo.toml', 'game-server/crumbs/Cargo.toml']) {
       const added = checkPr(pr({ files: [{ status: 'M', path }], addedLines: [{ path, line: 5, text: 'autotests = false' }] }));
       assert.deepEqual(rulesHit(added), ['protected-paths'], `adding autotests = false to ${path} should hit protected-paths`);
       const removedLint = checkPr(pr({ files: [{ status: 'M', path }], removedLines: [{ path, line: 8, text: '[lints.clippy]' }] }));
@@ -368,10 +368,10 @@ describe('protected-paths', () => {
 
     const workspacePath = 'game-server/Cargo.toml';
     for (const text of [
-      'default-members = ["challenges"]',
-      'members = ["challenges"]',
+      'default-members = ["crumbs"]',
+      'members = ["crumbs"]',
       'exclude = ["db", "api", "server"]',
-      '"\\u0064efault-members" = ["challenges"]',
+      '"\\u0064efault-members" = ["crumbs"]',
     ]) {
       const addedWorkspace = checkPr(pr({ files: [{ status: 'M', path: workspacePath }], addedLines: [{ path: workspacePath, line: 3, text }] }));
       assert.deepEqual(rulesHit(addedWorkspace), ['protected-paths'], `adding ${text} to ${workspacePath} should hit protected-paths`);
@@ -379,7 +379,7 @@ describe('protected-paths', () => {
     const removedMembers = checkPr(
       pr({
         files: [{ status: 'M', path: workspacePath }],
-        removedLines: [{ path: workspacePath, line: 2, text: 'members = ["challenges", "db", "api", "server"]' }],
+        removedLines: [{ path: workspacePath, line: 2, text: 'members = ["crumbs", "db", "api", "server"]' }],
       }),
     );
     assert.deepEqual(rulesHit(removedMembers), ['protected-paths'], `removing members from ${workspacePath} should hit protected-paths`);

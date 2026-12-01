@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useReducer } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
-import { isChallengesLoaded, loadChallenges } from '@/Services/challenges/challenges';
+import { isCrumbsLoaded, loadCrumbs } from '@/Services/crumbs/crumbs';
 import { CanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import type { InitialDataSource } from './session';
 import { findTopic, parseSharedInitial, Topic } from './topics';
@@ -35,14 +35,14 @@ const SessionProvider = ({
 export const VisualiserProvider = (props: VisualiserProviderProps) => {
   const { topic } = props;
   const [load, dispatch] = useReducer(wasmLoadReducer, undefined, () =>
-    initialWasmLoadState(Boolean(topic.requiresWasm), isChallengesLoaded())
+    initialWasmLoadState(Boolean(topic.requiresWasm), isCrumbsLoaded())
   );
 
   useEffect(() => {
     if (load.status !== 'loading') return undefined;
     const { attempt } = load;
     let cancelled = false;
-    loadChallenges().then(
+    loadCrumbs().then(
       () => {
         if (!cancelled) dispatch({ type: 'loaded', attempt });
       },

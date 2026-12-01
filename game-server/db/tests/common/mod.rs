@@ -1,11 +1,11 @@
-//! Helpers shared by the `daily-db` integration tests, and by the
-//! `daily-server` ones through `#[path]`:
-//! - fixtures built from the real `daily_challenges` templates, so every
+//! Helpers shared by the `crumbs-db` integration tests, and by the
+//! `crumbs-server` ones through `#[path]`:
+//! - fixtures built from the real `crumbs` templates, so every
 //!   score is the template's own;
 //! - [`with_test_db`] and [`with_empty_schema`], which give each test its own
 //!   disposable Postgres schema;
 //! - small parsers for test dates and instants, and the keys a public
-//!   challenge must never carry.
+//!   crumb must never carry.
 #![allow(dead_code)]
 
 mod private_keys;
@@ -13,17 +13,15 @@ mod private_keys;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use chrono::{DateTime, NaiveDate, Utc};
-use daily_challenges::avl_rotations::AvlRotations;
-use daily_challenges::bst_forced_order::BstForcedOrder;
-use daily_challenges::bubble::Bubble;
-use daily_challenges::insertion_beats_merge::InsertionBeatsMerge;
-use daily_challenges::linked_list_index_drift::LinkedListIndexDrift;
-use daily_challenges::quicksort::Quicksort;
-use daily_challenges::upset_bst_beats_avl::UpsetBstBeatsAvl;
-use daily_challenges::{SearchSpace, Template};
-use daily_db::{
-    ChallengeInstance, ChallengeSolution, DailyChallengeRecord, NewDailyChallenge, migrate,
-};
+use crumbs::avl_rotations::AvlRotations;
+use crumbs::bst_forced_order::BstForcedOrder;
+use crumbs::bubble::Bubble;
+use crumbs::insertion_beats_merge::InsertionBeatsMerge;
+use crumbs::linked_list_index_drift::LinkedListIndexDrift;
+use crumbs::quicksort::Quicksort;
+use crumbs::upset_bst_beats_avl::UpsetBstBeatsAvl;
+use crumbs::{SearchSpace, Template};
+use crumbs_db::{CrumbInstance, CrumbRecord, CrumbSolution, NewCrumb, migrate};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Executor, PgPool};
 
@@ -39,15 +37,15 @@ pub const GAP: &str = "2026-10-06";
 pub struct Sample {
     pub template_id: &'static str,
     pub seed: u64,
-    pub instance: ChallengeInstance,
+    pub instance: CrumbInstance,
     pub rules: String,
     /// Each candidate with the template's own `solved_score` for it.
-    pub scored: Vec<(ChallengeSolution, Option<u32>)>,
+    pub scored: Vec<(CrumbSolution, Option<u32>)>,
 }
 
 impl Sample {
-    /// The first candidate that solves the challenge, with its score.
-    pub fn solved(&self) -> (ChallengeSolution, u32) {
+    /// The first candidate that solves the crumb, with its score.
+    pub fn solved(&self) -> (CrumbSolution, u32) {
         self.scored
             .iter()
             .find_map(|(solution, score)| score.map(|score| (solution.clone(), score)))
@@ -59,8 +57,8 @@ impl Sample {
             })
     }
 
-    /// The first valid candidate that does not solve the challenge, if any.
-    pub fn unsolved(&self) -> Option<ChallengeSolution> {
+    /// The first valid candidate that does not solve the crumb, if any.
+    pub fn unsolved(&self) -> Option<CrumbSolution> {
         self.scored
             .iter()
             .find(|(_, score)| score.is_none())
@@ -68,10 +66,10 @@ impl Sample {
     }
 }
 
-fn sample<T>(template: T, seed: u64, wrap: fn(T::Input) -> ChallengeSolution) -> Sample
+fn sample<T>(template: T, seed: u64, wrap: fn(T::Input) -> CrumbSolution) -> Sample
 where
     T: Template,
-    ChallengeInstance: From<T::Instance>,
+    CrumbInstance: From<T::Instance>,
     T::Instance: Clone,
 {
     let instance = template.generate(seed);
@@ -99,7 +97,7 @@ where
         template_id: T::ID,
         seed,
         rules: template.rules(&instance),
-        instance: ChallengeInstance::from(instance),
+        instance: CrumbInstance::from(instance),
         scored,
     }
 }
@@ -117,7 +115,7 @@ pub const TEMPLATE_IDS: [&str; 7] = [
 
 /// One sample per launch template, generated from `seeds` in template order.
 pub fn samples(seeds: [u64; 7]) -> Vec<Sample> {
-    let arrangement = ChallengeSolution::Arrangement as fn(Vec<i32>) -> ChallengeSolution;
+    let arrangement = CrumbSolution::Arrangement as fn(Vec<i32>) -> CrumbSolution;
     vec![
         sample(Quicksort, seeds[0], arrangement),
         sample(Bubble, seeds[1], arrangement),
@@ -125,20 +123,16 @@ pub fn samples(seeds: [u64; 7]) -> Vec<Sample> {
         sample(AvlRotations, seeds[3], arrangement),
         sample(BstForcedOrder, seeds[4], arrangement),
         sample(UpsetBstBeatsAvl, seeds[5], arrangement),
-        sample(
-            LinkedListIndexDrift,
-            seeds[6],
-            ChallengeSolution::Operations,
-        ),
+        sample(LinkedListIndexDrift, seeds[6], CrumbSolution::Operations),
     ]
 }
 
-/// A valid challenge for `date` whose best solution is the sample's first
+/// A valid crumb for `date` whose best solution is the sample's first
 /// solved candidate.
-pub fn new_challenge(sample: &Sample, date: NaiveDate) -> NewDailyChallenge {
+pub fn new_crumb(sample: &Sample, date: NaiveDate) -> NewCrumb {
     let (best_solution, best_score) = sample.solved();
-    NewDailyChallenge {
-        challenge_date: date,
+    NewCrumb {
+        crumb_date: date,
         template_version: 1,
         instance: sample.instance.clone(),
         rules: sample.rules.clone(),
@@ -151,20 +145,20 @@ pub fn new_challenge(sample: &Sample, date: NaiveDate) -> NewDailyChallenge {
     }
 }
 
-/// The record the store should hold for `challenge` once it is numbered `number`.
-pub fn expected_record(challenge: &NewDailyChallenge, number: u32) -> DailyChallengeRecord {
-    DailyChallengeRecord {
-        challenge_date: challenge.challenge_date,
+/// The record the store should hold for `crumb` once it is numbered `number`.
+pub fn expected_record(crumb: &NewCrumb, number: u32) -> CrumbRecord {
+    CrumbRecord {
+        crumb_date: crumb.crumb_date,
         number,
-        template_version: challenge.template_version,
-        instance: challenge.instance.clone(),
-        rules: challenge.rules.clone(),
-        seed: challenge.seed,
-        goal: challenge.goal,
-        best_score: challenge.best_score,
-        best_solution: challenge.best_solution.clone(),
-        bot_goal_rate: challenge.bot_goal_rate,
-        bot_best_rate: challenge.bot_best_rate,
+        template_version: crumb.template_version,
+        instance: crumb.instance.clone(),
+        rules: crumb.rules.clone(),
+        seed: crumb.seed,
+        goal: crumb.goal,
+        best_score: crumb.best_score,
+        best_solution: crumb.best_solution.clone(),
+        bot_goal_rate: crumb.bot_goal_rate,
+        bot_best_rate: crumb.bot_best_rate,
     }
 }
 
@@ -210,8 +204,8 @@ async fn create_schema(test: &str) -> Option<Schema> {
         return None;
     };
     let seq = NEXT_SCHEMA.fetch_add(1, Ordering::Relaxed);
-    let name = format!("daily_test_{}_{seq}", std::process::id());
-    let admin = daily_db::connect(&url)
+    let name = format!("crumbs_test_{}_{seq}", std::process::id());
+    let admin = crumbs_db::connect(&url)
         .await
         .unwrap_or_else(|e| panic!("{test}: connect to DATABASE_URL: {e}"));
     sqlx::query(&format!("CREATE SCHEMA \"{name}\""))
@@ -260,7 +254,7 @@ where
     }
 }
 
-/// Runs `body` with a pool on a fresh schema that `daily_db::migrate` has
+/// Runs `body` with a pool on a fresh schema that `crumbs_db::migrate` has
 /// brought up to date, and drops the schema afterwards, even when `body`
 /// panics. Does nothing when `DATABASE_URL` is unset.
 pub async fn with_test_db<F, Fut>(test: &str, body: F)

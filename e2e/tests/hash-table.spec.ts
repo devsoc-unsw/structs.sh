@@ -19,7 +19,7 @@ import { viewVisualiserInFreshPage, VisualiserStageView, WIDE } from '../support
  * The linear-probing hash table at /visualiser/hash-tables (docs/hash-table.md, checkpoint 3 and
  * step R). 11 buckets, h(k) = k % 11, probing +1 and wrapping from bucket 10 to 0. Deleting leaves
  * a DEL tombstone (dashed border) that searches probe past and inserts reuse. The steps come from
- * the Rust runner in challenges.wasm, so the page loads that first and offers Retry if it fails.
+ * the Rust runner in crumbs.wasm, so the page loads that first and offers Retry if it fails.
  *
  * Since step R the table is drawn from sorting's parts: buckets on sorting's row, sorting's pointer
  * under the probed bucket, and highlights that light a whole bucket. There is no step status line:
@@ -332,9 +332,9 @@ test.describe('hash table', () => {
     await hashTable.settled('/visualiser/linked-lists then Hash Tables in the header');
   });
 
-  test('shows a loading status until challenges.wasm arrives', async ({ hashTable, page }) => {
-    const ctx = '/visualiser/hash-tables/122334 with challenges.wasm held back';
-    const release = await hashTable.holdChallengesWasm();
+  test('shows a loading status until crumbs.wasm arrives', async ({ hashTable, page }) => {
+    const ctx = '/visualiser/hash-tables/122334 with crumbs.wasm held back';
+    const release = await hashTable.holdCrumbsWasm();
     await page.goto('/visualiser/hash-tables/122334');
     await hashTable.expectLoading(ctx);
     await release();
@@ -342,12 +342,12 @@ test.describe('hash table', () => {
     expect(describeSlots(state.slots), `${ctx}, then let through: the buckets`).toBe(table({ 1: 12, 2: 23, 3: 34 }));
   });
 
-  test('a failed challenges.wasm load shows an alert, and Retry draws the table', async ({ hashTable, page }) => {
-    const ctx = '/visualiser/hash-tables/122334 with the first challenges.wasm request answered 500';
-    const failed = await hashTable.failChallengesWasmOnce();
+  test('a failed crumbs.wasm load shows an alert, and Retry draws the table', async ({ hashTable, page }) => {
+    const ctx = '/visualiser/hash-tables/122334 with the first crumbs.wasm request answered 500';
+    const failed = await hashTable.failCrumbsWasmOnce();
     await page.goto('/visualiser/hash-tables/122334');
     await hashTable.expectLoadError(ctx);
-    expect(failed(), `${ctx}: challenges.wasm requests answered with 500`).toBe(1);
+    expect(failed(), `${ctx}: crumbs.wasm requests answered with 500`).toBe(1);
 
     await hashTable.retry();
     const state = await hashTable.settled(`${ctx}, then Retry`);
@@ -355,10 +355,10 @@ test.describe('hash table', () => {
     await hashTable.expectNoLoadError(`${ctx}, then Retry`);
   });
 
-  test('switching to another topic while challenges.wasm is pending keeps the new topic drawing intact', async ({ visualiser, hashTable, page }) => {
-    const ctx = '/visualiser/hash-tables with challenges.wasm held back, switching to linked-lists before release';
+  test('switching to another topic while crumbs.wasm is pending keeps the new topic drawing intact', async ({ visualiser, hashTable, page }) => {
+    const ctx = '/visualiser/hash-tables with crumbs.wasm held back, switching to linked-lists before release';
     const loggedErrors = watchPageErrors(page);
-    const release = await hashTable.holdChallengesWasm();
+    const release = await hashTable.holdCrumbsWasm();
     await page.goto('/visualiser/hash-tables');
     await hashTable.expectLoading(ctx);
 
@@ -368,17 +368,17 @@ test.describe('hash table', () => {
     );
     await expect
       .poll(async () => (await visualiser.values()).length, {
-        message: `${ctx}: the linked list should draw without waiting for challenges.wasm`,
+        message: `${ctx}: the linked list should draw without waiting for crumbs.wasm`,
       })
       .toBeGreaterThan(0);
     const drawnBeforeRelease = await visualiser.values();
 
     await release();
     await visualiser.waitForDrawingToSettle();
-    expect(await visualiser.values(), `${ctx}, after challenges.wasm resolves: the linked-list drawing should stay intact`).toEqual(
+    expect(await visualiser.values(), `${ctx}, after crumbs.wasm resolves: the linked-list drawing should stay intact`).toEqual(
       drawnBeforeRelease,
     );
-    expect(await hashTable.slots(), `${ctx}, after challenges.wasm resolves: no hash-table buckets should overwrite the linked list`).toEqual([]);
+    expect(await hashTable.slots(), `${ctx}, after crumbs.wasm resolves: no hash-table buckets should overwrite the linked list`).toEqual([]);
     expect(loggedErrors(), `${ctx}: console errors and uncaught page errors`).toEqual([]);
   });
 

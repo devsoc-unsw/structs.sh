@@ -1,16 +1,16 @@
 import { test, expect } from '../support/test';
-import { contentDifferences } from '../support/daily-stage-view';
+import { contentDifferences } from '../support/crumbs-stage-view';
 import { expectPanAndZoomSurviveSwitch, StageGeometry, type PanAndZoom } from '../support/stage-geometry';
 import { StagePlayback, viewVisualiserInFreshPage, VisualiserStageView, WIDE } from '../support/stage-playback';
 import type { TopicSlug } from '../support/topics';
 import type { VisualiserPage } from '../support/visualiser-page';
 
 /**
- * Step 3f: a visualiser page keeps its run on a theme switch, as /daily does since #88. Before 3f switching
+ * Step 3f: a visualiser page keeps its run on a theme switch, as /crumbs does since #88. Before 3f switching
  * light/dark after or during an operation's run redrew the drawing in the new theme but dropped the run
  * (the readout went back to "No steps yet"). Expected: the drawing redraws in the new theme at once and
  * the run stays at the same step, playing if it was playing and paused if it was paused, and Replay,
- * stepping and seeking still work. The /daily fixes of step 3f apply too: a single Next step stays a single
+ * stepping and seeking still work. The /crumbs fixes of step 3f apply too: a single Next step stays a single
  * step through a switch, and the player's pan and zoom survive it.
  *
  * The new theme's look is read from a fresh page loaded in that theme (a new browser context with that

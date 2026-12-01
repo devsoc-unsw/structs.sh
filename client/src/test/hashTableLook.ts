@@ -1,4 +1,4 @@
-import type { HashStep } from '@/Services/challenges/challenges';
+import type { HashStep } from '@/Services/crumbs/crumbs';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import type VisualiserController from '@/visualiser-src/controller/VisualiserController';
 import { getCx, getX } from '@/visualiser-src/sorting-visualiser/util/helpers';

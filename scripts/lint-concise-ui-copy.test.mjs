@@ -64,8 +64,8 @@ const valid = [
     code: tsx('<p>Sort the row. Fewer swaps score higher.</p>'),
   },
   {
-    name: "the dot inside structs.sh is not a sentence end: 'Practise on structs.sh daily. A new puzzle opens at midnight.' is 2 sentences",
-    code: tsx('<p>Practise on structs.sh daily. A new puzzle opens at midnight.</p>'),
+    name: "the dot inside structs.sh is not a sentence end: 'Practise on structs.sh crumbs. A new puzzle opens at midnight.' is 2 sentences",
+    code: tsx('<p>Practise on structs.sh crumbs. A new puzzle opens at midnight.</p>'),
   },
   {
     name: "'?' and '!' end sentences, but two of them ('Ready? Go!') are only 2 sentences",
@@ -210,7 +210,7 @@ const invalid = [
       '</p>',
     );
     return {
-      name: "the old Daily.tsx body: JSX text joined through {' '} ('tries.{' '}Each') and around {MAX_TRIES} is 3 sentences, longParagraph on the <p>",
+      name: "the old Crumbs.tsx body: JSX text joined through {' '} ('tries.{' '}Each') and around {MAX_TRIES} is 3 sentences, longParagraph on the <p>",
       code,
       errors: [long(code)],
     };

@@ -1,7 +1,7 @@
 .structure,
 .more,
 .debugger,
-.daily,
+.crumbs,
 .iconButton {
   border: 2px solid var(--line);
   border-radius: 10px;
@@ -20,7 +20,7 @@
 .more:active,
 .more[data-popup-open],
 .debugger:active,
-.daily:active,
+.crumbs:active,
 .iconButton:active {
   transform: translate(3px, 3px);
   box-shadow: 0 0 0 var(--shadow);
@@ -160,7 +160,7 @@
 }
 
 .debugger,
-.daily {
+.crumbs {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -176,12 +176,12 @@
   color: var(--white);
 }
 
-.daily {
+.crumbs {
   background: var(--sand);
   color: var(--indigo-deep);
 }
 
-.daily:hover {
+.crumbs:hover {
   background: var(--sand-light);
 }
 
@@ -204,7 +204,7 @@
   }
 
   .debugger,
-  .daily {
+  .crumbs {
     width: 44px;
     padding: 0;
     justify-content: center;
@@ -254,7 +254,7 @@
   .structure,
   .more,
   .debugger,
-  .daily,
+  .crumbs,
   .iconButton,
   .moreMenu {
     transition: none;

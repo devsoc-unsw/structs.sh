@@ -1,5 +1,5 @@
 [workspace]
-members = ["challenges", "db", "api", "server"]
+members = ["crumbs", "db", "api", "server"]
 resolver = "3"
 
 # Clippy reads the thresholds from clippy.toml, not from here.

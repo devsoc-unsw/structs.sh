@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { HashSlot, HashStep } from '@/Services/challenges/challenges';
+import type { HashSlot, HashStep } from '@/Services/crumbs/crumbs';
 import {
   INITIAL_VISUAL_STATE,
   advanceVisualState,

@@ -1,5 +1,5 @@
 import { G, Marker, Path, Polygon, Rect, SVG, Svg, Text } from '@svgdotjs/svg.js';
-import type { HashSlot } from '@/Services/challenges/challenges';
+import type { HashSlot } from '@/Services/crumbs/crumbs';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { getCanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import { markerLength, pathD } from '@/visualiser-src/common/constants';

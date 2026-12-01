@@ -11,7 +11,7 @@ pub fn describe_db_error(err: &DbError) -> String {
     match err {
         DbError::Sqlx(err) => describe_sqlx_error(err),
         DbError::Migrate(_) => "migration error".to_owned(),
-        DbError::InvalidData(_) => "stored challenge data is invalid".to_owned(),
+        DbError::InvalidData(_) => "stored crumb data is invalid".to_owned(),
     }
 }
 

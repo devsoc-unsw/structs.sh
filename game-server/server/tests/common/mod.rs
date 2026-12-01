@@ -1,10 +1,10 @@
-//! Helpers shared by the `daily-server` integration tests: the `daily-db`
+//! Helpers shared by the `crumbs-server` integration tests: the `crumbs-db`
 //! test helpers (a disposable migrated Postgres schema per test, real
-//! template challenges, date parsers), scheduling challenges, and a
+//! template crumbs, date parsers), scheduling crumbs, and a
 //! one-shot HTTP call against the router.
 #![allow(dead_code)]
 
-/// The `daily-db` test helpers, shared through `#[path]`.
+/// The `crumbs-db` test helpers, shared through `#[path]`.
 #[path = "../../../db/tests/common/mod.rs"]
 pub mod fixtures;
 
@@ -12,7 +12,7 @@ use axum::Router;
 use axum::body::{Body, Bytes};
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use chrono::NaiveDate;
-use daily_db::{InsertOutcome, PublicChallenge, insert_challenge};
+use crumbs_db::{InsertOutcome, PublicCrumb, insert_crumb};
 use http_body_util::BodyExt;
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -31,12 +31,12 @@ pub const UNREACHABLE_DSN: &str =
 
 /// Schedules each `(template index, day)` in `plan`, where the index follows
 /// [`fixtures::TEMPLATE_IDS`], and returns the stored public views in order.
-pub async fn schedule(pool: &PgPool, plan: &[(usize, NaiveDate)]) -> Vec<PublicChallenge> {
+pub async fn schedule(pool: &PgPool, plan: &[(usize, NaiveDate)]) -> Vec<PublicCrumb> {
     let samples = fixtures::samples(SEEDS);
     let mut stored = Vec::new();
     for &(template, day) in plan {
-        let challenge = fixtures::new_challenge(&samples[template], day);
-        match insert_challenge(pool, &challenge).await {
+        let crumb = fixtures::new_crumb(&samples[template], day);
+        match insert_crumb(pool, &crumb).await {
             Ok(InsertOutcome::Inserted(record)) => stored.push(record.to_public()),
             other => panic!(
                 "test setup: insert {} on empty date {day}: expected Inserted, got {other:?}",

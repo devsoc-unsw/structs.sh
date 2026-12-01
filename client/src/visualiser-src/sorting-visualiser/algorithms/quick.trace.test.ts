@@ -107,7 +107,7 @@ describe('quicksort step trace metadata', () => {
     ).toBe(3);
   });
 
-  it('matches comparison count parity: every comparison step carries a comparison trace on DAILY_12', () => {
+  it('matches comparison count parity: every comparison step carries a comparison trace on CRUMBS_12', () => {
     const { producer } = runController([8, 1, 6, 3, 2, 7, 4, 5]);
     let prevCounter = 0;
     let tracedComparisons = 0;
@@ -116,7 +116,7 @@ describe('quicksort step trace metadata', () => {
       if (nextCounter > prevCounter) {
         expect(
           runner.trace?.comparison,
-          `DAILY_12 comparison #${nextCounter}: expected runner.trace.comparison to be populated when counter increments`
+          `CRUMBS_12 comparison #${nextCounter}: expected runner.trace.comparison to be populated when counter increments`
         ).toBeDefined();
         tracedComparisons += 1;
         prevCounter = nextCounter;
@@ -124,7 +124,7 @@ describe('quicksort step trace metadata', () => {
     });
     expect(
       tracedComparisons,
-      `DAILY_12: expected ${producer.comparisons} traced comparisons, got ${tracedComparisons}`
+      `CRUMBS_12: expected ${producer.comparisons} traced comparisons, got ${tracedComparisons}`
     ).toBe(producer.comparisons);
   });
 

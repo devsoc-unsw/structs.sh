@@ -1,4 +1,4 @@
-//! The `daily-server` binary at startup: the configs it must refuse (and
+//! The `crumbs-server` binary at startup: the configs it must refuse (and
 //! which secrets its error must not print), and `--healthcheck`. None of
 //! these tests need a database.
 
@@ -18,8 +18,8 @@ const SERVER_ENV: [&str; 6] = [
     "DATABASE_URL",
     "BIND_ADDR",
     "PORT",
-    "DAILY_NOW",
-    "DAILY_TEST_CLOCK_BIND",
+    "CRUMBS_NOW",
+    "CRUMBS_TEST_CLOCK_BIND",
     "RUST_LOG",
 ];
 
@@ -69,7 +69,7 @@ fn drain(pipe: Option<impl Read + Send + 'static>) -> thread::JoinHandle<String>
 /// unless `env` sets it) out of [`SERVER_ENV`], and captures what it printed.
 /// A run that outlives [`RUN_LIMIT`] is killed and reported as hanging.
 fn run_server(args: &[&str], env: &[(&str, &str)]) -> Run {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_daily-server"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_crumbs-server"));
     command
         .args(args)
         .stdin(Stdio::null())
@@ -85,7 +85,7 @@ fn run_server(args: &[&str], env: &[(&str, &str)]) -> Run {
     }
     let mut child = command
         .spawn()
-        .unwrap_or_else(|e| panic!("spawn daily-server {args:?} with {env:?}: {e}"));
+        .unwrap_or_else(|e| panic!("spawn crumbs-server {args:?} with {env:?}: {e}"));
     let stdout = drain(child.stdout.take());
     let stderr = drain(child.stderr.take());
     let deadline = Instant::now() + RUN_LIMIT;
@@ -98,7 +98,7 @@ fn run_server(args: &[&str], env: &[(&str, &str)]) -> Run {
                 break None;
             }
             Ok(None) => thread::sleep(Duration::from_millis(10)),
-            Err(e) => panic!("wait for daily-server {args:?} with {env:?}: {e}"),
+            Err(e) => panic!("wait for crumbs-server {args:?} with {env:?}: {e}"),
         }
     };
     let output = format!(
@@ -130,9 +130,9 @@ fn bad_configs() -> Vec<BadConfig> {
             secrets: &[],
         },
         BadConfig {
-            why: "DAILY_NOW is not an RFC 3339 time",
-            env: vec![dsn(), ("DAILY_NOW", "not-a-timestamp".to_owned())],
-            names: &["DAILY_NOW"],
+            why: "CRUMBS_NOW is not an RFC 3339 time",
+            env: vec![dsn(), ("CRUMBS_NOW", "not-a-timestamp".to_owned())],
+            names: &["CRUMBS_NOW"],
             secrets: dsn_secrets,
         },
         BadConfig {
@@ -141,31 +141,31 @@ fn bad_configs() -> Vec<BadConfig> {
                 (
                     "DATABASE_URL",
                     format!(
-                        "postgres://structs:pw@127.0.0.1:5432/daily_challenges\
+                        "postgres://structs:pw@127.0.0.1:5432/crumbs\
                          ?sslmode=postgres%3A%2F%2Fu%3A{QUERY_SECRET}%40db%2Fapp"
                     ),
                 ),
-                ("DAILY_NOW", "2026-07-01T14:00:00Z".to_owned()),
+                ("CRUMBS_NOW", "2026-07-01T14:00:00Z".to_owned()),
             ],
             names: &[],
             secrets: &[QUERY_SECRET],
         },
         BadConfig {
-            why: "DAILY_TEST_CLOCK_BIND set with DAILY_NOW unset \
+            why: "CRUMBS_TEST_CLOCK_BIND set with CRUMBS_NOW unset \
                   (clock control must never drive the real SystemClock)",
-            env: vec![dsn(), ("DAILY_TEST_CLOCK_BIND", "127.0.0.1:0".to_owned())],
-            names: &["DAILY_TEST_CLOCK_BIND", "DAILY_NOW"],
+            env: vec![dsn(), ("CRUMBS_TEST_CLOCK_BIND", "127.0.0.1:0".to_owned())],
+            names: &["CRUMBS_TEST_CLOCK_BIND", "CRUMBS_NOW"],
             secrets: dsn_secrets,
         },
         BadConfig {
-            why: "DAILY_TEST_CLOCK_BIND set with DAILY_NOW blank \
+            why: "CRUMBS_TEST_CLOCK_BIND set with CRUMBS_NOW blank \
                   (clock control must never drive the real SystemClock)",
             env: vec![
                 dsn(),
-                ("DAILY_TEST_CLOCK_BIND", "127.0.0.1:0".to_owned()),
-                ("DAILY_NOW", "   ".to_owned()),
+                ("CRUMBS_TEST_CLOCK_BIND", "127.0.0.1:0".to_owned()),
+                ("CRUMBS_NOW", "   ".to_owned()),
             ],
-            names: &["DAILY_TEST_CLOCK_BIND", "DAILY_NOW"],
+            names: &["CRUMBS_TEST_CLOCK_BIND", "CRUMBS_NOW"],
             secrets: dsn_secrets,
         },
     ]
@@ -180,7 +180,7 @@ fn binary_refuses_bad_startup_config_without_leaking_secrets() {
             .map(|(name, value)| (*name, value.as_str()))
             .collect();
         let run = run_server(&[], &env);
-        let call = format!("daily-server with {} (env {env:?})", config.why);
+        let call = format!("crumbs-server with {} (env {env:?})", config.why);
         assert!(
             run.status.is_some_and(|status| !status.success()),
             "{call}: expected a non-zero exit, got {}",
@@ -244,7 +244,7 @@ fn binary_healthcheck_follows_bind_addr() {
 
     assert!(
         run.succeeded(),
-        "daily-server --healthcheck with BIND_ADDR={bind_addr} and PORT=1 should probe \
+        "crumbs-server --healthcheck with BIND_ADDR={bind_addr} and PORT=1 should probe \
          GET /healthz on 127.0.0.1:{port} (the wildcard BIND_ADDR on loopback, not PORT) \
          and exit 0, got {}",
         run.describe()

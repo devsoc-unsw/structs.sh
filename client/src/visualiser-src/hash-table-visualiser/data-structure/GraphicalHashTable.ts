@@ -1,5 +1,5 @@
-import { runHashTableStepLog } from '@/Services/challenges/challenges';
-import type { HashOp, HashSlot } from '@/Services/challenges/challenges';
+import { runHashTableStepLog } from '@/Services/crumbs/crumbs';
+import type { HashOp, HashSlot } from '@/Services/crumbs/crumbs';
 import GraphicalDataStructure from '@/visualiser-src/common/GraphicalDataStructure';
 import { injectIds } from '@/visualiser-src/common/helpers';
 import { Documentation } from '@/visualiser-src/common/typedefs';
@@ -25,7 +25,7 @@ const isSlotList = (state: unknown): state is HashSlot[] =>
       SLOT_KINDS.includes((slot as { kind?: unknown }).kind as string)
   );
 
-/** A linear-probing hash table of 11 buckets whose operations run in challenges.wasm. */
+/** A linear-probing hash table of 11 buckets whose operations run in crumbs.wasm. */
 export default class GraphicalHashTable extends GraphicalDataStructure {
   private static documentation: Documentation = injectIds({
     insert: {

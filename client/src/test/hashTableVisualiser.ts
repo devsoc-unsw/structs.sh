@@ -1,12 +1,12 @@
 import { Animator } from '@svgdotjs/svg.js';
 import { beforeAll, vi } from 'vitest';
 import {
-  loadChallenges,
+  loadCrumbs,
   runHashTableStepLog,
   type HashOp,
   type HashRunResult,
   type HashSlot,
-} from '@/Services/challenges/challenges';
+} from '@/Services/crumbs/crumbs';
 import { getCanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import { nodeWidth } from '@/visualiser-src/common/settings';
 import {
@@ -36,12 +36,12 @@ export const CAPACITY = 11;
 
 export const show = (value: unknown) => JSON.stringify(value);
 
-/** Loads the real challenges.wasm (built by `pnpm run challenges`) before any test in the file. */
+/** Loads the real crumbs.wasm (built by `pnpm run crumbs`) before any test in the file. */
 export const setUpHashTableEnvironment = () => {
   setUpParityEnvironment();
   stubSvgLayout();
   beforeAll(async () => {
-    await loadChallenges();
+    await loadCrumbs();
   });
 };
 

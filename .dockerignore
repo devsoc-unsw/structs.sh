@@ -1,6 +1,6 @@
 # The client image and the game server image build from the repo root. Send
 # them the workspace manifests, the client source, the debugger's Rust
-# instrumenter and the daily game's Rust crates.
+# instrumenter and the Structs CRUMBS Rust crates.
 *
 !package.json
 !pnpm-lock.yaml
@@ -13,5 +13,5 @@ client/node_modules
 client/build
 client/src/Services/debugger/wasm/generated
 instrumenter/target
-client/src/Services/challenges/generated
+client/src/Services/crumbs/generated
 game-server/target

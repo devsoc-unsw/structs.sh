@@ -1,4 +1,4 @@
-import type { HashSlot } from '@/Services/challenges/challenges';
+import type { HashSlot } from '@/Services/crumbs/crumbs';
 import {
   decodeHashTableShare,
   encodeHashTableSlots,
@@ -22,7 +22,7 @@ export interface Topic {
   description: string;
   /** The label for each of the engine's commands. */
   operations: Record<string, string>;
-  /** Whether the topic runs its operations in the challenges wasm, which must load before drawing. */
+  /** Whether the topic runs its operations in the crumbs wasm, which must load before drawing. */
   requiresWasm?: boolean;
   /** How a share link writes and reads the structure, when not as two-digit values. */
   share?: TopicShareCodec;

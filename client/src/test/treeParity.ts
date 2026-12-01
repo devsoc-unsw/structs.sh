@@ -1,5 +1,5 @@
 import { expect, vi } from 'vitest';
-import { evaluateChallenge } from '@/Services/challenges/challenges';
+import { evaluateCrumb } from '@/Services/crumbs/crumbs';
 import { DEFAULT_CANVAS_TARGET } from '@/visualiser-src/common/canvasTarget';
 import type AnimationProducer from '@/visualiser-src/common/AnimationProducer';
 import GraphicalAVL from '@/visualiser-src/avl-tree-visualiser/data-structure/GraphicalAVL';
@@ -7,7 +7,7 @@ import GraphicalBST from '@/visualiser-src/binary-search-tree-visualiser/data-st
 import VisualiserController from '@/visualiser-src/controller/VisualiserController';
 import { finalCounters, firstDecrease, formatArray } from './sortingParity';
 
-/** Shared setup for the BST and AVL visualiser vs challenges wasm parity tests. Needs `pnpm run challenges` first. */
+/** Shared setup for the BST and AVL visualiser vs crumbs wasm parity tests. Needs `pnpm run crumbs` first. */
 
 export type TreeCase = {
   label: string;
@@ -37,7 +37,7 @@ const tree = (
 
 /**
  * Hand-worked cases, [rotations, BST nodes passed, AVL nodes passed]. The #23, #24 and #25 inputs
- * come from e2e/support/daily-tree-fixtures.ts; their counts not listed there were worked with an
+ * come from e2e/support/crumbs-tree-fixtures.ts; their counts not listed there were worked with an
  * independent model of GraphicalBST.ts and GraphicalAVL.ts that reproduces every fixture count.
  */
 export const TREE_CASES: TreeCase[] = [
@@ -142,17 +142,17 @@ const sorted = (values: number[]) => [...values].sort((a, b) => a - b);
 
 /** The wasm oracle's rotations and nodes passed for inserting `values` in order. */
 export const wasmTreeCounts = async (values: number[]) => {
-  const rotations = await evaluateChallenge(
+  const rotations = await evaluateCrumb(
     { template: 'avl-most-rotations', values: sorted(values), fixed: [] },
     values
   );
-  const upset = await evaluateChallenge(
+  const upset = await evaluateCrumb(
     { template: 'upset-bst-beats-avl', values: sorted(values), fixed: [] },
     values
   );
   if (rotations.template !== 'avl-most-rotations' || upset.template !== 'upset-bst-beats-avl') {
     throw new Error(
-      `evaluateChallenge on ${formatArray(values)} answered for templates ${rotations.template} and ${upset.template}`
+      `evaluateCrumb on ${formatArray(values)} answered for templates ${rotations.template} and ${upset.template}`
     );
   }
   return { rotations: rotations.rotations, ...upset };
@@ -160,12 +160,12 @@ export const wasmTreeCounts = async (values: number[]) => {
 
 /** Whether the wasm oracle says inserting `values` in order builds the BST with preorder `targetTree`. */
 export const wasmForcedSolved = async (values: number[], targetTree: number[]) => {
-  const result = await evaluateChallenge(
+  const result = await evaluateCrumb(
     { template: 'bst-forced-order', values: sorted(values), targetTree },
     values
   );
   if (result.template !== 'bst-forced-order') {
-    throw new Error(`evaluateChallenge(bst-forced-order) answered for template ${result.template}`);
+    throw new Error(`evaluateCrumb(bst-forced-order) answered for template ${result.template}`);
   }
   return result.solved;
 };

@@ -1,9 +1,9 @@
 [package]
-name = "daily-api"
+name = "crumbs-api"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "HTTP API types for the daily challenge, exported to TypeScript via ts-rs"
+description = "HTTP API types for Structs CRUMBS, exported to TypeScript via ts-rs"
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["serde"] }

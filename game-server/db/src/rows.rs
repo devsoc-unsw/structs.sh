@@ -1,18 +1,18 @@
-//! Reading `daily_challenges` rows back into model types.
+//! Reading `crumbs` rows back into model types.
 
 use crate::error::DbError;
-use crate::model::{ChallengeInstance, ChallengeSolution, DailyChallengeRecord, PublicChallenge};
+use crate::model::{CrumbInstance, CrumbRecord, CrumbSolution, PublicCrumb};
 use chrono::NaiveDate;
 use sqlx::Row;
 use sqlx::postgres::PgRow;
 use sqlx::types::Json;
 
-/// The columns a [`DailyChallengeRecord`] is read from.
-pub(crate) const RECORD_COLUMNS: &str = "challenge_date, number, template, template_version, \
+/// The columns a [`CrumbRecord`] is read from.
+pub(crate) const RECORD_COLUMNS: &str = "crumb_date, number, template, template_version, \
      instance, rules, seed, goal, best_score, best_solution, bot_goal_rate, bot_best_rate";
 
-/// The columns a [`PublicChallenge`] is read from; none of them are private.
-pub(crate) const PUBLIC_COLUMNS: &str = "challenge_date, number, instance, goal";
+/// The columns a [`PublicCrumb`] is read from; none of them are private.
+pub(crate) const PUBLIC_COLUMNS: &str = "crumb_date, number, instance, goal";
 
 /// Converts a non-negative `INTEGER` column to `u32`.
 fn unsigned(row: &PgRow, column: &str) -> Result<u32, DbError> {
@@ -22,19 +22,19 @@ fn unsigned(row: &PgRow, column: &str) -> Result<u32, DbError> {
 }
 
 /// Reads a full record, checking its `template` column matches its instance.
-pub(crate) fn record_from_row(row: &PgRow) -> Result<DailyChallengeRecord, DbError> {
+pub(crate) fn record_from_row(row: &PgRow) -> Result<CrumbRecord, DbError> {
     let template: String = row.try_get("template")?;
-    let Json(instance): Json<ChallengeInstance> = row.try_get("instance")?;
+    let Json(instance): Json<CrumbInstance> = row.try_get("instance")?;
     if template != instance.template_id() {
         return Err(DbError::InvalidData(format!(
             "row template {template} does not match its {} instance",
             instance.template_id()
         )));
     }
-    let Json(best_solution): Json<ChallengeSolution> = row.try_get("best_solution")?;
+    let Json(best_solution): Json<CrumbSolution> = row.try_get("best_solution")?;
     let seed: i64 = row.try_get("seed")?;
-    Ok(DailyChallengeRecord {
-        challenge_date: row.try_get::<NaiveDate, _>("challenge_date")?,
+    Ok(CrumbRecord {
+        crumb_date: row.try_get::<NaiveDate, _>("crumb_date")?,
         number: unsigned(row, "number")?,
         template_version: unsigned(row, "template_version")?,
         instance,
@@ -48,13 +48,13 @@ pub(crate) fn record_from_row(row: &PgRow) -> Result<DailyChallengeRecord, DbErr
     })
 }
 
-/// Reads the public fields of a challenge.
-pub(crate) fn public_from_row(row: &PgRow) -> Result<PublicChallenge, DbError> {
-    let Json(instance): Json<ChallengeInstance> = row.try_get("instance")?;
-    Ok(PublicChallenge {
+/// Reads the public fields of a crumb.
+pub(crate) fn public_from_row(row: &PgRow) -> Result<PublicCrumb, DbError> {
+    let Json(instance): Json<CrumbInstance> = row.try_get("instance")?;
+    Ok(PublicCrumb {
         number: unsigned(row, "number")?,
         instance,
         goal: unsigned(row, "goal")?,
-        date: row.try_get("challenge_date")?,
+        date: row.try_get("crumb_date")?,
     })
 }

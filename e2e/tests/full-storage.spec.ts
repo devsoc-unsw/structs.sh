@@ -1,13 +1,13 @@
 import { test as base, expect } from '../support/test';
-import { DAILY_12 } from '../support/daily-fixtures';
-import type { DatedChallenge } from '../support/daily-history';
-import { DailyStageView } from '../support/daily-stage-view';
+import { CRUMBS_12 } from '../support/crumbs-fixtures';
+import type { DatedCrumb } from '../support/crumbs-history';
+import { CrumbsStageView } from '../support/crumbs-stage-view';
 import { FullStorage } from '../support/full-storage';
 import type { TopicSlug } from '../support/topics';
 
 /**
  * Step 3f: a full localStorage doesn't blank the app. Found in the 3e recorded run: with every
- * `localStorage.setItem` throwing (quota full), `/`, `/daily` and the visualisers were a blank page, because
+ * `localStorage.setItem` throwing (quota full), `/`, `/crumbs` and the visualisers were a blank page, because
  * the debugger's file store (`fileSystem` key) writes on startup and the error wasn't caught.
  *
  * Each test makes every `localStorage.setItem` throw `QuotaExceededError` from before the page's first
@@ -25,8 +25,8 @@ const test = base.extend<{ storage: FullStorage }>({
   },
 });
 
-/** A dated day, so the page tries to save its result (an undated challenge is never saved). */
-const DAY: DatedChallenge = { ...DAILY_12.challenge, date: '2026-12-21' };
+/** A dated day, so the page tries to save its result (an undated crumb is never saved). */
+const DAY: DatedCrumb = { ...CRUMBS_12.crumb, date: '2026-12-21' };
 
 /** Each visualiser opened from a share link, with the values it should draw left to right (in order for a tree). */
 const VISUALISERS: { topic: TopicSlug; data: number[]; drawn: number[] }[] = [
@@ -41,26 +41,26 @@ test.describe('full browser storage', () => {
     const ctx = `/ with ${FULL}`;
     await storage.visit('/', ctx);
     await landingPage.open();
-    const theme = new DailyStageView(page);
+    const theme = new CrumbsStageView(page);
     await theme.expectTheme('light', `${ctx}, on load`);
     await theme.switchTheme('dark', `${ctx}, clicking the "Dark mode" toggle`);
     expect(storage.pageErrors(), `${ctx}: the page must not throw an uncaught error`).toEqual([]);
   });
 
-  test('/daily renders, a try runs and scores, and the page says progress could not be saved', async ({ storage, dailyPage, dailyHistory, dailyTemplate }) => {
-    const { start } = DAILY_12;
-    const ctx = `/daily with ${FULL}, ${DAILY_12.name} dated ${DAY.date}, try 1 on [${start.values.join(', ')}] (${start.count} comparisons)`;
-    await dailyHistory.serveOnly(DAY);
-    await storage.visit('/daily', ctx);
-    await dailyPage.open();
-    await dailyPage.expectStatusNumber('Tries left', 3, `${ctx}: before Run`);
-    await dailyPage.run();
-    await dailyPage.skip(ctx);
-    await dailyPage.expectStatusNumber('Comparisons', start.count, `${ctx}: after Run and Skip, Comparisons should be ${start.count}`);
-    await dailyPage.expectStatusNumber('Score', start.count, `${ctx}: the try should still be scored ${start.count}`);
-    await dailyPage.expectStatusNumber('Tries left', 2, `${ctx}: the try should use one of the 3 tries`);
-    await dailyTemplate.expectTryChips([`${start.count}`], ctx);
-    await dailyHistory.expectSaveFailedAlert(`${ctx}: the page should show "Couldn’t save progress to this browser." as it does when only the history write fails`);
+  test('/crumbs renders, a try runs and scores, and the page says progress could not be saved', async ({ storage, crumbsPage, crumbsHistory, crumbsTemplate }) => {
+    const { start } = CRUMBS_12;
+    const ctx = `/crumbs with ${FULL}, ${CRUMBS_12.name} dated ${DAY.date}, try 1 on [${start.values.join(', ')}] (${start.count} comparisons)`;
+    await crumbsHistory.serveOnly(DAY);
+    await storage.visit('/crumbs', ctx);
+    await crumbsPage.open();
+    await crumbsPage.expectStatusNumber('Tries left', 3, `${ctx}: before Run`);
+    await crumbsPage.run();
+    await crumbsPage.skip(ctx);
+    await crumbsPage.expectStatusNumber('Comparisons', start.count, `${ctx}: after Run and Skip, Comparisons should be ${start.count}`);
+    await crumbsPage.expectStatusNumber('Score', start.count, `${ctx}: the try should still be scored ${start.count}`);
+    await crumbsPage.expectStatusNumber('Tries left', 2, `${ctx}: the try should use one of the 3 tries`);
+    await crumbsTemplate.expectTryChips([`${start.count}`], ctx);
+    await crumbsHistory.expectSaveFailedAlert(`${ctx}: the page should show "Couldn’t save progress to this browser." as it does when only the history write fails`);
     expect(storage.pageErrors(), `${ctx}: the page must not throw an uncaught error`).toEqual([]);
   });
 

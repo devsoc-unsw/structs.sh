@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import type { DailyStageView } from './daily-stage-view';
+import type { CrumbsStageView } from './crumbs-stage-view';
 
 /**
  * One drawn number on a stage, where the player sees it: the centre of its shape (the circle or bar drawn
@@ -100,7 +100,7 @@ const placementDifferences = (before: readonly PlacedNode[], after: readonly Pla
 
 /**
  * Where a stage draws its numbers on screen, and the player's own pan and zoom of it: dragging the drawing,
- * the mouse wheel, and the visualiser's `Zoom in` button. Works on /daily and the visualiser pages, whose
+ * the mouse wheel, and the visualiser's `Zoom in` button. Works on /crumbs and the visualiser pages, whose
  * stages are elements with `role="application"` and `aria-roledescription="drawing"`.
  */
 export class StageGeometry {
@@ -160,7 +160,7 @@ export class StageGeometry {
     await this.page.mouse.wheel(0, deltaY);
   }
 
-  /** Clicks the visualiser's `Zoom in` button (the /daily stage has none). */
+  /** Clicks the visualiser's `Zoom in` button (the /crumbs stage has none). */
   async clickZoomIn(context: string): Promise<void> {
     const button = this.page.getByRole('button', { name: 'Zoom in', exact: true });
     await expect(button, `${context}: the visualiser should show a "Zoom in" button by the drawing`).toBeVisible();
@@ -183,9 +183,9 @@ export interface PanAndZoom {
 
 /**
  * Pans and zooms the stage with `zoom`, then switches light to dark: every drawn number should stay where the
- * pan and zoom put it, and the step readout as it was. Works on /daily and the visualiser pages.
+ * pan and zoom put it, and the step readout as it was. Works on /crumbs and the visualiser pages.
  */
-export async function expectPanAndZoomSurviveSwitch(stage: StageGeometry, view: DailyStageView, zoom: PanAndZoom, context: string): Promise<void> {
+export async function expectPanAndZoomSurviveSwitch(stage: StageGeometry, view: CrumbsStageView, zoom: PanAndZoom, context: string): Promise<void> {
   const fitted = await stage.settled(`${context}, before panning`);
   const moved = `${context}, ${zoom.how}`;
   await zoom.apply(stage, moved);

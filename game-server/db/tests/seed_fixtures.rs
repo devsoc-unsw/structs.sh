@@ -1,8 +1,8 @@
-//! The deterministic dev/CI seeder `daily_db::seed`: one fixture per
+//! The deterministic dev/CI seeder `crumbs_db::seed`: one fixture per
 //! launch template on fixed dates around Sydney's 2026 daylight saving
 //! changes, with 2026-10-06 left unscheduled on purpose.
 //!
-//! `fixture_challenges` is checked without a database. The `seed_fixtures`
+//! `fixture_crumbs` is checked without a database. The `seed_fixtures`
 //! tests run only when `DATABASE_URL` is set, each in its own disposable
 //! schema (`common::with_test_db`). `seed_today_if_missing` is tested
 //! in `seed_today.rs`.
@@ -12,10 +12,8 @@ mod common;
 use std::collections::BTreeSet;
 
 use common::{GAP, PRIVATE_KEYS, day, with_test_db};
-use daily_db::seed::{SeedSummary, fixture_challenges, seed_fixtures};
-use daily_db::{
-    ChallengeInstance, NewDailyChallenge, get_challenge_by_date, get_public_challenge_by_date,
-};
+use crumbs_db::seed::{SeedSummary, fixture_crumbs, seed_fixtures};
+use crumbs_db::{CrumbInstance, NewCrumb, get_crumb_by_date, get_public_crumb_by_date};
 use sqlx::PgPool;
 
 /// The fixture schedule: each date and the template it runs.
@@ -37,10 +35,10 @@ fn summary(s: &SeedSummary) -> String {
 }
 
 /// The fixtures as `(date, template)`, sorted by date.
-fn schedule_of(challenges: &[NewDailyChallenge]) -> Vec<(String, &'static str)> {
-    let mut got: Vec<_> = challenges
+fn schedule_of(crumbs: &[NewCrumb]) -> Vec<(String, &'static str)> {
+    let mut got: Vec<_> = crumbs
         .iter()
-        .map(|p| (p.challenge_date.to_string(), p.instance.template_id()))
+        .map(|p| (p.crumb_date.to_string(), p.instance.template_id()))
         .collect();
     got.sort();
     got
@@ -48,84 +46,81 @@ fn schedule_of(challenges: &[NewDailyChallenge]) -> Vec<(String, &'static str)> 
 
 #[test]
 fn fixtures_cover_every_template_on_the_daylight_saving_dates() {
-    let challenges = fixture_challenges();
-    let got = schedule_of(&challenges);
+    let crumbs = fixture_crumbs();
+    let got = schedule_of(&crumbs);
     let want: Vec<(String, &str)> = SCHEDULE.iter().map(|&(d, t)| (d.to_owned(), t)).collect();
     assert_eq!(
         got, want,
-        "fixture_challenges(): expected exactly these (date, template) pairs {want:?}, got {got:?}"
+        "fixture_crumbs(): expected exactly these (date, template) pairs {want:?}, got {got:?}"
     );
-    let templates: BTreeSet<_> = challenges
-        .iter()
-        .map(|p| p.instance.template_id())
-        .collect();
+    let templates: BTreeSet<_> = crumbs.iter().map(|p| p.instance.template_id()).collect();
     assert_eq!(
         templates.len(),
         7,
-        "fixture_challenges(): expected all 7 launch templates once each, got {templates:?}"
+        "fixture_crumbs(): expected all 7 launch templates once each, got {templates:?}"
     );
     assert!(
-        challenges.iter().all(|p| p.challenge_date != day(GAP)),
-        "fixture_challenges(): {GAP} must stay unscheduled (the e2e not-ready day), got {got:?}"
+        crumbs.iter().all(|p| p.crumb_date != day(GAP)),
+        "fixture_crumbs(): {GAP} must stay unscheduled (the e2e not-ready day), got {got:?}"
     );
     assert_eq!(
-        fixture_challenges(),
-        challenges,
-        "fixture_challenges(): two calls should return identical challenges (deterministic seeding)"
+        fixture_crumbs(),
+        crumbs,
+        "fixture_crumbs(): two calls should return identical crumbs (deterministic seeding)"
     );
 }
 
 #[test]
-fn the_quicksort_fixture_is_daily_12() {
-    let challenges = fixture_challenges();
-    let quicksort = challenges
+fn the_quicksort_fixture_is_crumbs_12() {
+    let crumbs = fixture_crumbs();
+    let quicksort = crumbs
         .iter()
-        .find(|p| p.challenge_date == day("2026-10-03"))
-        .unwrap_or_else(|| panic!("fixture_challenges(): nothing scheduled on 2026-10-03"));
-    let want = ChallengeInstance::Quicksort {
+        .find(|p| p.crumb_date == day("2026-10-03"))
+        .unwrap_or_else(|| panic!("fixture_crumbs(): nothing scheduled on 2026-10-03"));
+    let want = CrumbInstance::Quicksort {
         values: vec![8, 1, 6, 3, 2, 7, 4, 5],
         fixed: vec![1, 4, 6],
     };
     assert_eq!(
         quicksort.instance, want,
-        "fixture on 2026-10-03: expected DAILY_12 from e2e/support/daily-fixtures.ts \
+        "fixture on 2026-10-03: expected CRUMBS_12 from e2e/support/crumbs-fixtures.ts \
          ({want:?}), got {:?}",
         quicksort.instance
     );
     assert_eq!(
         quicksort.goal, 34,
-        "fixture on 2026-10-03: expected DAILY_12's goal 34 as the goal, got {}",
+        "fixture on 2026-10-03: expected CRUMBS_12's goal 34 as the goal, got {}",
         quicksort.goal
     );
 }
 
 #[test]
 fn every_fixture_is_valid_and_its_best_solution_scores_its_best_score() {
-    for challenge in fixture_challenges() {
+    for crumb in fixture_crumbs() {
         let call = format!(
             "fixture {} {}",
-            challenge.challenge_date,
-            challenge.instance.template_id()
+            crumb.crumb_date,
+            crumb.instance.template_id()
         );
-        if let Err(err) = challenge.instance.validate_shape() {
+        if let Err(err) = crumb.instance.validate_shape() {
             panic!("{call}: validate_shape() should accept the instance, got {err:?}");
         }
-        let score = challenge.instance.score_solution(&challenge.best_solution);
+        let score = crumb.instance.score_solution(&crumb.best_solution);
         assert!(
-            matches!(score, Ok(Some(s)) if s == challenge.best_score),
-            "{call}: best_solution {:?} should solve the challenge with best_score {}, got {score:?}",
-            challenge.best_solution,
-            challenge.best_score
+            matches!(score, Ok(Some(s)) if s == crumb.best_score),
+            "{call}: best_solution {:?} should solve the crumb with best_score {}, got {score:?}",
+            crumb.best_solution,
+            crumb.best_score
         );
         assert!(
-            challenge.template_version >= 1 && !challenge.rules.trim().is_empty(),
+            crumb.template_version >= 1 && !crumb.rules.trim().is_empty(),
             "{call}: expected template_version >= 1 and non-empty rules, got version {} rules {:?}",
-            challenge.template_version,
-            challenge.rules
+            crumb.template_version,
+            crumb.rules
         );
         for (name, rate) in [
-            ("bot_goal_rate", challenge.bot_goal_rate),
-            ("bot_best_rate", challenge.bot_best_rate),
+            ("bot_goal_rate", crumb.bot_goal_rate),
+            ("bot_best_rate", crumb.bot_best_rate),
         ] {
             assert!(
                 (0.0..=1.0).contains(&rate),
@@ -148,8 +143,8 @@ async fn seeding_inserts_every_fixture_once_and_is_idempotent() {
         );
         let mut before = Vec::new();
         for (date, _) in SCHEDULE {
-            before.push(get_challenge_by_date(&pool, day(date)).await.unwrap_or_else(|e| {
-                panic!("get_challenge_by_date({date}) after the first seed failed: {e:?}")
+            before.push(get_crumb_by_date(&pool, day(date)).await.unwrap_or_else(|e| {
+                panic!("get_crumb_by_date({date}) after the first seed failed: {e:?}")
             }));
         }
         let second = seed_fixtures(&pool)
@@ -161,8 +156,8 @@ async fn seeding_inserts_every_fixture_once_and_is_idempotent() {
             summary(&second)
         );
         for ((date, _), was) in SCHEDULE.iter().zip(before) {
-            let now = get_challenge_by_date(&pool, day(date)).await.unwrap_or_else(|e| {
-                panic!("get_challenge_by_date({date}) after the second seed failed: {e:?}")
+            let now = get_crumb_by_date(&pool, day(date)).await.unwrap_or_else(|e| {
+                panic!("get_crumb_by_date({date}) after the second seed failed: {e:?}")
             });
             assert_eq!(
                 now, was,
@@ -173,17 +168,17 @@ async fn seeding_inserts_every_fixture_once_and_is_idempotent() {
         assert_eq!(
             numbers.len(),
             7,
-            "after seeding: expected 7 distinct challenge numbers, got {numbers:?}"
+            "after seeding: expected 7 distinct crumb numbers, got {numbers:?}"
         );
     })
     .await;
 }
 
-/// The stored challenge numbers of every fixture date.
+/// The stored crumb numbers of every fixture date.
 async fn stored_numbers(pool: &PgPool) -> Vec<u32> {
     let mut numbers = Vec::new();
     for (date, _) in SCHEDULE {
-        if let Ok(Some(record)) = get_challenge_by_date(pool, day(date)).await {
+        if let Ok(Some(record)) = get_crumb_by_date(pool, day(date)).await {
             numbers.push(record.number);
         }
     }
@@ -191,24 +186,24 @@ async fn stored_numbers(pool: &PgPool) -> Vec<u32> {
 }
 
 #[tokio::test]
-async fn seeded_challenges_are_public_without_private_fields() {
+async fn seeded_crumbs_are_public_without_private_fields() {
     with_test_db(
-        "seeded_challenges_are_public_without_private_fields",
+        "seeded_crumbs_are_public_without_private_fields",
         |pool| async move {
             seed_fixtures(&pool)
                 .await
                 .unwrap_or_else(|e| panic!("seed_fixtures on an empty schema failed: {e:?}"));
-            let fixtures = fixture_challenges();
+            let fixtures = fixture_crumbs();
             for (date, template) in SCHEDULE {
-                let call = format!("get_public_challenge_by_date({date}) after seed_fixtures");
-                let public = get_public_challenge_by_date(&pool, day(date))
+                let call = format!("get_public_crumb_by_date({date}) after seed_fixtures");
+                let public = get_public_crumb_by_date(&pool, day(date))
                     .await
                     .unwrap_or_else(|e| panic!("{call}: query failed: {e:?}"))
                     .unwrap_or_else(|| panic!("{call}: expected the {template} fixture, got None"));
                 let fixture = fixtures
                     .iter()
-                    .find(|p| p.challenge_date == day(date))
-                    .unwrap_or_else(|| panic!("fixture_challenges(): nothing scheduled on {date}"));
+                    .find(|p| p.crumb_date == day(date))
+                    .unwrap_or_else(|| panic!("fixture_crumbs(): nothing scheduled on {date}"));
                 assert!(
                     public.date == day(date)
                         && public.instance == fixture.instance
@@ -217,7 +212,7 @@ async fn seeded_challenges_are_public_without_private_fields() {
                     fixture.instance,
                     fixture.goal
                 );
-                let json = serde_json::to_value(&public).expect("serialize PublicChallenge");
+                let json = serde_json::to_value(&public).expect("serialize PublicCrumb");
                 assert_eq!(
                     json["template"].as_str(),
                     Some(template),
@@ -226,16 +221,16 @@ async fn seeded_challenges_are_public_without_private_fields() {
                 for key in PRIVATE_KEYS {
                     assert!(
                         json.get(key).is_none(),
-                        "{call}: private key {key:?} must not be in the public challenge, got {json}"
+                        "{call}: private key {key:?} must not be in the public crumb, got {json}"
                     );
                 }
             }
-            let gap = get_public_challenge_by_date(&pool, day(GAP))
+            let gap = get_public_crumb_by_date(&pool, day(GAP))
                 .await
-                .unwrap_or_else(|e| panic!("get_public_challenge_by_date({GAP}) failed: {e:?}"));
+                .unwrap_or_else(|e| panic!("get_public_crumb_by_date({GAP}) failed: {e:?}"));
             assert!(
                 gap.is_none(),
-                "get_public_challenge_by_date({GAP}) after seed_fixtures: the gap day must stay \
+                "get_public_crumb_by_date({GAP}) after seed_fixtures: the gap day must stay \
              unscheduled, got {gap:?}"
             );
         },

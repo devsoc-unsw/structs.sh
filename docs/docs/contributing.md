@@ -13,7 +13,7 @@
   pnpm install
   ```
 
-- Build the WebAssembly modules, which need [Rust](https://rustup.rs/): the debugger's instrumenter (see `instrumenter/README.md`) and the daily game's puzzles. Then start the project locally:
+- Build the WebAssembly modules, which need [Rust](https://rustup.rs/): the debugger's instrumenter (see `instrumenter/README.md`) and the Structs CRUMBS puzzles. Then start the project locally:
 
   ```bash
   pnpm run wasm

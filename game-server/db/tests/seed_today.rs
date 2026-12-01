@@ -1,5 +1,5 @@
-//! Scheduling today's challenge with `daily_db::seed::seed_today_if_missing`:
-//! the challenge day is the calendar date of `now` in Australia/Sydney, and
+//! Scheduling today's crumb with `crumbs_db::seed::seed_today_if_missing`:
+//! the crumb day is the calendar date of `now` in Australia/Sydney, and
 //! 2026-10-06 is left unscheduled on purpose.
 //!
 //! The tests run only when `DATABASE_URL` is set, each in its own disposable
@@ -9,37 +9,37 @@ mod common;
 
 use chrono::NaiveDate;
 use common::{GAP, day, expected_record, utc, with_test_db};
-use daily_db::seed::{fixture_challenges, seed_today_if_missing};
-use daily_db::{
-    InsertOutcome, NewDailyChallenge, get_challenge_by_date, get_public_challenge_by_date,
-    insert_challenge, list_challenges_in_range,
+use crumbs_db::seed::{fixture_crumbs, seed_today_if_missing};
+use crumbs_db::{
+    InsertOutcome, NewCrumb, get_crumb_by_date, get_public_crumb_by_date, insert_crumb,
+    list_crumbs_in_range,
 };
 use sqlx::PgPool;
 
 // ---------------------------------------------------------------------------
-// seed_today_if_missing(pool, now): the challenge day is `now`'s calendar date in
+// seed_today_if_missing(pool, now): the crumb day is `now`'s calendar date in
 // Australia/Sydney (AEDT = UTC+11 from 2026-10-04, AEST = UTC+10 before).
 // ---------------------------------------------------------------------------
 
-/// The fixtures' quicksort challenge (the one on 2026-10-03), moved to `date`.
-fn quicksort_on(date: NaiveDate) -> NewDailyChallenge {
-    let mut challenge = fixture_challenges()
+/// The fixtures' quicksort crumb (the one on 2026-10-03), moved to `date`.
+fn quicksort_on(date: NaiveDate) -> NewCrumb {
+    let mut crumb = fixture_crumbs()
         .into_iter()
-        .find(|p| p.challenge_date == day("2026-10-03"))
-        .unwrap_or_else(|| panic!("fixture_challenges(): nothing scheduled on 2026-10-03"));
-    challenge.challenge_date = date;
-    challenge
+        .find(|p| p.crumb_date == day("2026-10-03"))
+        .unwrap_or_else(|| panic!("fixture_crumbs(): nothing scheduled on 2026-10-03"));
+    crumb.crumb_date = date;
+    crumb
 }
 
-/// A challenge for `date` that is not the quicksort fixture: the bubble fixture
+/// A crumb for `date` that is not the quicksort fixture: the bubble fixture
 /// from 2026-10-04, moved.
-fn bubble_on(date: NaiveDate) -> NewDailyChallenge {
-    let mut challenge = fixture_challenges()
+fn bubble_on(date: NaiveDate) -> NewCrumb {
+    let mut crumb = fixture_crumbs()
         .into_iter()
-        .find(|p| p.challenge_date == day("2026-10-04"))
-        .unwrap_or_else(|| panic!("fixture_challenges(): nothing scheduled on 2026-10-04"));
-    challenge.challenge_date = date;
-    challenge
+        .find(|p| p.crumb_date == day("2026-10-04"))
+        .unwrap_or_else(|| panic!("fixture_crumbs(): nothing scheduled on 2026-10-04"));
+    crumb.crumb_date = date;
+    crumb
 }
 
 /// A one-line description of an outcome, for assertion messages.
@@ -48,13 +48,13 @@ fn outcome_text(outcome: &Option<InsertOutcome>) -> String {
         None => "None".to_owned(),
         Some(InsertOutcome::Inserted(r)) => format!(
             "Some(Inserted(date {}, number {}, template {}))",
-            r.challenge_date,
+            r.crumb_date,
             r.number,
             r.instance.template_id()
         ),
         Some(InsertOutcome::AlreadyScheduled(r)) => format!(
             "Some(AlreadyScheduled(date {}, number {}, template {}))",
-            r.challenge_date,
+            r.crumb_date,
             r.number,
             r.instance.template_id()
         ),
@@ -68,29 +68,29 @@ async fn seed_today_at(pool: &PgPool, now: &str) -> Option<InsertOutcome> {
         .unwrap_or_else(|e| panic!("seed_today_if_missing(now = {now}) failed: {e:?}"))
 }
 
-/// Every stored challenge in 2026, as `(date, template)`.
+/// Every stored crumb in 2026, as `(date, template)`.
 async fn stored_2026(pool: &PgPool, call: &str) -> Vec<(String, &'static str)> {
-    list_challenges_in_range(pool, day("2026-01-01"), day("2026-12-31"))
+    list_crumbs_in_range(pool, day("2026-01-01"), day("2026-12-31"))
         .await
-        .unwrap_or_else(|e| panic!("{call}: list_challenges_in_range(2026) failed: {e:?}"))
+        .unwrap_or_else(|e| panic!("{call}: list_crumbs_in_range(2026) failed: {e:?}"))
         .iter()
-        .map(|r| (r.challenge_date.to_string(), r.instance.template_id()))
+        .map(|r| (r.crumb_date.to_string(), r.instance.template_id()))
         .collect()
 }
 
 /// Checks that `now` (UTC) is scheduled on Sydney date `want`, on an empty
-/// schema: the outcome is `Inserted` for `want`, and only `want` holds a challenge.
+/// schema: the outcome is `Inserted` for `want`, and only `want` holds a crumb.
 async fn assert_seeds_sydney_date(pool: &PgPool, now: &str, sydney: &str, want: &str) {
     let call = format!("seed_today_if_missing(now = {now}, Sydney {sydney}) on an empty schema");
     let outcome = seed_today_at(pool, now).await;
     let inserted_date = match &outcome {
-        Some(InsertOutcome::Inserted(r)) => Some(r.challenge_date.to_string()),
+        Some(InsertOutcome::Inserted(r)) => Some(r.crumb_date.to_string()),
         _ => None,
     };
     assert_eq!(
         inserted_date.as_deref(),
         Some(want),
-        "{call}: expected Some(Inserted(..)) for challenge date {want} (the Sydney calendar date, \
+        "{call}: expected Some(Inserted(..)) for crumb date {want} (the Sydney calendar date, \
          not the UTC one), got {}",
         outcome_text(&outcome)
     );
@@ -98,7 +98,7 @@ async fn assert_seeds_sydney_date(pool: &PgPool, now: &str, sydney: &str, want: 
     assert_eq!(
         stored,
         vec![(want.to_owned(), "quicksort-most-comparisons")],
-        "{call}: expected exactly one stored challenge, the quicksort fixture on {want}, got {stored:?}"
+        "{call}: expected exactly one stored crumb, the quicksort fixture on {want}, got {stored:?}"
     );
 }
 
@@ -190,31 +190,31 @@ async fn seed_today_inserts_the_quicksort_fixture_on_a_missing_day() {
             assert_eq!(
                 *returned,
                 expected_record(&want, returned.number),
-                "{call}: the returned record should be the fixtures' quicksort challenge \
+                "{call}: the returned record should be the fixtures' quicksort crumb \
                  (the 2026-10-03 one) dated 2026-11-15; expected left, got right"
             );
             assert_eq!(
                 returned.number, 1,
-                "{call}: the first challenge in an empty schema should be number 1, got {}",
+                "{call}: the first crumb in an empty schema should be number 1, got {}",
                 returned.number
             );
-            let stored = get_challenge_by_date(&pool, date)
+            let stored = get_crumb_by_date(&pool, date)
                 .await
-                .unwrap_or_else(|e| panic!("{call}: get_challenge_by_date(2026-11-15) failed: {e:?}"));
+                .unwrap_or_else(|e| panic!("{call}: get_crumb_by_date(2026-11-15) failed: {e:?}"));
             assert_eq!(
                 stored.as_ref(),
                 Some(returned),
-                "{call}: get_challenge_by_date(2026-11-15) should return the same record the \
+                "{call}: get_crumb_by_date(2026-11-15) should return the same record the \
                  call returned; expected left, got right"
             );
-            let public = get_public_challenge_by_date(&pool, date)
+            let public = get_public_crumb_by_date(&pool, date)
                 .await
                 .unwrap_or_else(|e| {
-                    panic!("{call}: get_public_challenge_by_date(2026-11-15) failed: {e:?}")
+                    panic!("{call}: get_public_crumb_by_date(2026-11-15) failed: {e:?}")
                 });
             assert!(
                 matches!(&public, Some(p) if p.date == date && p.instance == want.instance && p.goal == want.goal),
-                "{call}: get_public_challenge_by_date(2026-11-15) should show date 2026-11-15, \
+                "{call}: get_public_crumb_by_date(2026-11-15) should show date 2026-11-15, \
                  instance {:?}, goal {}; got {public:?}",
                 want.instance,
                 want.goal
@@ -225,9 +225,9 @@ async fn seed_today_inserts_the_quicksort_fixture_on_a_missing_day() {
 }
 
 #[tokio::test]
-async fn seed_today_leaves_an_existing_challenge_unchanged() {
+async fn seed_today_leaves_an_existing_crumb_unchanged() {
     with_test_db(
-        "seed_today_leaves_an_existing_challenge_unchanged",
+        "seed_today_leaves_an_existing_crumb_unchanged",
         |pool| async move {
             let now = "2026-11-20T05:00:00Z";
             let date = day("2026-11-20");
@@ -235,17 +235,17 @@ async fn seed_today_leaves_an_existing_challenge_unchanged() {
                 "seed_today_if_missing(now = {now}, Sydney 2026-11-20 16:00 AEDT) when \
                  2026-11-20 already has the bubble fixture"
             );
-            let existing = match insert_challenge(&pool, &bubble_on(date)).await {
+            let existing = match insert_crumb(&pool, &bubble_on(date)).await {
                 Ok(InsertOutcome::Inserted(record)) => record,
-                other => panic!(
-                    "setup: insert_challenge(bubble on 2026-11-20) should insert, got {other:?}"
-                ),
+                other => {
+                    panic!("setup: insert_crumb(bubble on 2026-11-20) should insert, got {other:?}")
+                }
             };
             let outcome = seed_today_at(&pool, now).await;
             match &outcome {
                 Some(InsertOutcome::AlreadyScheduled(record)) => assert_eq!(
                     *record, existing,
-                    "{call}: AlreadyScheduled should carry the stored bubble challenge unchanged; \
+                    "{call}: AlreadyScheduled should carry the stored bubble crumb unchanged; \
                      expected left, got right"
                 ),
                 _ => panic!(
@@ -255,22 +255,20 @@ async fn seed_today_leaves_an_existing_challenge_unchanged() {
                     outcome_text(&outcome)
                 ),
             }
-            let stored = get_challenge_by_date(&pool, date)
+            let stored = get_crumb_by_date(&pool, date)
                 .await
-                .unwrap_or_else(|e| {
-                    panic!("{call}: get_challenge_by_date(2026-11-20) failed: {e:?}")
-                });
+                .unwrap_or_else(|e| panic!("{call}: get_crumb_by_date(2026-11-20) failed: {e:?}"));
             assert_eq!(
                 stored.as_ref(),
                 Some(&existing),
-                "{call}: the stored challenge for 2026-11-20 must stay the bubble challenge; \
+                "{call}: the stored crumb for 2026-11-20 must stay the bubble crumb; \
                  expected left, got right"
             );
             let all = stored_2026(&pool, &call).await;
             assert_eq!(
                 all,
                 vec![("2026-11-20".to_owned(), "bubble-exact-passes")],
-                "{call}: no other challenge should be stored, got {all:?}"
+                "{call}: no other crumb should be stored, got {all:?}"
             );
         },
     )
@@ -294,14 +292,12 @@ async fn seed_today_leaves_the_reserved_day_empty() {
                     "{call}: expected Ok(None) and nothing inserted, got {}",
                     outcome_text(&outcome)
                 );
-                let gap = get_challenge_by_date(&pool, day(GAP))
+                let gap = get_crumb_by_date(&pool, day(GAP))
                     .await
-                    .unwrap_or_else(|e| {
-                        panic!("{call}: get_challenge_by_date({GAP}) failed: {e:?}")
-                    });
+                    .unwrap_or_else(|e| panic!("{call}: get_crumb_by_date({GAP}) failed: {e:?}"));
                 assert!(
                     gap.is_none(),
-                    "{call}: {GAP} must stay without a challenge, got {gap:?}"
+                    "{call}: {GAP} must stay without a crumb, got {gap:?}"
                 );
                 let all = stored_2026(&pool, &call).await;
                 assert!(

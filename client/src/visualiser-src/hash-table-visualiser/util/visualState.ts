@@ -1,4 +1,4 @@
-import type { HashSlot, HashStep } from '@/Services/challenges/challenges';
+import type { HashSlot, HashStep } from '@/Services/crumbs/crumbs';
 
 export type HighlightRole = 'probe' | 'success' | 'danger';
 

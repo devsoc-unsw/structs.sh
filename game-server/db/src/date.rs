@@ -1,4 +1,4 @@
-//! The Sydney calendar date, which picks each day's challenge.
+//! The Sydney calendar date, which picks each day's crumb.
 
 use chrono::{DateTime, NaiveDate, Utc};
 use chrono_tz::Australia::Sydney;

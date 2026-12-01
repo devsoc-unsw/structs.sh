@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import logo from '@/assets/img/structs.png';
-import { DailyIcon, PlusIcon, TerminalIcon } from '@/ui/icons';
+import { CrumbsIcon, PlusIcon, TerminalIcon } from '@/ui/icons';
 import StructureArt from '@/ui/StructureArt';
 import { ThemeMenuItem, ThemeToggle } from '@/ui/theme';
 import StructureNav from './StructureNav';
@@ -53,9 +53,9 @@ const VisualiserHeader = ({ topic }: { topic: Topic }) => {
         <TerminalIcon size={18} />
         <span className={styles.actionText}>Debugger</span>
       </Link>
-      <Link to="/daily" className={styles.daily}>
-        <DailyIcon size={18} />
-        <span className={styles.actionText}>Daily</span>
+      <Link to="/crumbs" className={styles.crumbs}>
+        <CrumbsIcon size={18} />
+        <span className={styles.actionText}>Crumbs</span>
       </Link>
       <Shortcuts triggerClassName={`${styles.iconButton} ${styles.shortcuts}`} />
       {!collapsed && <ThemeToggle className={styles.iconButton} />}

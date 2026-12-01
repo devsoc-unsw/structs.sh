@@ -54,11 +54,11 @@ test.describe('visualiser navigation', () => {
     );
   });
 
-  test('opens the daily challenge', async ({ visualiser, page }) => {
+  test('opens crumbs', async ({ visualiser, page }) => {
     await visualiser.open('linked-lists');
-    await visualiser.openDaily();
-    await expect(page, 'Clicking "Daily" in the /visualiser/linked-lists header should go to /daily').toHaveURL(
-      /\/daily$/,
+    await visualiser.openCrumbs();
+    await expect(page, 'Clicking "Crumbs" in the /visualiser/linked-lists header should go to /crumbs').toHaveURL(
+      /\/crumbs$/,
     );
   });
 });

@@ -10,18 +10,18 @@ import { useSession } from './useVisualiser';
 
 /**
  * Step 3a (docs/hash-table.md, checkpoint 3): a topic marked `requiresWasm` waits for
- * `loadChallenges()` before it creates the drawing, shows a loading status meanwhile and an alert
- * with Retry if challenges.wasm fails. Every other topic attaches at once, with no loading flash.
+ * `loadCrumbs()` before it creates the drawing, shows a loading status meanwhile and an alert
+ * with Retry if crumbs.wasm fails. Every other topic attaches at once, with no loading flash.
  *
  * The session is the repo's FakeSession (the real one needs an SVG layout); this test records
- * which topic it was attached to. `loadChallenges` and `isChallengesLoaded` are stubbed so each
+ * which topic it was attached to. `loadCrumbs` and `isCrumbsLoaded` are stubbed so each
  * test decides when (and whether) the wasm build "loads".
  */
 
 const mocks = vi.hoisted(() => ({
   attached: [] as string[],
-  loadChallenges: vi.fn<() => Promise<unknown>>(),
-  isChallengesLoaded: vi.fn<() => boolean>(),
+  loadCrumbs: vi.fn<() => Promise<unknown>>(),
+  isCrumbsLoaded: vi.fn<() => boolean>(),
 }));
 
 vi.mock('@/visualiser/session', async () => {
@@ -35,10 +35,10 @@ vi.mock('@/visualiser/session', async () => {
   return { VisualiserSession: RecordingSession };
 });
 
-vi.mock('@/Services/challenges/challenges', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/Services/challenges/challenges')>()),
-  loadChallenges: mocks.loadChallenges,
-  isChallengesLoaded: mocks.isChallengesLoaded,
+vi.mock('@/Services/crumbs/crumbs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/Services/crumbs/crumbs')>()),
+  loadCrumbs: mocks.loadCrumbs,
+  isCrumbsLoaded: mocks.isCrumbsLoaded,
 }));
 
 interface Deferred {
@@ -106,8 +106,8 @@ let consoleError: MockInstance<typeof console.error>;
 
 beforeEach(() => {
   mocks.attached.length = 0;
-  mocks.loadChallenges.mockReset();
-  mocks.isChallengesLoaded.mockReset().mockReturnValue(false);
+  mocks.loadCrumbs.mockReset();
+  mocks.isCrumbsLoaded.mockReset().mockReturnValue(false);
   consoleError = vi.spyOn(console, 'error');
 });
 
@@ -119,7 +119,7 @@ afterEach(() => {
 
 describe('a topic without requiresWasm', () => {
   test('mounts its children on the first render, with no loading view, and never loads the wasm build', () => {
-    mocks.loadChallenges.mockReturnValue(new Promise(() => {}));
+    mocks.loadCrumbs.mockReturnValue(new Promise(() => {}));
     const { flashed } = renderProvider(linkedList);
     expect(
       child(),
@@ -134,20 +134,20 @@ describe('a topic without requiresWasm', () => {
       'linked-lists: topics the session was attached to after the first render'
     ).toEqual(['Linked Lists']);
     expect(
-      mocks.loadChallenges,
-      'linked-lists: loadChallenges() calls (only wasm topics load it)'
+      mocks.loadCrumbs,
+      'linked-lists: loadCrumbs() calls (only wasm topics load it)'
     ).not.toHaveBeenCalled();
   });
 });
 
 describe('a requiresWasm topic', () => {
   test('when the wasm build is already loaded, mounts its children on the first render with no loading view', () => {
-    mocks.isChallengesLoaded.mockReturnValue(true);
-    mocks.loadChallenges.mockReturnValue(Promise.resolve({}));
+    mocks.isCrumbsLoaded.mockReturnValue(true);
+    mocks.loadCrumbs.mockReturnValue(Promise.resolve({}));
     const { flashed } = renderProvider(wasmTopic);
     expect(
       child(),
-      'requiresWasm topic, isChallengesLoaded() true: children should be mounted right after the first render'
+      'requiresWasm topic, isCrumbsLoaded() true: children should be mounted right after the first render'
     ).not.toBeNull();
     expect(
       flashed(),
@@ -159,39 +159,39 @@ describe('a requiresWasm topic', () => {
     ).toEqual(['Wasm Topic']);
   });
 
-  test('while loadChallenges() is pending, shows role=status and neither mounts the children nor attaches the session', async () => {
+  test('while loadCrumbs() is pending, shows role=status and neither mounts the children nor attaches the session', async () => {
     const load = deferred();
-    mocks.loadChallenges.mockReturnValue(load.promise);
+    mocks.loadCrumbs.mockReturnValue(load.promise);
     renderProvider(wasmTopic);
     await flush();
     expect(
-      mocks.loadChallenges,
-      'requiresWasm topic, not loaded yet: loadChallenges() calls'
+      mocks.loadCrumbs,
+      'requiresWasm topic, not loaded yet: loadCrumbs() calls'
     ).toHaveBeenCalledTimes(1);
     expect(
       screen.queryByRole('status'),
-      'requiresWasm topic, loadChallenges() pending: a loading view with role="status"'
+      'requiresWasm topic, loadCrumbs() pending: a loading view with role="status"'
     ).not.toBeNull();
     expect(
       child(),
-      'requiresWasm topic, loadChallenges() pending: children should not be mounted yet'
+      'requiresWasm topic, loadCrumbs() pending: children should not be mounted yet'
     ).toBeNull();
     expect(
       mocks.attached,
-      'requiresWasm topic, loadChallenges() pending: session.attach should not have run yet'
+      'requiresWasm topic, loadCrumbs() pending: session.attach should not have run yet'
     ).toEqual([]);
   });
 
-  test('once loadChallenges() resolves, mounts the children with a live session and drops the loading view', async () => {
+  test('once loadCrumbs() resolves, mounts the children with a live session and drops the loading view', async () => {
     const load = deferred();
-    mocks.loadChallenges.mockReturnValue(load.promise);
+    mocks.loadCrumbs.mockReturnValue(load.promise);
     renderProvider(wasmTopic);
     await flush();
-    mocks.isChallengesLoaded.mockReturnValue(true);
+    mocks.isCrumbsLoaded.mockReturnValue(true);
     await act(async () => load.resolve());
     expect(
       await screen.findByText('drawing area'),
-      'requiresWasm topic, loadChallenges() resolved: children (which call useSession()) should mount'
+      'requiresWasm topic, loadCrumbs() resolved: children (which call useSession()) should mount'
     ).not.toBeNull();
     expect(
       screen.queryByRole('status'),
@@ -207,10 +207,10 @@ describe('a requiresWasm topic', () => {
     ).toEqual(['Wasm Topic']);
   });
 
-  test('when loadChallenges() rejects, shows role=alert with a Retry button, and Retry loads again and recovers', async () => {
+  test('when loadCrumbs() rejects, shows role=alert with a Retry button, and Retry loads again and recovers', async () => {
     const first = deferred();
     const second = deferred();
-    mocks.loadChallenges.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    mocks.loadCrumbs.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     renderProvider(wasmTopic);
     await flush();
     await act(async () => first.reject(new Error('404 Not Found')));
@@ -218,7 +218,7 @@ describe('a requiresWasm topic', () => {
     const alert = await screen.findByRole('alert');
     expect(
       alert,
-      'requiresWasm topic, loadChallenges() rejected: an error view with role="alert"'
+      'requiresWasm topic, loadCrumbs() rejected: an error view with role="alert"'
     ).not.toBeNull();
     expect(child(), 'requiresWasm topic, load failed: children should not be mounted').toBeNull();
     expect(
@@ -234,8 +234,8 @@ describe('a requiresWasm topic', () => {
     fireEvent.click(retry);
     await flush();
     expect(
-      mocks.loadChallenges,
-      'after clicking Retry: loadChallenges() calls (first load + retry)'
+      mocks.loadCrumbs,
+      'after clicking Retry: loadCrumbs() calls (first load + retry)'
     ).toHaveBeenCalledTimes(2);
     expect(
       screen.queryByRole('status'),
@@ -246,7 +246,7 @@ describe('a requiresWasm topic', () => {
       'after clicking Retry, retry pending: the role="alert" error view should be gone'
     ).toBeNull();
 
-    mocks.isChallengesLoaded.mockReturnValue(true);
+    mocks.isCrumbsLoaded.mockReturnValue(true);
     await act(async () => second.resolve());
     expect(
       await screen.findByText('drawing area'),
@@ -267,14 +267,14 @@ describe('a requiresWasm topic', () => {
 
   test('unmounting while loading, then the load finishing, neither throws nor attaches nor logs an error', async () => {
     const load = deferred();
-    mocks.loadChallenges.mockReturnValue(load.promise);
+    mocks.loadCrumbs.mockReturnValue(load.promise);
     const { unmount } = renderProvider(wasmTopic);
     await flush();
     expect(
       () => unmount(),
-      'unmounting a requiresWasm topic while loadChallenges() is pending'
+      'unmounting a requiresWasm topic while loadCrumbs() is pending'
     ).not.toThrow();
-    mocks.isChallengesLoaded.mockReturnValue(true);
+    mocks.isCrumbsLoaded.mockReturnValue(true);
     await act(async () => load.resolve());
     expect(
       mocks.attached,
@@ -288,7 +288,7 @@ describe('a requiresWasm topic', () => {
 
   test('unmounting while loading, then the load failing, logs no error and raises no unhandled rejection', async () => {
     const load = deferred();
-    mocks.loadChallenges.mockReturnValue(load.promise);
+    mocks.loadCrumbs.mockReturnValue(load.promise);
     const { unmount } = renderProvider(wasmTopic);
     await flush();
     unmount();

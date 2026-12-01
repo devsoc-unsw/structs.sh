@@ -1,10 +1,10 @@
-//! Where the server gets the time, and the Sydney date that picks the challenge.
+//! Where the server gets the time, and the Sydney date that picks the crumb.
 
 use std::sync::RwLock;
 
 use chrono::{DateTime, Utc};
 
-pub use daily_db::sydney_date;
+pub use crumbs_db::sydney_date;
 
 /// A source of the current time.
 pub trait Clock: Send + Sync {

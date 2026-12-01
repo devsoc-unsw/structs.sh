@@ -16,7 +16,7 @@ const HeroSection = () => (
       </Link>
       <nav aria-label="Main" className={`${styles.nav} ${styles.landingNav}`}>
         <a href="#structures">Visualiser</a>
-        <Link to="/daily">Daily</Link>
+        <Link to="/crumbs">Crumbs</Link>
         <Link to="/debugger">Debugger</Link>
         <a href={GITHUB_URL} target="_blank" rel="noreferrer">
           GitHub
@@ -39,8 +39,8 @@ const HeroSection = () => (
             Open the debugger
             <ArrowRightIcon size={18} />
           </Link>
-          <Link to="/daily" className={landing.secondary}>
-            Play today’s challenge
+          <Link to="/crumbs" className={landing.secondary}>
+            Play today’s crumb
             <ArrowRightIcon size={18} />
           </Link>
         </div>

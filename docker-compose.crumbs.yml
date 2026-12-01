@@ -1,0 +1,77 @@
+# The whole Structs CRUMBS stack: Postgres, the fixture seeder, the game server
+# and the production client, served at http://127.0.0.1:${CRUMBS_PORT:-8080}.
+#
+#   docker compose -f docker-compose.crumbs.yml up -d --build --wait
+#
+# For end-to-end tests, stop the server's clock and open its /clock control
+# on loopback port ${CRUMBS_CLOCK_PORT:-8081}:
+#
+#   CRUMBS_NOW=2026-10-03T13:59:59Z CRUMBS_TEST_CLOCK_BIND=0.0.0.0:8081 \
+#   SEED_ONLY_FIXTURES=1 docker compose -f docker-compose.crumbs.yml up -d --build --wait
+#
+# With access to the private snitch repo, add docker-compose.crumbs.generator.yml
+# to fill the database with its generator instead of the fixtures.
+services:
+  crumbs-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: crumbs
+      POSTGRES_PASSWORD: crumbs
+      POSTGRES_DB: crumbs
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U crumbs -d crumbs"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  crumbs-seed:
+    build:
+      context: .
+      dockerfile: game-server/Dockerfile
+      target: seed-runtime
+    depends_on:
+      crumbs-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://crumbs:crumbs@crumbs-db:5432/crumbs
+      SEED_ONLY_FIXTURES: ${SEED_ONLY_FIXTURES:-}
+
+  crumbs-server:
+    build:
+      context: .
+      dockerfile: game-server/Dockerfile
+      target: runtime
+    depends_on:
+      crumbs-db:
+        condition: service_healthy
+      crumbs-seed:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgres://crumbs:crumbs@crumbs-db:5432/crumbs
+      PORT: "8080"
+      CRUMBS_NOW: ${CRUMBS_NOW:-}
+      CRUMBS_TEST_CLOCK_BIND: ${CRUMBS_TEST_CLOCK_BIND:-}
+    ports:
+      - "127.0.0.1:${CRUMBS_CLOCK_PORT:-8081}:8081"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/crumbs-server", "--healthcheck"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  client:
+    build:
+      context: .
+      dockerfile: client/Dockerfile.prod
+    volumes:
+      - ./docker/crumbs-nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      crumbs-server:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${CRUMBS_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/crumbs > /dev/null"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

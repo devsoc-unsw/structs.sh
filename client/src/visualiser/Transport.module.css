@@ -253,7 +253,7 @@
   }
 }
 
-/* Narrow phones, as in the daily challenge's panel: tighten so the controls never overflow. */
+/* Narrow phones, as in the crumbs page's panel: tighten so the controls never overflow. */
 @media (max-width: 420px) {
   .transport {
     padding: 10px 10px 12px;

@@ -183,7 +183,7 @@ const coloursConfig = defineConfig([
 
 // Interface copy stays short (scripts/lint-concise-ui-copy.mjs). It fails CI
 // in the newer feature folders and warns elsewhere, where older copy predates it.
-const CONCISE_COPY_STRICT = ['src/daily/**/*.tsx', 'src/landing/**/*.tsx', 'src/visualiser/**/*.tsx', 'src/ui/**/*.tsx'];
+const CONCISE_COPY_STRICT = ['src/crumbs/**/*.tsx', 'src/landing/**/*.tsx', 'src/visualiser/**/*.tsx', 'src/ui/**/*.tsx'];
 const copyConfig = defineConfig([
   {
     name: 'structs/concise-ui-copy',

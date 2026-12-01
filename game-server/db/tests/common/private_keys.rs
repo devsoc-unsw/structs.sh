@@ -1,9 +1,9 @@
-//! The keys a public challenge must never carry, in either spelling: they
-//! hold the answer or how the challenge was generated. Shared by the
-//! `daily-db` and `daily-server` tests through `common`, and by
+//! The keys a public crumb must never carry, in either spelling: they
+//! hold the answer or how the crumb was generated. Shared by the
+//! `crumbs-db` and `crumbs-server` tests through `common`, and by
 //! `api/tests/bindings.rs` through `#[path]`.
 
-/// Keys that must never appear in a public or served challenge.
+/// Keys that must never appear in a public or served crumb.
 pub const PRIVATE_KEYS: [&str; 13] = [
     "seed",
     "best",

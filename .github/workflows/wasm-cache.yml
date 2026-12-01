@@ -33,7 +33,7 @@ jobs:
         with:
           path: |
             client/src/Services/debugger/wasm/generated/instrumenter.wasm
-            client/src/Services/challenges/generated/challenges.wasm
+            client/src/Services/crumbs/generated/crumbs.wasm
           key: wasm-${{ hashFiles('instrumenter/**', 'game-server/**', 'rust-toolchain.toml', 'package.json') }}
 
       - name: Build wasm

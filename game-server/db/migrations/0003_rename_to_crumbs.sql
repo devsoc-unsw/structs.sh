@@ -1,0 +1,10 @@
+ALTER TABLE daily_challenges RENAME TO crumbs;
+ALTER TABLE crumbs RENAME COLUMN challenge_date TO crumb_date;
+ALTER TABLE crumbs RENAME CONSTRAINT daily_puzzles_pkey TO crumbs_pkey;
+ALTER TABLE crumbs RENAME CONSTRAINT daily_puzzles_number_key TO crumbs_number_key;
+ALTER TABLE crumbs RENAME CONSTRAINT daily_puzzles_number_check TO crumbs_number_check;
+ALTER TABLE crumbs RENAME CONSTRAINT daily_puzzles_template_version_check TO crumbs_template_version_check;
+ALTER TABLE crumbs RENAME CONSTRAINT daily_puzzles_goal_check TO crumbs_goal_check;
+ALTER TABLE crumbs RENAME CONSTRAINT daily_puzzles_best_score_check TO crumbs_best_score_check;
+ALTER TABLE crumbs RENAME CONSTRAINT daily_puzzles_bot_goal_rate_check TO crumbs_bot_goal_rate_check;
+ALTER TABLE crumbs RENAME CONSTRAINT daily_puzzles_bot_best_rate_check TO crumbs_bot_best_rate_check;

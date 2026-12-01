@@ -1,4 +1,4 @@
-import type { ListOperation } from '@/Services/challenges/challenges';
+import type { ListOperation } from '@/Services/crumbs/crumbs';
 
 const splitNumbers = (raw: string): string[] => raw.split(/,| /g).filter((str) => str !== '');
 

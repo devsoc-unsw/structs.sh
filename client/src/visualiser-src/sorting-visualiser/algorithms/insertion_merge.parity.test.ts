@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it } from 'vitest';
-import { evaluateChallenge } from '@/Services/challenges/challenges';
+import { evaluateCrumb } from '@/Services/crumbs/crumbs';
 import {
   finalCounter,
   firstDecrease,
@@ -13,7 +13,7 @@ import { insertionSort } from './insertion';
 import { mergeSort } from './merge';
 import { getBarHeight, getY } from '../util/helpers';
 
-/** Needs the challenges wasm built first: `pnpm run challenges` from the repo root. */
+/** Needs the crumbs wasm built first: `pnpm run crumbs` from the repo root. */
 
 type Counts = { insertionComparisons: number; mergeComparisons: number };
 
@@ -51,13 +51,13 @@ const RANDOM_CASES = seededCases(20261124, 35, 15);
 
 const wasmCounts = async (values: number[]): Promise<Counts> => {
   const sorted = [...values].sort((a, b) => a - b);
-  const result = await evaluateChallenge(
+  const result = await evaluateCrumb(
     { template: 'insertion-beats-merge', values: sorted, fixed: [] },
     values
   );
   if (result.template !== 'insertion-beats-merge') {
     throw new Error(
-      `evaluateChallenge(insertion-beats-merge, ${formatArray(values)}) answered for template ${result.template}`
+      `evaluateCrumb(insertion-beats-merge, ${formatArray(values)}) answered for template ${result.template}`
     );
   }
   return counts(result.insertionComparisons, result.mergeComparisons);
@@ -68,7 +68,7 @@ type Producer = { comparisons: number; allRunners: readonly { counter?: number }
 const checkProducer = (context: string, sort: string, producer: Producer, wasm: number) => {
   expect(
     producer.comparisons,
-    `${context}: TS ${sort} producer reported ${producer.comparisons} comparisons, wasm evaluateChallenge reported ${wasm}`
+    `${context}: TS ${sort} producer reported ${producer.comparisons} comparisons, wasm evaluateCrumb reported ${wasm}`
   ).toBe(wasm);
   const last = finalCounter(producer.allRunners) ?? 0;
   expect(

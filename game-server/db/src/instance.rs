@@ -1,18 +1,18 @@
-//! Template lookups and scoring for [`ChallengeInstance`].
+//! Template lookups and scoring for [`CrumbInstance`].
 
 use crate::error::DbError;
-use crate::model::{ChallengeInstance, ChallengeSolution};
-use daily_challenges::avl_rotations::{self, AvlRotations};
-use daily_challenges::bst_forced_order::{self, BstForcedOrder};
-use daily_challenges::bubble::{self, Bubble};
-use daily_challenges::insertion_beats_merge::{self, InsertionBeatsMerge};
-use daily_challenges::linked_list_index_drift::{self, LinkedListIndexDrift};
-use daily_challenges::quicksort::{self, Quicksort};
-use daily_challenges::upset_bst_beats_avl::{self, UpsetBstBeatsAvl};
-use daily_challenges::{InputError, ScoreDirection, Template};
+use crate::model::{CrumbInstance, CrumbSolution};
+use crumbs::avl_rotations::{self, AvlRotations};
+use crumbs::bst_forced_order::{self, BstForcedOrder};
+use crumbs::bubble::{self, Bubble};
+use crumbs::insertion_beats_merge::{self, InsertionBeatsMerge};
+use crumbs::linked_list_index_drift::{self, LinkedListIndexDrift};
+use crumbs::quicksort::{self, Quicksort};
+use crumbs::upset_bst_beats_avl::{self, UpsetBstBeatsAvl};
+use crumbs::{InputError, ScoreDirection, Template};
 
-impl ChallengeInstance {
-    /// The template id ([`Template::ID`]) this challenge belongs to.
+impl CrumbInstance {
+    /// The template id ([`Template::ID`]) this crumb belongs to.
     pub fn template_id(&self) -> &'static str {
         match self {
             Self::Quicksort { .. } => Quicksort::ID,
@@ -84,7 +84,7 @@ impl ChallengeInstance {
         }
     }
 
-    /// The template's rules text for this challenge ([`Template::rules`]).
+    /// The template's rules text for this crumb ([`Template::rules`]).
     pub fn rules(&self) -> String {
         match self.clone() {
             Self::Quicksort { values, fixed } => {
@@ -122,39 +122,36 @@ impl ChallengeInstance {
     }
 
     /// Scores `solution` with the template's [`Template::solved_score`]:
-    /// `Some(score)` when it solves the challenge, `None` when it does not.
+    /// `Some(score)` when it solves the crumb, `None` when it does not.
     ///
     /// Returns [`DbError::InvalidData`] when the solution is the wrong kind
     /// for this template, or when the template rejects it as invalid input.
-    pub fn score_solution(&self, solution: &ChallengeSolution) -> Result<Option<u32>, DbError> {
+    pub fn score_solution(&self, solution: &CrumbSolution) -> Result<Option<u32>, DbError> {
         match (self.clone(), solution) {
-            (Self::LinkedListIndexDrift { start, target }, ChallengeSolution::Operations(ops)) => {
+            (Self::LinkedListIndexDrift { start, target }, CrumbSolution::Operations(ops)) => {
                 let inst = linked_list_index_drift::Instance { start, target };
                 LinkedListIndexDrift
                     .solved_score(&inst, ops)
                     .map_err(invalid_input)
             }
-            (Self::LinkedListIndexDrift { .. }, ChallengeSolution::Arrangement(_)) => {
+            (Self::LinkedListIndexDrift { .. }, CrumbSolution::Arrangement(_)) => {
                 Err(wrong_kind(self, "operations", "an arrangement"))
             }
-            (_, ChallengeSolution::Operations(_)) => {
+            (_, CrumbSolution::Operations(_)) => {
                 Err(wrong_kind(self, "an arrangement", "operations"))
             }
-            (instance, ChallengeSolution::Arrangement(input)) => score_arrangement(instance, input),
+            (instance, CrumbSolution::Arrangement(input)) => score_arrangement(instance, input),
         }
     }
 }
 
 /// Scores an arrangement against an array or tree template.
-fn score_arrangement(
-    instance: ChallengeInstance,
-    input: &Vec<i32>,
-) -> Result<Option<u32>, DbError> {
+fn score_arrangement(instance: CrumbInstance, input: &Vec<i32>) -> Result<Option<u32>, DbError> {
     let result = match instance {
-        ChallengeInstance::Quicksort { values, fixed } => {
+        CrumbInstance::Quicksort { values, fixed } => {
             Quicksort.solved_score(&quicksort::Instance { values, fixed }, input)
         }
-        ChallengeInstance::Bubble {
+        CrumbInstance::Bubble {
             values,
             fixed,
             target_passes,
@@ -166,12 +163,12 @@ fn score_arrangement(
             },
             input,
         ),
-        ChallengeInstance::InsertionBeatsMerge { values, fixed } => InsertionBeatsMerge
+        CrumbInstance::InsertionBeatsMerge { values, fixed } => InsertionBeatsMerge
             .solved_score(&insertion_beats_merge::Instance { values, fixed }, input),
-        ChallengeInstance::AvlRotations { values, fixed } => {
+        CrumbInstance::AvlRotations { values, fixed } => {
             AvlRotations.solved_score(&avl_rotations::Instance { values, fixed }, input)
         }
-        ChallengeInstance::BstForcedOrder {
+        CrumbInstance::BstForcedOrder {
             values,
             target_tree,
         } => BstForcedOrder.solved_score(
@@ -181,10 +178,10 @@ fn score_arrangement(
             },
             input,
         ),
-        ChallengeInstance::UpsetBstBeatsAvl { values, fixed } => {
+        CrumbInstance::UpsetBstBeatsAvl { values, fixed } => {
             UpsetBstBeatsAvl.solved_score(&upset_bst_beats_avl::Instance { values, fixed }, input)
         }
-        ChallengeInstance::LinkedListIndexDrift { .. } => {
+        CrumbInstance::LinkedListIndexDrift { .. } => {
             return Err(wrong_kind(&instance, "operations", "an arrangement"));
         }
     };
@@ -197,7 +194,7 @@ fn invalid_input(input_error: InputError) -> DbError {
 }
 
 /// The error for a solution of the wrong kind for its template.
-fn wrong_kind(instance: &ChallengeInstance, expected: &str, got: &str) -> DbError {
+fn wrong_kind(instance: &CrumbInstance, expected: &str, got: &str) -> DbError {
     DbError::InvalidData(format!(
         "{} takes {expected} as its solution, got {got}",
         instance.template_id()

@@ -53,8 +53,8 @@ different agent from the one writing the code.
 
 | Layer | Runner | What it checks |
 |---|---|---|
-| Rust strategies and step logs | `cargo test` (`game-server/challenges`) | Each strategy's probe sequence or chain walk, set semantics, full tables, the exact step sequence |
-| WASM boundary | Vitest (`client/src/Services/challenges/`) | The real `challenges.wasm` `step_log` export for each new `algorithm` tag |
+| Rust strategies and step logs | `cargo test` (`game-server/crumbs`) | Each strategy's probe sequence or chain walk, set semantics, full tables, the exact step sequence |
+| WASM boundary | Vitest (`client/src/Services/crumbs/`) | The real `crumbs.wasm` `step_log` export for each new `algorithm` tag |
 | Step player | Vitest (`hash-table-visualiser/`) | Timestamps, code lines, stepping back and forward, re-theming and share links for each strategy |
 | Browser behaviour | Playwright (`e2e/tests/hash-table.spec.ts`) | The v2 behaviours below |
 | Looks | Screenshots and a video (desktop and `390px` phone, light and dark) | Next to an existing visualiser at the same speed, as the rule asks |
@@ -141,7 +141,7 @@ checkpoint.
 Agreed on 1 December 2026.
 
 - **Strategies plus a picker for v2.** Resizing, map mode (`put` and `get` with
-  values), cuckoo hashing, the daily puzzles and renaming `challenges.wasm` are
+  values), cuckoo hashing, the daily puzzles and renaming `crumbs.wasm` are
   follow-ups.
 - **Chaining layout: buckets in a column, chains running right.** Each chain is
   a row of the linked list visualiser, and `curr` sits under the node as it
@@ -193,7 +193,7 @@ Defaults chosen without asking, to change if they turn out wrong:
 
 ### 1a. Rust chaining
 
-- A `strategy` for the hash table in `game-server/challenges`, with chaining as
+- A `strategy` for the hash table in `game-server/crumbs`, with chaining as
   its own module next to `hash_table.rs` (which keeps the probing strategies).
 - Chaining's state is one list of keys per bucket. Its steps, like v1's, say
   only what the algorithm did: the hash, each node `curr` visits, the append,
@@ -201,7 +201,7 @@ Defaults chosen without asking, to change if they turn out wrong:
   found).
 - A new `algorithm` tag on the wire, `hash-table-chaining`, next to
   `hash-table-linear` in `step_log_wire.rs`, and its decoder in
-  `client/src/Services/challenges/`.
+  `client/src/Services/crumbs/`.
 
 **You'll know it's done when** `cargo test` and the Vitest boundary tests pass
 for insert, search and delete on empty chains, long chains, the first and last
@@ -369,5 +369,5 @@ without coverage dropping.
 - **Cuckoo hashing.** Two tables and eviction cycles. Needs resizing first.
 - **Daily puzzles.** Pile-up, Tombstone maze, and Linear vs quadratic (in
   `docs/puzzle-ideas.md`). They need the daily game launched (#101).
-- **Rename `challenges.wasm` to `algorithms.wasm`.** It touches every step-log
+- **Rename `crumbs.wasm` to `algorithms.wasm`.** It touches every step-log
   file the heap is changing, so it waits until the heap has merged.

@@ -9,7 +9,7 @@ Two things grow side by side:
 
 - **The visualisers**, with more data structures and algorithms, up to and
   beyond what VisuAlgo covers.
-- **A daily puzzle game** built on the visualisers. The app names an
+- **Structs CRUMBS, a puzzle game** built on the visualisers. The app names an
   algorithm, and the player designs an input that pushes it to an extreme.
 
 None of the decisions below are final. Change this document when they change.
@@ -17,7 +17,7 @@ None of the decisions below are final. Change this document when they change.
 ## Stages
 
 ```
-0. Server deleted ──► 1. Daily game MVP ──► 2. Visualisers and game grow together ──► 3. Accounts and leaderboard
+0. Server deleted ──► 1. Structs CRUMBS MVP ──► 2. Visualisers and game grow together ──► 3. Accounts and leaderboard
 ```
 
 ### 0. Finish the debugger rewrite
@@ -36,24 +36,24 @@ followed by DevSoc's deployment changes (see "Deployment").
 **Done when** production serves the wasm debugger and the GDB server is gone
 from DevSoc's cluster.
 
-### 1. Daily game MVP
+### 1. Structs CRUMBS MVP
 
 The game uses the visualisers that exist today: linked lists, BSTs, AVL
 trees and the five sorts. There are no accounts and no leaderboard yet.
 Streaks and history are kept in the browser.
 
-`docs/daily-game.md` has the plan, in three checkpoints:
+`docs/crumbs.md` has the plan, in three checkpoints:
 
 ```
 1. One puzzle plays ──► 2. Every day is new ──► 3. It runs daily ──► Goal: launched
 ```
 
 1. **One puzzle plays.** A quicksort puzzle, hard-coded in the client, is
-   scored in the browser by `daily-challenges` built to wasm, then
+   scored in the browser by `crumbs` built to wasm, then
    playtested.
 2. **Every day is new.** All seven launch templates play, and
    `daily-generator` generates, checks and schedules their puzzles.
-3. **It runs daily.** `daily-server` serves today's puzzle, the
+3. **It runs daily.** `crumbs-server` serves today's puzzle, the
    browser keeps streaks, and the whole stack runs in CI.
 
 **Done when** someone with no context can play today's puzzle, share the
@@ -72,7 +72,7 @@ The visualiser track, in order:
    LRU cache.
    - **[Hash tables (v1)](hash-table.md)** (linear probing with tombstones) are
      the first step-log visualiser, proving the `step_log` WASM boundary inside
-     `daily-challenges` / `challenges.wasm` behind `AnimationProducer` before
+     `crumbs` / `crumbs.wasm` behind `AnimationProducer` before
      existing visualisers move over.
 7. Later-year content: DP tables, KMP, flow networks.
 8. Interview patterns: binary search, sliding window, two pointers,
@@ -89,24 +89,24 @@ The game track:
 An algorithm is finished when it has a step log, a visual and at least one
 template. Moving the visualisers onto the step log also removes the second
 copy of each algorithm that stage 1 adds, since game mode can then animate
-from the step log `daily-challenges` produces.
+from the step log `crumbs` produces.
 
 ### 3. Accounts and leaderboard
 
 - Sign in with GitHub or Google.
 - `POST /api/submit` takes the input and the run history. The server
-  re-scores the input with `daily-challenges` and records the time on its own
+  re-scores the input with `crumbs` and records the time on its own
   clock.
 - **Pressing Run is the submission, and it is idempotent.** The request
   carries a key for the account, the day and the try number, so a retry, a
   reload or a second device sending the same try records it once. The
   animation starts only once the server has recorded the try, so a reload
   before then hasn't seen any of the run and one after it can't get the try
-  back. That closes the reload gap `docs/daily-game.md` 3f leaves open. If
+  back. That closes the reload gap `docs/crumbs.md` 3f leaves open. If
   the reply is lost, the client sends the same key again, and the server
   answers with the try it already recorded.
 - **Every device on the account plays the same run.** Each open client
-  holds a WebSocket to `daily-server`. When one presses Run, the server
+  holds a WebSocket to `crumbs-server`. When one presses Run, the server
   records the try and sends it to every client of that account, so the
   animation also plays on the player's phone. Playback stays in step on
   every device, including the speed multiplier, pause, stepping and
@@ -121,7 +121,7 @@ from the step log `daily-challenges` produces.
   playing from there, in step with the others. If the run has ended by
   then, it shows the finished try as a reload does. Without an account,
   tabs of one browser do the same through `BroadcastChannel`
-  (`docs/daily-game.md` 3f).
+  (`docs/crumbs.md` 3f).
 - Friends boards need only a sign-in.
 - The global board needs one of these on the account:
   - a verified university email address, such as `@unsw.edu.au` or another
@@ -151,7 +151,7 @@ from the step log `daily-challenges` produces.
 - Code challenges scored on step count. These are where the instrumenter
   and the game meet, because the player's own code produces the recording.
 
-## The daily game
+## Structs CRUMBS
 
 ### How a puzzle works
 
@@ -245,28 +245,28 @@ These steps make cheating harder, and the rest is accepted:
 
 ```
 client/ (TypeScript)
-  game page ── imports ──► api.ts (generated from daily-api)
+  game page ── imports ──► api.ts (generated from crumbs-api)
             ── imports ──► the existing visualisers
-            ── loads ────► challenges.wasm (built from daily-challenges)
-            ── HTTP ─────► daily-server
+            ── loads ────► crumbs.wasm (built from crumbs)
+            ── HTTP ─────► crumbs-server
 
 game-server/ (Rust, public, in this repo)
-  daily-server ──► daily-api, daily-db, daily-challenges
-  daily-api ─────► daily-challenges
-  daily-db ──────► daily-challenges, and Postgres at runtime
-  daily-challenges (depends on none of the others)
+  crumbs-server ──► crumbs-api, crumbs-db, crumbs
+  crumbs-api ─────► crumbs
+  crumbs-db ──────► crumbs, and Postgres at runtime
+  crumbs (depends on none of the others)
 
 private repo (Rust, in the devsoc-unsw org)
-  daily-generator ────────► daily-challenges, daily-db
-  structs-review ───────► daily-db
+  daily-generator ────────► crumbs, crumbs-db
+  structs-review ───────► crumbs-db
 ```
 
 | Crate | Holds | Used by |
 |---|---|---|
-| `daily-challenges` | The `Template` trait, the instance, input and step log types, and each template's `run`, `score`, `rules` and `generate`. No networking, database or file access. Built as a Rust library and as `.wasm`. | Every other crate, and the browser |
-| `daily-api` | Every HTTP request and response type. Generates `client/src/daily/api.ts` with `ts-rs`. | The server, and the client through `api.ts` |
-| `daily-db` | The schema, migrations and queries | The server, `daily-generator`, `structs-review` |
-| `daily-server` | The HTTP server: today's puzzle, submissions, sign-in, leaderboards, and the WebSocket that plays a run on every device of an account | Runs in DevSoc's cluster |
+| `crumbs` | The `Template` trait, the instance, input and step log types, and each template's `run`, `score`, `rules` and `generate`. No networking, database or file access. Built as a Rust library and as `.wasm`. | Every other crate, and the browser |
+| `crumbs-api` | Every HTTP request and response type. Generates `client/src/crumbs/api.ts` with `ts-rs`. | The server, and the client through `api.ts` |
+| `crumbs-db` | The schema, migrations and queries | The server, `daily-generator`, `structs-review` |
+| `crumbs-server` | The HTTP server: today's puzzle, submissions, sign-in, leaderboards, and the WebSocket that plays a run on every device of an account | Runs in DevSoc's cluster |
 | `daily-generator` (private) | The schedule of which template runs on which date, the solver, the bot player, and the loop that turns a `generate` candidate into a stored puzzle | Runs on a schedule |
 | `structs-review` (private) | The cheat-flag rules | Runs on a schedule |
 
@@ -305,7 +305,7 @@ hard the puzzle is.
 
 - `game-server/` is its own Cargo workspace. The instrumenter stays a separate
   crate with its own build profile.
-- The client's Dockerfile builds `daily-challenges` in its own stage next to
+- The client's Dockerfile builds `crumbs` in its own stage next to
   the instrumenter's, so Docker builds the two at the same time.
 - In CI and locally, one root script runs both wasm builds at the same time.
 - Rust dependencies are cached in CI and in Docker.
@@ -359,7 +359,7 @@ In this repo:
 - A `game-server` entry in the Deploy workflow's build matrix and dispatch,
   with a Dockerfile that follows CHAOS (`sqlx` offline query data, cached
   cargo dependencies, cached Docker layers).
-- The `daily-challenges` stage in the client's Dockerfile.
+- The `crumbs` stage in the client's Dockerfile.
 
 In DevSoc's deployment repo, for prod and staging:
 
@@ -404,7 +404,7 @@ For this project:
 - **Instance**: one puzzle made from a template, such as one particular
   graph. Each day's puzzle is one instance.
 - **Seed**: a number that makes random choices repeatable.
-- **Generator**: `daily-generator`, which makes the daily puzzles ahead of
+- **Generator**: `daily-generator`, which makes the crumbs ahead of
   time.
 - **Solver**: the part of `daily-generator` that finds the best score for an
   instance, by trying every input or by searching when there are too many.

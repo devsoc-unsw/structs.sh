@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { HashSlot } from '@/Services/challenges/challenges';
+import type { HashSlot } from '@/Services/crumbs/crumbs';
 import { encodeHashTableSlots } from '@/visualiser-src/hash-table-visualiser/util/shareEncoding';
 import {
   findTopic,
@@ -69,7 +69,7 @@ describe('the hash-tables topic', () => {
     const others = topics.filter((t) => t.slug !== 'hash-tables' && t.requiresWasm);
     expect(
       others.map((t) => t.slug),
-      'topics other than hash-tables marked requiresWasm: true (they draw without challenges.wasm)'
+      'topics other than hash-tables marked requiresWasm: true (they draw without crumbs.wasm)'
     ).toEqual([]);
   });
 });

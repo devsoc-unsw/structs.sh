@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HashSlot } from '@/Services/challenges/hashTableTypes';
+import type { HashSlot } from '@/Services/crumbs/hashTableTypes';
 import {
   HASH_TABLE_CAPACITY,
   decodeHashTableShare,

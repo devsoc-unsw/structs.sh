@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HashOp, HashSlot } from '@/Services/challenges/challenges';
+import type { HashOp, HashSlot } from '@/Services/crumbs/crumbs';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
 import { setCanvasTheme } from '@/visualiser-src/common/canvasTheme';
 import { canvasThemes } from '@/visualiser/canvasThemes';
@@ -41,7 +41,7 @@ import { deleteCodeSnippet, insertCodeSnippet, searchCodeSnippet } from './util/
  * GraphicalHashTable operations played through VisualiserController, read from the drawing
  * (docs/hash-table.md, step R): which buckets are lit in which canvasTheme colour, where sorting's
  * pointer sits, the wrap arc and the highlighted C line. There is no step status line any more.
- * Needs `pnpm run challenges` first.
+ * Needs `pnpm run crumbs` first.
  */
 
 setUpHashTableEnvironment();

@@ -3,7 +3,7 @@ import { useTheme } from '@/ui/theme';
 import { contacts, FEEDBACK_FORM_URL, GITHUB_URL } from './content';
 import HeroSection from './HeroSection';
 import StructurePicker from './StructurePicker';
-import DailyPromo from './DailyPromo';
+import CrumbsPromo from './CrumbsPromo';
 import About from './About';
 import Sponsors from './Sponsors';
 import styles from './Landing.module.css';
@@ -18,7 +18,7 @@ const Landing = () => {
 
       <main>
         <StructurePicker />
-        <DailyPromo />
+        <CrumbsPromo />
         <About />
         <Sponsors />
       </main>

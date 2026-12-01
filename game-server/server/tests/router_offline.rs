@@ -11,8 +11,8 @@ use std::time::Duration;
 use axum::Router;
 use axum::http::{Method, StatusCode};
 use common::{UNREACHABLE_DSN, get, send};
-use daily_api::ApiError;
-use daily_server::{FixedClock, build_router};
+use crumbs_api::ApiError;
+use crumbs_server::{FixedClock, build_router};
 use sqlx::postgres::PgPoolOptions;
 
 /// A router whose pool can never connect.
@@ -27,14 +27,30 @@ fn offline_router() -> Router {
 }
 
 #[tokio::test]
-async fn writes_to_api_daily_are_method_not_allowed() {
+async fn writes_to_api_crumbs_are_method_not_allowed() {
     let router = offline_router();
     for method in [Method::POST, Method::PUT, Method::DELETE, Method::PATCH] {
-        let reply = send(&router, method.clone(), "/api/daily", &[]).await;
+        let reply = send(&router, method.clone(), "/api/crumbs", &[]).await;
         assert_eq!(
             reply.status,
             StatusCode::METHOD_NOT_ALLOWED,
-            "{method} /api/daily: expected 405 (the server only reads), got {} body {:?}",
+            "{method} /api/crumbs: expected 405 (the server only reads), got {} body {:?}",
+            reply.status,
+            reply.text()
+        );
+    }
+}
+
+#[tokio::test]
+async fn the_old_api_daily_route_is_gone() {
+    let router = offline_router();
+    for method in [Method::GET, Method::POST] {
+        let reply = send(&router, method.clone(), "/api/daily", &[]).await;
+        assert_eq!(
+            reply.status,
+            StatusCode::NOT_FOUND,
+            "{method} /api/daily after the rename to crumbs: expected 404 (no route; the game \
+             is served only at /api/crumbs, with no compatibility alias), got {} body {:?}",
             reply.status,
             reply.text()
         );
@@ -68,8 +84,8 @@ async fn healthz_says_ok_without_caching() {
 #[tokio::test]
 async fn database_failure_is_a_500_that_leaks_no_secrets() {
     let router = offline_router();
-    let reply = get(&router, "/api/daily").await;
-    let call = format!("GET /api/daily with the pool pointed at unreachable {UNREACHABLE_DSN}");
+    let reply = get(&router, "/api/crumbs").await;
+    let call = format!("GET /api/crumbs with the pool pointed at unreachable {UNREACHABLE_DSN}");
     assert_eq!(
         reply.status,
         StatusCode::INTERNAL_SERVER_ERROR,

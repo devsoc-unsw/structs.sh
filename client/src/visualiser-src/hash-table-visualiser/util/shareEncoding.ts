@@ -1,4 +1,4 @@
-import type { HashSlot } from '@/Services/challenges/challenges';
+import type { HashSlot } from '@/Services/crumbs/crumbs';
 
 export const HASH_TABLE_CAPACITY = 11;
 

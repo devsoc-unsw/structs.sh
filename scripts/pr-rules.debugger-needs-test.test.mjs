@@ -111,8 +111,8 @@ describe('debugger-needs-test', () => {
     { what: 'the e2e test e2e/tests/stepping.spec.ts deleted (removal-ok)', file: { status: 'D', path: 'e2e/tests/stepping.spec.ts' }, labels: ['removal-ok'] },
     { what: 'the Vitest test client/src/Services/debugger/wasm/recording.test.ts deleted (removal-ok)', file: { status: 'D', path: 'client/src/Services/debugger/wasm/recording.test.ts' }, labels: ['removal-ok'] },
     { what: 'the cargo test instrumenter/tests/instrument.rs deleted (removal-ok)', file: { status: 'D', path: 'instrumenter/tests/instrument.rs' }, labels: ['removal-ok'] },
-    { what: 'a challenges crate test game-server/challenges/tests/quicksort.rs changed', file: { status: 'M', path: 'game-server/challenges/tests/quicksort.rs' } },
-    { what: 'a challenges crate fixture game-server/challenges/tests/fixtures/input.json added', file: { status: 'A', path: 'game-server/challenges/tests/fixtures/input.json' } },
+    { what: 'a crumbs crate test game-server/crumbs/tests/quicksort.rs changed', file: { status: 'M', path: 'game-server/crumbs/tests/quicksort.rs' } },
+    { what: 'a crumbs crate fixture game-server/crumbs/tests/fixtures/input.json added', file: { status: 'A', path: 'game-server/crumbs/tests/fixtures/input.json' } },
   ];
   for (const { what, file, labels = [] } of notTestChanges) {
     it(`does not count it as the test change: ${what}`, () => {

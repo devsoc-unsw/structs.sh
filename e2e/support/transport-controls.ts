@@ -15,9 +15,9 @@ export const isLastStep = (text: string): boolean => {
 };
 
 /**
- * The playback controls every visualiser and /daily share: the `Playback` toolbar (Play, Pause,
+ * The playback controls every visualiser and /crumbs share: the `Playback` toolbar (Play, Pause,
  * Replay, Previous step, Next step, Back to the start, Skip to the end), the `Animation progress`
- * slider and the `Speed` picker. `VisualiserPage` and `DailyPage` expose this as `transport`, so a
+ * slider and the `Speed` picker. `VisualiserPage` and `CrumbsPage` expose this as `transport`, so a
  * redesign of these controls changes this file only.
  */
 export class TransportControls {

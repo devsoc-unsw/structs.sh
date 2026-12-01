@@ -1,4 +1,4 @@
-//! The challenge calendar day in `Australia/Sydney` and the injectable
+//! The crumb calendar day in `Australia/Sydney` and the injectable
 //! clocks. None of these tests need a database.
 //!
 //! The expected Sydney wall-clock times were checked against the IANA
@@ -11,7 +11,7 @@ use std::sync::Arc;
 use chrono::{NaiveDate, Utc};
 use common::fixtures::date;
 use common::utc;
-use daily_server::{Clock, FixedClock, SystemClock, sydney_date};
+use crumbs_server::{Clock, FixedClock, SystemClock, sydney_date};
 
 /// Checks every `(UTC instant, expected Sydney date, why)` row.
 fn check_days(rows: &[(&str, NaiveDate, &str)]) {
