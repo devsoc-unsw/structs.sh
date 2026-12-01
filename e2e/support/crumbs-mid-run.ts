@@ -126,12 +126,18 @@ export class CrumbsMidRun {
     await expect(this.ui.button('Skip'), `${context}: test setup: Skip should still be enabled, because the run hasn't ended`).toBeEnabled();
   }
 
-  /** Clicks Next step or Previous step on the paused playback and waits for Animation progress to move and settle below 100. */
+  /**
+   * Clicks Next step or Previous step on the paused playback, waits for the playback to move (the
+   * `Step N of M` readout or Animation progress changes), then for Animation progress to settle below 100.
+   * Some steps are instant: a run paused just before one moves about 2ms of a 15s run on Next step,
+   * which Animation progress can't show, so the step readout counts as moving too.
+   */
   async step(action: 'Next step' | 'Previous step', context: string): Promise<void> {
-    const before = await this.ui.progress(context);
+    const position = async () => `"${await this.stage.stepText(context)}", Animation progress ${await this.ui.progress(context)}`;
+    const before = await position();
     await this.ui.clickWhenReady(this.ui.playbackButton(action), `${context}: ${action} button in Playback toolbar`, `pressing ${action} mid-run`);
     await expect
-      .poll(() => this.ui.progress(context), { intervals: [50], message: `${context}: ${action} should move Animation progress from ${before}` })
+      .poll(position, { intervals: [50], message: `${context}: ${action} should move the playback on from ${before} (the step readout or Animation progress should change)` })
       .not.toBe(before);
     let previous = -1;
     await expect
