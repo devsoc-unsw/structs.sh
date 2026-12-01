@@ -7,6 +7,7 @@ import landing from '@/landing/Landing.module.css';
 import type { ListOperation } from '@/Services/crumbs/crumbs';
 import { ArrowLeftIcon } from '@/ui/icons';
 import { Theme, ThemeToggle, useTheme } from '@/ui/theme';
+import { AboutCrumbs } from './AboutCrumbs';
 import { OperationBuilder } from './OperationBuilder';
 import { Play } from './Play';
 import CrumbArray from './CrumbArray';
@@ -226,10 +227,14 @@ const Crumbs = () => {
           <ArrowLeftIcon size={17} />
           <span>Go back</span>
         </button>
-        <Link to="/" className={`${hero.brand} ${styles.brand}`} aria-label="structs.sh home">
-          <img src={logo} alt="" width={36} height={36} />
-          <span>structs.sh</span>
-        </Link>
+        <div className={styles.brandRow}>
+          <Link to="/" className={`${hero.brand} ${styles.brand}`} aria-label="structs.sh home">
+            <img src={logo} alt="" width={36} height={36} />
+            <span>structs.sh</span>
+          </Link>
+          <b className={styles.brandWord}>CRUMBS</b>
+          <AboutCrumbs />
+        </div>
         <ThemeToggle className={`${hero.themeToggle} ${styles.themeToggle}`} />
       </header>
       <main className={styles.main}>

@@ -1,9 +1,16 @@
 import { CRUMBS_12 } from '../support/crumbs-fixtures';
-import type { LandingPage } from '../support/landing-page';
+import { describeRows, loneCardRows, pickerOutsideViewport, type LandingPage } from '../support/landing-page';
 import { test, expect } from '../support/test';
 import { topicTitles, type TopicSlug } from '../support/topics';
 
 const FEEDBACK_FORM = 'docs.google.com/forms/d/e/1FAIpQLScg9AuvsDcrgjzNX3D10l2r09UhQS0WaGiyX3OvyRn4BlwBSQ';
+
+const CRUMBS_TITLE = 'Structs CRUMBS';
+const CRUMBS_TEXT = 'Test your understanding of algorithms each day with a small visualiser puzzle.';
+const CRUMBS_CTA = 'Play today’s crumb';
+const EMPTY_PROMPT = 'Select a structure above to see what it does.';
+const ACRONYM = /Coding\s*Riddles|Riddles\s*Using|Manipulating\s*Basic\s*Structures/i;
+const PICKER_CARDS = ['Crumbs', ...Object.values(topicTitles), 'Debugger'];
 
 const sponsors = [
   'https://www.hudsonrivertrading.com/',
@@ -55,73 +62,167 @@ test.describe('landing page', () => {
     });
   }
 
-  test('introduces Structs CRUMBS, opens it, and returns with Go back', async ({ landingPage, crumbsPage, page }) => {
+  test('the picker opens on Crumbs: its panel shows Structs CRUMBS and plays today’s crumb, then Go back returns', async ({
+    landingPage,
+    crumbsPage,
+    page,
+  }) => {
     await crumbsPage.serve(CRUMBS_12.crumb);
+    await page.setViewportSize({ width: 1280, height: 800 });
     await landingPage.open();
-    await landingPage.expectCrumbsPromoInfo();
-    await landingPage.openCrumbsFromPromo();
+    const ctx = '/ at 1280x800, on load with no click';
+    const cards = await landingPage.pickerCardNames();
+    expect(cards, `${ctx}: the "Pick a structure" cards (radios), in order; expected ${JSON.stringify(PICKER_CARDS)}, got ${JSON.stringify(cards)}`).toEqual(
+      PICKER_CARDS,
+    );
+    const checked = await landingPage.checkedPickerCards();
+    expect(checked, `${ctx}: the checked picker cards; expected only "Crumbs", got ${JSON.stringify(checked)}`).toEqual(['Crumbs']);
+    const shown = await landingPage.describePicker();
     await expect(
-      page,
-      'Clicking "Play today’s crumb" in the landing Structs CRUMBS section should go to /crumbs',
-    ).toHaveURL(/\/crumbs$/);
+      landingPage.pickerDetailHeading(CRUMBS_TITLE),
+      `${ctx}: the detail panel under the cards should show a heading named exactly "${CRUMBS_TITLE}"; the picker shows ${shown}`,
+    ).toBeVisible();
+    await expect(
+      landingPage.pickerDetailText(CRUMBS_TEXT),
+      `${ctx}: the detail panel should show text reading exactly "${CRUMBS_TEXT}"; the picker shows ${shown}`,
+    ).toBeVisible();
+    await expect(
+      landingPage.pickerDetailLink(CRUMBS_CTA),
+      `${ctx}: the detail panel should show a link named exactly "${CRUMBS_CTA}" (to /crumbs); the picker shows ${shown}`,
+    ).toBeVisible();
+    await expect(
+      landingPage.emptyPickerPrompt(),
+      `${ctx}: the empty prompt "${EMPTY_PROMPT}" should not be on the page (Crumbs is selected on load); the picker shows ${shown}`,
+    ).toHaveCount(0);
+
+    await landingPage.openCrumbsFromPicker();
+    await expect(page, `${ctx}: clicking "${CRUMBS_CTA}" in the picker's Crumbs panel should go to /crumbs`).toHaveURL(/\/crumbs$/);
     await crumbsPage.goBack();
-    await expect(page, '/crumbs (opened from /): clicking "Go back" should return to /').toHaveURL(/\/$/);
+    await expect(page, '/crumbs (opened from the landing picker): clicking "Go back" should return to /').toHaveURL(/\/$/);
   });
 
-  test('on desktop the Structs CRUMBS heading is plain text "Structs CRUMBS" on one line, with no letter tiles', async ({
-    landingPage,
-    page,
-  }) => {
+  test('selecting another picker card swaps the panel, and selecting Crumbs brings its panel back', async ({ landingPage, page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await landingPage.open();
-    await landingPage.expectCrumbsPromoInfo();
-    const heading = await landingPage.crumbsHeadingLook();
-    const ctx = '/ at 1280x800, the "Structs CRUMBS" h2';
-    expect(
-      heading.tiled,
-      `${ctx}: no element inside the heading should be drawn as a tile (border, background or box-shadow); expected none, got`,
-    ).toEqual([]);
-    expect(heading.text, `${ctx}: visible text should be exactly "Structs CRUMBS", got ${JSON.stringify(heading.text)}`).toBe(
-      'Structs CRUMBS',
+    const cards = await landingPage.pickerCardNames();
+    expect(cards, `/ at 1280x800, on load: the "Pick a structure" cards (radios), in order; expected ${JSON.stringify(PICKER_CARDS)}, got ${JSON.stringify(cards)}`).toEqual(
+      PICKER_CARDS,
     );
-    expect(heading.name, `${ctx}: accessible name should be exactly "Structs CRUMBS", got ${JSON.stringify(heading.name)}`).toBe(
-      'Structs CRUMBS',
-    );
-    expect(heading.lines, `${ctx}: text should be laid out on 1 line, got ${heading.lines}`).toBe(1);
+    for (const other of ['Linked Lists', 'Debugger']) {
+      const ctx = `/ at 1280x800, after clicking the "${other}" card`;
+      await landingPage.selectPickerCard(other);
+      await expect(
+        landingPage.pickerDetailHeading(other),
+        `${ctx}: the detail panel should show a heading named exactly "${other}"; the picker shows ${await landingPage.describePicker()}`,
+      ).toBeVisible();
+      await expect(
+        landingPage.pickerDetailLink(`Open ${other}`),
+        `${ctx}: the detail panel should show a link named exactly "Open ${other}"; the picker shows ${await landingPage.describePicker()}`,
+      ).toBeVisible();
+      await expect(
+        landingPage.pickerDetailHeading(CRUMBS_TITLE),
+        `${ctx}: the "${CRUMBS_TITLE}" heading should leave the panel; the picker shows ${await landingPage.describePicker()}`,
+      ).toHaveCount(0);
+      await expect(landingPage.pickerCard('Crumbs'), `${ctx}: the "Crumbs" card should no longer be checked`).not.toBeChecked();
+      await expect(landingPage.pickerCard(other), `${ctx}: the "${other}" card should be checked`).toBeChecked();
+
+      const backCtx = `/ at 1280x800, after clicking "${other}" then the "Crumbs" card`;
+      await landingPage.selectPickerCard('Crumbs');
+      await expect(landingPage.pickerCard('Crumbs'), `${backCtx}: the "Crumbs" card should be checked`).toBeChecked();
+      await expect(
+        landingPage.pickerDetailHeading(CRUMBS_TITLE),
+        `${backCtx}: the panel should show the "${CRUMBS_TITLE}" heading again; the picker shows ${await landingPage.describePicker()}`,
+      ).toBeVisible();
+      await expect(
+        landingPage.pickerDetailText(CRUMBS_TEXT),
+        `${backCtx}: the panel should show "${CRUMBS_TEXT}" again; the picker shows ${await landingPage.describePicker()}`,
+      ).toBeVisible();
+      await expect(
+        landingPage.pickerDetailLink(CRUMBS_CTA),
+        `${backCtx}: the panel should show the "${CRUMBS_CTA}" link again; the picker shows ${await landingPage.describePicker()}`,
+      ).toBeVisible();
+      await expect(
+        landingPage.pickerDetailHeading(other),
+        `${backCtx}: the "${other}" heading should leave the panel; the picker shows ${await landingPage.describePicker()}`,
+      ).toHaveCount(0);
+      await expect(
+        landingPage.emptyPickerPrompt(),
+        `${backCtx}: the empty prompt "${EMPTY_PROMPT}" should never show`,
+      ).toHaveCount(0);
+    }
   });
 
-  test('the Structs CRUMBS acronym line reads as one sentence with the initials C R U M B S in bold', async ({
-    landingPage,
-    page,
-  }) => {
+  test('the landing page has no Structs CRUMBS band and never spells out the acronym', async ({ landingPage, page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await landingPage.open();
-    const acronym = await landingPage.crumbsAcronymLook();
-    const ctx = '/ at 1280x800, the line under the "Structs CRUMBS" h2';
+    const ctx = '/ at 1280x800, on load';
     expect(
-      acronym.text,
-      `${ctx}: visible text should be exactly "Coding Riddles Using/Manipulating Basic Structures", got ${JSON.stringify(acronym.text)}`,
-    ).toBe('Coding Riddles Using/Manipulating Basic Structures');
+      await landingPage.landmarksNamed(CRUMBS_TITLE),
+      `${ctx}: landmarks (region, complementary, navigation, ...) named exactly "${CRUMBS_TITLE}"; the band is removed, so expected none`,
+    ).toEqual([]);
     expect(
-      acronym.bold,
-      `${ctx}: the characters drawn at font-weight >= 700, in order, should be exactly "CRUMBS" (the six initials, nothing else); ` +
-        `got ${JSON.stringify(acronym.bold)}. Computed weight per character: ${acronym.weights}`,
-    ).toBe('CRUMBS');
+      await landingPage.textMatching(ACRONYM),
+      `${ctx}: places in the page text (shown or hidden) or in aria-label/title/alt that spell out the acronym (${ACRONYM}); expected none`,
+    ).toEqual([]);
+    for (const card of ['Linked Lists', 'Crumbs']) {
+      await landingPage.selectPickerCard(card);
+      expect(
+        await landingPage.textMatching(ACRONYM),
+        `/ at 1280x800, after clicking the "${card}" card: places that spell out the acronym (${ACRONYM}); expected none`,
+      ).toEqual([]);
+    }
   });
 
-  test('on a phone the Structs CRUMBS band, heading, acronym line and button stay inside the viewport', async ({
-    landingPage,
-    page,
-  }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+  test('on a 1280x800 desktop the seven picker cards sit in one row with their labels inside them', async ({ landingPage, page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
     await landingPage.open();
-    await landingPage.expectCrumbsPromoInfo();
+    const ctx = '/ at 1280x800, on load';
+    const cards = await landingPage.pickerCardNames();
+    expect(cards, `${ctx}: the "Pick a structure" cards (radios), in order; expected ${JSON.stringify(PICKER_CARDS)}, got ${JSON.stringify(cards)}`).toEqual(
+      PICKER_CARDS,
+    );
+    const layout = await landingPage.pickerLayout();
     expect(
-      await landingPage.crumbsBandFitProblems(),
-      '/ at 390x844: parts of the "Structs CRUMBS" section that don\'t fit the viewport (expected none)',
+      layout.rows.map((row) => row.cards.map((c) => c.name)),
+      `${ctx}: the picker cards grouped into rows by their top edge; expected all seven in one row, got ${describeRows(layout)}`,
+    ).toEqual([PICKER_CARDS]);
+    expect(
+      layout.cards.flatMap((c) => c.problems),
+      `${ctx}: card labels that are clipped, spill outside their card, or don't read as the card's name; expected none`,
     ).toEqual([]);
-    await landingPage.expectNoHorizontalOverflow('/ at 390x844, Structs CRUMBS band');
   });
+
+  for (const viewport of [
+    { width: 960, height: 800 },
+    { width: 900, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    const size = `${viewport.width}x${viewport.height}`;
+
+    test(`at ${size} no picker row holds a lone card, and the cards and panel fit the viewport`, async ({ landingPage, page }) => {
+      await page.setViewportSize(viewport);
+      await landingPage.open();
+      const ctx = `/ at ${size}, on load (Crumbs selected)`;
+      const cards = await landingPage.pickerCardNames();
+      expect(cards, `${ctx}: the "Pick a structure" cards (radios), in order; expected ${JSON.stringify(PICKER_CARDS)}, got ${JSON.stringify(cards)}`).toEqual(
+        PICKER_CARDS,
+      );
+      const layout = await landingPage.pickerLayout();
+      const lone = loneCardRows(layout);
+      expect(
+        lone,
+        `${ctx}: rows holding one card that doesn't span the full width of the cards (a lone card); expected none. Rows: ${describeRows(layout)}`,
+      ).toEqual([]);
+      expect(
+        layout.cards.flatMap((c) => c.problems),
+        `${ctx}: card labels that are clipped, spill outside their card, or don't read as the card's name; expected none`,
+      ).toEqual([]);
+      expect(layout.panel, `${ctx}: the detail panel under the cards (around its heading) should be drawn; the picker shows ${await landingPage.describePicker()}`).not.toBeNull();
+      const outside = pickerOutsideViewport(layout);
+      expect(outside, `${ctx}: picker cards and the detail panel reaching past the left or right edge of the viewport; expected none`).toEqual([]);
+      await landingPage.expectNoHorizontalOverflow(`${ctx}`);
+    });
+  }
 
   test('returns from /crumbs to the previous visualiser page or home on desktop and phone without overflow', async ({
     landingPage,

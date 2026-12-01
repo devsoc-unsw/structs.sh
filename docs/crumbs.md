@@ -159,6 +159,8 @@ same time. 1f needs both.
   `best` field, and the page never shows a best score, a "best reached"
   badge, or a "highest possible score" message, not even after the puzzle
   ends. A player who beats the goal can't tell whether more is possible.
+  The info tooltip's "aim for the best score" is a general instruction and
+  shows no value.
 - **The page talks to the player plainly.** Copy is short, friendly, second
   person, and free of jargon: "numbers" and "locked" rather than "free values"
   and "fixed slots", and "goal" rather than golf's "par".
@@ -545,6 +547,13 @@ structure picker and "About" introduces the game. The visualiser's header gains
 a "Crumbs" button beside "Debugger". On `/crumbs`, "Go back" on the left returns
 to the page the player came from (or `/`), the brand in the centre links home,
 and the theme toggle sits on the right.
+
+Later, that section was dropped. Crumbs became the first card in the structure
+picker, selected when the page loads, with "Play today's crumb" in its panel.
+The `/crumbs` header reads "structs.sh CRUMBS" followed by a small info
+button. Only the logo and "structs.sh" link home, and on a phone the header
+shows the logo, "CRUMBS" and the button. The button's tooltip spells out the
+acronym and opens on hover, keyboard focus or a tap.
 
 **You'll know it's done when** the landing, visualiser navigation and game
 tests pass, with no sideways scrolling on a 390px phone.

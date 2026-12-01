@@ -70,6 +70,31 @@
   stroke-dashoffset: calc(1 - var(--art-on));
 }
 
+.digit {
+  stroke-width: calc(var(--art-stroke, 3) * 0.6);
+}
+
+.orbit,
+.upright {
+  transition-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+.orbit {
+  transform-box: view-box;
+  transform: scale(1, 0.8) rotate(calc(var(--art-on) * 180deg)) scale(1, 1.25);
+}
+
+.upright {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(1, 0.8) rotate(calc(var(--art-on) * -180deg)) scale(1, 1.25);
+}
+
+.digitLit {
+  stroke: var(--art-accent-ink, var(--art-ink, currentColor));
+  opacity: var(--art-on);
+}
+
 .cursor {
   fill: var(--art-accent);
   stroke: none;

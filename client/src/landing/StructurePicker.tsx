@@ -7,7 +7,17 @@ import StructureArt, { artHostClass } from '@/ui/StructureArt';
 import landing from './Landing.module.css';
 import styles from './StructurePicker.module.css';
 
+const crumbsDestination: Destination = {
+  key: 'crumbs',
+  name: 'Crumbs',
+  heading: 'Structs CRUMBS',
+  description: 'Test your understanding of algorithms each day with a small visualiser puzzle.',
+  path: '/crumbs',
+  action: 'Play today’s crumb',
+};
+
 const destinations: Destination[] = [
+  crumbsDestination,
   ...topics.map((topic) => ({
     key: topic.slug,
     name: topic.title,
@@ -27,10 +37,10 @@ const Detail = ({ destination }: { destination: Destination }) => {
     <div className={`${styles.detailBody} ${artHostClass}`} data-active={active ? '' : undefined}>
       <StructureArt id={destination.key} className={styles.detailArt} />
       <div>
-        <h3 className={styles.detailName}>{destination.name}</h3>
+        <h3 className={styles.detailName}>{destination.heading ?? destination.name}</h3>
         <p className={styles.detailText}>{destination.description}</p>
         <Link to={destination.path} className={landing.primary}>
-          Open {destination.name}
+          {destination.action ?? `Open ${destination.name}`}
           <ArrowRightIcon size={18} />
         </Link>
       </div>
@@ -39,8 +49,9 @@ const Detail = ({ destination }: { destination: Destination }) => {
 };
 
 const StructurePicker = () => {
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const selected = destinations.find((destination) => destination.key === selectedKey);
+  const [selectedKey, setSelectedKey] = useState(crumbsDestination.key);
+  const selected =
+    destinations.find((destination) => destination.key === selectedKey) ?? crumbsDestination;
 
   return (
     <section
@@ -57,13 +68,15 @@ const StructurePicker = () => {
           aria-labelledby="structures-title"
           className={styles.tiles}
           value={selectedKey}
-          onValueChange={(value: string | null) => setSelectedKey(value)}
+          onValueChange={(value: string | null) => value && setSelectedKey(value)}
         >
           {destinations.map((destination) => (
             <Radio
               key={destination.key}
               value={destination.key}
-              className={`${styles.tile} ${artHostClass}`}
+              className={`${styles.tile} ${artHostClass} ${
+                destination === crumbsDestination ? styles.lead : ''
+              }`}
             >
               <StructureArt id={destination.key} className={styles.tileArt} />
               <span className={styles.tileName}>{destination.name}</span>
@@ -71,11 +84,7 @@ const StructurePicker = () => {
           ))}
         </RadioGroup>
         <div className={styles.detail} aria-live="polite">
-          {selected ? (
-            <Detail key={selected.key} destination={selected} />
-          ) : (
-            <p className={styles.empty}>Select a structure above to see what it does.</p>
-          )}
+          <Detail key={selected.key} destination={selected} />
         </div>
       </div>
     </section>

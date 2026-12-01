@@ -17,6 +17,8 @@ export class CrumbsLocators {
   }
 
   get rulesRegion(): Locator { return this.page.getByRole('region', { name: 'Crumb rules' }); }
+  /** The `Crumb #… · …` line above the crumb title. */
+  get eyebrow(): Locator { return this.page.getByText(/^\s*(Crumb|Crumbs|Daily) #\d+ · /).first(); }
   get arrayGroup(): Locator { return this.page.getByRole('group', { name: 'Crumb array' }); }
   get slots(): Locator { return this.arrayGroup.getByRole('button'); }
   slot(index: number): Locator { return this.slots.nth(index); }

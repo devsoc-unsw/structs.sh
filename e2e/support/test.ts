@@ -1,5 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
+import { CrumbsAboutPage } from './crumbs-about';
+import { CrumbsHeaderPage } from './crumbs-header';
 import { CrumbsHistoryPage } from './crumbs-history';
 import { CrumbsPage } from './crumbs-page';
 import { CrumbsStackPage } from './crumbs-stack';
@@ -33,6 +35,8 @@ export const testKey = (titlePath: string[]) => titlePath.slice(1).join(' › ')
 
 export const test = base.extend<{
   crumbsPage: CrumbsPage;
+  crumbsAbout: CrumbsAboutPage;
+  crumbsHeader: CrumbsHeaderPage;
   crumbsHistory: CrumbsHistoryPage;
   crumbsStack: CrumbsStackPage;
   crumbsStage: CrumbsStageView;
@@ -53,6 +57,12 @@ export const test = base.extend<{
   ],
   crumbsPage: async ({ page }, use) => {
     await use(new CrumbsPage(page));
+  },
+  crumbsAbout: async ({ page }, use) => {
+    await use(new CrumbsAboutPage(page));
+  },
+  crumbsHeader: async ({ page }, use) => {
+    await use(new CrumbsHeaderPage(page));
   },
   crumbsHistory: async ({ page }, use) => {
     await use(new CrumbsHistoryPage(page));

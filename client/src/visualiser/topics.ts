@@ -148,6 +148,8 @@ export interface Destination {
   name: string;
   description: string;
   path: string;
+  heading?: string;
+  action?: string;
 }
 
 export const debuggerDestination: Destination = {

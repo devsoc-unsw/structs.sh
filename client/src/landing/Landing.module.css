@@ -35,6 +35,7 @@
   --art-fill: var(--sky);
   --art-chosen-fill: #ffffff;
   --art-accent: var(--sand);
+  --art-accent-ink: var(--button-ink);
   --sponsor-band: #1c1a5e;
   --footer: #141247;
 }
@@ -56,6 +57,7 @@
   --art-fill: #34318f;
   --art-chosen-fill: #4a46b5;
   --art-accent: var(--sand);
+  --art-accent-ink: var(--button-ink);
   --sponsor-band: #171538;
   --footer: #0b0a20;
 

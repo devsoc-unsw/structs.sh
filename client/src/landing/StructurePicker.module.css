@@ -8,7 +8,7 @@
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: clamp(0.5rem, 1.4vw, 1.125rem);
   margin-top: clamp(1.25rem, 3vh, 2rem);
   padding-bottom: 6px;
@@ -64,22 +64,10 @@
   display: grid;
   min-height: clamp(11rem, 26vh, 14.5rem);
   margin-top: clamp(0.75rem, 2vh, 1.25rem);
-  border: 2.5px dashed var(--dash);
-  border-radius: 18px;
-}
-
-.detail:has(.detailBody) {
   border: 2.5px solid var(--edge);
+  border-radius: 18px;
   background: var(--surface);
   box-shadow: 0 6px 0 var(--shadow);
-}
-
-.empty {
-  place-self: center;
-  padding: 1rem;
-  font-weight: 500;
-  text-align: center;
-  color: var(--muted);
 }
 
 .detailBody {
@@ -133,6 +121,10 @@
 @media (max-width: 960px) {
   .tiles {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .lead {
+    grid-column: 1 / -1;
   }
 }
 

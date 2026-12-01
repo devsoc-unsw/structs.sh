@@ -31,10 +31,26 @@
   padding-block: 0.9rem 0.6rem;
 }
 
-.page .brand {
+.brandRow {
   justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   font-size: 1.05rem;
+}
+
+.page .brand {
+  font-size: inherit;
   gap: 0.55rem;
+}
+
+.brandWord {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.brandRow .infoButton {
+  margin-inline-start: 0.25rem;
 }
 
 .page .brand span {
@@ -151,6 +167,73 @@
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
+}
+
+.infoButton {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 2px solid var(--edge);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--shadow);
+  color: var(--ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 110ms ease-out,
+    box-shadow 110ms ease-out,
+    background-color 110ms ease-out;
+}
+
+.infoButton:active {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--shadow);
+}
+
+.page .infoButton:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .infoButton:hover {
+    background: var(--surface-hover);
+  }
+}
+
+.aboutTip {
+  display: grid;
+  gap: 0.35rem;
+  box-sizing: border-box;
+  max-width: min(20rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 3px 0 var(--shadow);
+  color: var(--muted);
+  font-family: 'Fredoka Variable', 'Trebuchet MS', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.aboutTip b {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .infoButton,
+  .aboutTip {
+    transition-duration: 1ms;
+  }
 }
 
 .page .title {
@@ -414,5 +497,27 @@
 @media (max-width: 520px) {
   .page .brand span {
     display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .header {
+    column-gap: 0.4rem;
+  }
+
+  .back {
+    padding-inline: 0.5rem 0.65rem;
+  }
+
+  .brandRow {
+    gap: 0.25rem;
+  }
+
+  .brandRow .infoButton {
+    margin-inline-start: 0.375rem;
+  }
+
+  .brandWord {
+    letter-spacing: 0;
   }
 }

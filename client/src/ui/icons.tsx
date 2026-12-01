@@ -175,3 +175,10 @@ export const CrumbsIcon = (props: IconProps) => (
     <path d="M5.5 7.5H9a2 2 0 1 1 4 0h3.5V11a2 2 0 1 1 0 4v3.5H13a2 2 0 1 0-4 0H5.5z" />
   </Icon>
 );
+
+export const InfoIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 11v6.5" />
+    <circle cx="12" cy="7" r="1.25" fill="currentColor" stroke="none" />
+  </Icon>
+);

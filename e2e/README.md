@@ -100,16 +100,58 @@ when the response has none. Saved tries and streaks live in
 `localStorage['crumbs.history']`; an old `daily.history` entry is ignored, not
 migrated. The old address `/daily` shows the normal 404 page.
 
-On the landing page, the band between the structure picker and About is a
-`region` labelled by a level-2 heading whose visible text and accessible name
-are exactly `Structs CRUMBS`. The heading is plain text with no letter tiles
-(nothing inside it has a border, background or box-shadow), and on a 1280x800
-desktop it fits on one line. Under it is the line
-`Coding Riddles Using/Manipulating Basic Structures`, in which only the six
-initials C R U M B S are drawn bold (font-weight 700 or more), then the lede,
-and a link `Play today’s crumb` to `/crumbs`. At 390x844 the band doesn't
-overflow sideways, and its heading, acronym line and link stay inside the
-viewport.
+On the landing page, Crumbs is the first card in the `Pick a structure`
+picker: a `radio` named `Crumbs` in the `radiogroup` named `Pick a structure`,
+followed by the five structures and then `Debugger`. It is checked when the page
+loads, so the detail panel under the cards shows a heading `Structs CRUMBS`, the
+text `Test your understanding of algorithms each day with a small visualiser
+puzzle.` and a link `Play today’s crumb` to `/crumbs` without a click. The old
+prompt `Select a structure above to see what it does.` never shows, there is no
+landmark named `Structs CRUMBS`, and the acronym isn't spelled out anywhere on
+the landing page. At 1280x800 the seven cards sit in one row with every label
+inside its card. At 960 wide and narrower, no row holds a card on its own unless
+that card spans the whole row, and at 390x844 the cards and the panel stay
+inside the viewport with no sideways scrolling. The tests find the panel as the
+largest box around its heading that doesn't also hold the cards.
+
+On `/crumbs`, the header (the `banner` landmark) holds a `Go back` button, the
+link named `structs.sh home` (the logo, and the word `structs.sh`), the plain
+text `CRUMBS` right after that link on the same row, the `About Structs CRUMBS`
+info button right after `CRUMBS`, and the `Dark mode` theme toggle. Tab visits
+them in that order: `Go back`, `structs.sh home`, `About Structs CRUMBS`,
+`Dark mode`. `CRUMBS` is bold, in the link's font size, and not inside any
+link, button or other focusable control, so clicking it leaves the page on
+`/crumbs`. The info button is not inside the home link, sits 0-12px after
+`CRUMBS`, and is vertically centred with it (centres within 3px). At 1280x800
+the brand group (the link, `CRUMBS` and the info button) is centred in the
+header. At 390x844 and 320x700 the `structs.sh` word is hidden, `CRUMBS` and the
+info button still show, `Go back`, the brand group and the toggle don't overlap
+or reach past the viewport, and the page doesn't scroll sideways. The header
+holds no headings: the crumb's title is the page's only level-1 heading.
+
+The `About Structs CRUMBS` button is not in the `main` landmark, so the eyebrow
+row doesn't hold it. It is 14-20px wide and tall, and has no
+`aria-expanded` or `aria-controls`: it doesn't open a panel. It opens a
+`role="tooltip"` that holds one element reading exactly `Coding Riddles
+Using/Manipulating Basic Structures` (no lead-in, no full stop), in which only
+the six initials C R U M B S are drawn bold (font-weight 700 or more), and one
+reading exactly `A new algorithm puzzle every day. Tweak the input and aim for
+the best score.` None of the earlier texts is on the page, on load or with the
+tooltip open: no `stands for`, nothing containing `A new crumb every day`,
+`Set up its input` or `try for the best score`, and no element reading exactly
+`A new algorithm puzzle every day.` The tooltip is
+closed on load. It opens within 450 ms of the mouse pointer resting on the button
+(about 150 ms, not ui-sdk's 600 ms default) and closes when the pointer moves
+off the button and the tooltip. It opens when Tab gives the button keyboard
+focus, and closes on Escape (focus stays on the button) or when Tab moves focus
+on. On a touch screen, tapping the button opens it and tapping again closes
+it. While it's open, the button's accessible description is exactly the two
+paragraphs and its name stays `About Structs CRUMBS`. The tooltip floats, so
+opening it doesn't move the crumb's title. It opens below the button, over the
+page, inside the viewport at 1280x800 and at 390x844 with no sideways scrolling, and is at most
+22rem wide including padding and border. In light and dark mode its background
+is opaque, matches the theme (luminance above 0.6 in light, below 0.2 in dark),
+and its text contrasts with it by at least 4.5:1.
 
 A comparison is every evaluation of a comparison between two array values in
 the C code shown beside the animation

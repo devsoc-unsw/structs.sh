@@ -6,6 +6,7 @@ import {
   expectVisualiserInViewport,
 } from './crumbs-layout';
 import { CrumbsLocators } from './crumbs-locators';
+import { expectNoHorizontalOverflow } from './page-fit';
 import { stepAndSettle, stepBackUntilCounterDrops, stepToEnd, type StepReading } from './crumbs-stepping';
 import type { TransportControls } from './transport-controls';
 import { readDrawing } from './visualiser-drawing';
@@ -65,7 +66,7 @@ export class CrumbsPage {
    * `Crumb #<number> · <date> · <template title>`, the date only when the crumb has one).
    */
   async eyebrowText(context: string): Promise<string> {
-    const eyebrow = this.page.getByText(/^\s*(Crumb|Crumbs|Daily) #\d+ · /).first();
+    const eyebrow = this.ui.eyebrow;
     await expect(
       eyebrow,
       `${context}: the line above the page heading should start "Crumb #" followed by the crumb's number and " · "`,
@@ -301,7 +302,7 @@ export class CrumbsPage {
     await this.page.keyboard.press(key);
   }
 
-  async pressKey(key: 'ArrowLeft' | 'ArrowRight' | 'Enter' | 'Space' | 'Escape' | 'Tab'): Promise<void> {
+  async pressKey(key: 'ArrowLeft' | 'ArrowRight' | 'Enter' | 'Space' | 'Escape' | 'Tab' | 'Shift+Tab'): Promise<void> {
     await this.page.keyboard.press(key);
   }
 
@@ -429,6 +430,16 @@ export class CrumbsPage {
       })
       .not.toBe('');
     return copied;
+  }
+
+  /** Asserts the current document has no horizontal overflow. */
+  async expectNoHorizontalOverflow(context: string): Promise<void> {
+    await expectNoHorizontalOverflow(this.page, context);
+  }
+
+  /** Asserts the crumb array is still shown, so the page is still the game. */
+  async expectStillOnCrumb(context: string): Promise<void> {
+    await expect(this.ui.arrayGroup, `${context}: the Crumb array should still be shown`).toBeVisible();
   }
 
   // --------------------------------------------------------------- helpers
