@@ -29,7 +29,7 @@ type LoaderState =
 
 ## Design rules
 
-- **Extract pure state modules**: keep transition logic and invariants in framework-free functions or reducers alongside the hook or session that owns them (for example `client/src/daily/playMachine.ts`, `client/src/daily/runSyncMachine.ts`, `client/src/visualiser/stageCamera.ts`, and `client/src/visualiser/dualSessionState.ts`). Keep source files within `scripts/check-file-sizes.mjs`.
+- **Extract pure state modules**: keep transition logic and invariants in framework-free functions or reducers alongside the hook or session that owns them (for example `client/src/crumbs/playMachine.ts`, `client/src/crumbs/runSyncMachine.ts`, `client/src/visualiser/stageCamera.ts`, and `client/src/visualiser/dualSessionState.ts`). Keep source files within `scripts/check-file-sizes.mjs`.
 - **Gate effects on state, not best-effort suppression**: if an effect runs before a dependency attaches (such as theme restoration or initial playback sync), do not mark the pending transition as applied until the effect can act.
 - **Pair async results with an identity when races exist**: tag in-flight work and held slots with a monotonic `runId` or `key` so stale resolutions from an aborted run or React StrictMode double-mount are ignored cleanly.
 
