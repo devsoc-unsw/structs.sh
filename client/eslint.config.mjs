@@ -228,6 +228,29 @@ const debuggerConfig = defineConfig([
   },
 ]);
 
+const airbnbRestrictedSyntax = configs.react.recommended.flatMap((config) => {
+  const entry = config.rules?.['no-restricted-syntax'];
+  return Array.isArray(entry) ? entry.slice(1) : [];
+});
+
+const uiWidgetRoleConfig = defineConfig([
+  {
+    name: 'structs/no-raw-aria-widget-roles',
+    files: CONCISE_COPY_STRICT,
+    ignores: ['**/*.test.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...airbnbRestrictedSyntax,
+        {
+          selector: "JSXAttribute[name.name='role'][value.type='Literal'][value.value=/^(dialog|alertdialog|menu|listbox|combobox)$/]",
+          message: 'Use the @ui-sdk/react primitive (e.g. @ui-sdk/react/dialog, menu, select, combobox) instead of hand-rolling a raw ARIA widget role.',
+        },
+      ],
+    },
+  },
+]);
+
 export default defineConfig([
   includeIgnoreFile(gitignorePath),
   ...jsConfig,
@@ -238,4 +261,5 @@ export default defineConfig([
   ...coloursConfig,
   ...copyConfig,
   ...debuggerConfig,
+  ...uiWidgetRoleConfig,
 ]);

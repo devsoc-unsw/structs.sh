@@ -10,6 +10,18 @@ const TARGET_DIRS = [
   'client/src/visualiser',
 ];
 
+export const LEGACY_HEX_CEILINGS = {
+  'client/src/landing/Landing.module.css': 35,
+  'client/src/landing/Sponsors.module.css': 2,
+  'client/src/crumbs/CrumbArray.module.css': 1,
+  'client/src/crumbs/Crumbs.module.css': 14,
+  'client/src/visualiser/CodePanel.module.css': 2,
+  'client/src/visualiser/Operations.module.css': 4,
+  'client/src/visualiser/Shortcuts.module.css': 14,
+  'client/src/visualiser/Transport.module.css': 4,
+  'client/src/visualiser/Visualiser.module.css': 27,
+};
+
 const VISUALISER_PATH = /(^|\/)client\/src\/visualiser\//;
 const TRANSITION_DECL = /(?:^|[;{}])\s*(transition(?:-property)?)\s*:\s*([^;{}]+)/gi;
 const TIMING_DECL = /(?:^|[;{}])\s*((?:transition|animation)(?:-timing-function)?)\s*:\s*([^;{}]+)/gi;
@@ -17,6 +29,8 @@ const SCALE_ZERO = /(?<![a-zA-Z0-9_-])scale\(\s*0\s*\)/gi;
 const BARE_EASE_IN = /(?<![a-zA-Z0-9_-])ease-in(?!-out)(?![a-zA-Z0-9_-])/i;
 const TOPIC_CLASS =
   /\.(hash-table|hashTable|linked-list|linkedList|binary-search-tree|binarySearchTree|bst|avl|sorting|heap)(?=[-_A-Z]|(?![a-zA-Z0-9_-]))/g;
+const URL_FUNC = /url\(\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^)]*)\s*\)/gi;
+const HEX_COLOUR = /(?<![a-zA-Z0-9_-])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![a-zA-Z0-9_-])/g;
 
 function stripCssComments(content) {
   return content.replace(/\/\*[\s\S]*?\*\//g, (match) => match.replace(/[^\n]/g, ' '));
@@ -69,7 +83,7 @@ export function checkCssText(filePath, content) {
     });
   }
 
-  const normalizedPath = filePath.replace(/\\/g, '/');
+  const normalizedPath = filePath.replace(/\\/g, '/').replace(/^(\.\/)+/, '');
   if (VISUALISER_PATH.test(normalizedPath)) {
     for (const match of stripped.matchAll(TOPIC_CLASS)) {
       findings.push({
@@ -77,6 +91,32 @@ export function checkCssText(filePath, content) {
         line: lineAt(stripped, match.index),
         rule: 'no-topic-css-class',
         message: `Avoid topic-specific CSS class \`${match[0]}\` in shared visualiser styles.`,
+      });
+    }
+  }
+
+  const withoutUrls = stripped.replace(URL_FUNC, (match) => match.replace(/[^\n]/g, ' '));
+  const hexMatches = [...withoutUrls.matchAll(HEX_COLOUR)];
+  const ceiling = Object.hasOwn(LEGACY_HEX_CEILINGS, normalizedPath)
+    ? LEGACY_HEX_CEILINGS[normalizedPath]
+    : undefined;
+
+  if (ceiling === undefined) {
+    for (const match of hexMatches) {
+      findings.push({
+        path: filePath,
+        line: lineAt(stripped, match.index),
+        rule: 'no-hardcoded-css-colour',
+        message: `Avoid hardcoded colour \`${match[0]}\`; use a CSS custom property from the theme instead.`,
+      });
+    }
+  } else if (hexMatches.length > ceiling) {
+    for (const match of hexMatches.slice(ceiling)) {
+      findings.push({
+        path: filePath,
+        line: lineAt(stripped, match.index),
+        rule: 'no-hardcoded-css-colour',
+        message: `Hardcoded colour \`${match[0]}\` exceeds legacy ceiling of ${ceiling} (${hexMatches.length} found); use a CSS custom property from the theme instead.`,
       });
     }
   }

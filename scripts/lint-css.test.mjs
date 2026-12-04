@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-// Tests of scripts/lint-css.mjs: checks CSS files for motion and shared-visualiser
-// rules (no-transition-all, no-scale-zero, no-ease-in, no-topic-css-class).
+// Tests of scripts/lint-css.mjs: checks CSS files for motion, colour, and
+// shared-visualiser rules (no-transition-all, no-scale-zero, no-ease-in,
+// no-topic-css-class, no-hardcoded-css-colour).
 
 let checkCssText;
+let legacyHexCeilings;
 let loadError;
 try {
-  ({ checkCssText } = await import('./lint-css.mjs'));
+  const mod = await import('./lint-css.mjs');
+  checkCssText = mod.checkCssText;
+  legacyHexCeilings = mod.LEGACY_HEX_CEILINGS;
 } catch (error) {
   loadError = error;
 }
@@ -239,6 +243,190 @@ describe('lint-css: no-topic-css-class', () => {
       );
     });
   }
+});
+
+function getLegacyCeiling(filePath) {
+  if (loadError) {
+    assert.fail(`could not import scripts/lint-css.mjs: ${loadError.message}`);
+  }
+  assert.ok(
+    legacyHexCeilings && typeof legacyHexCeilings === 'object' && !Array.isArray(legacyHexCeilings),
+    `named export LEGACY_HEX_CEILINGS from scripts/lint-css.mjs should be a plain object, got ${JSON.stringify(legacyHexCeilings)}`,
+  );
+  const ceiling = legacyHexCeilings[filePath];
+  assert.equal(
+    typeof ceiling,
+    'number',
+    `LEGACY_HEX_CEILINGS[${JSON.stringify(filePath)}] should be a number, got ${JSON.stringify(ceiling)}`,
+  );
+  return ceiling;
+}
+
+describe('lint-css: no-hardcoded-css-colour', () => {
+  const newFile = 'client/src/visualiser/LoadDialog.module.css';
+  const legacyFile = 'client/src/visualiser/Shortcuts.module.css';
+
+  const hexCases = [
+    ['3-digit hex #fff', '  background: #fff;'],
+    ['4-digit hex #fff8', '  border-color: #fff8;'],
+    ['6-digit hex #23225e', '  color: #23225e;'],
+    ['8-digit hex #c53a3a80', '  box-shadow: 0 2px 4px #c53a3a80;'],
+    ['mixed-case hex #A1b2C3', '  border: 2px solid #A1b2C3;'],
+  ];
+
+  for (const [label, declaration] of hexCases) {
+    it(`flags ${label} in a non-legacy CSS file`, () => {
+      const css = lines('.dialog {', declaration, '}');
+      assertSingleFinding(
+        newFile,
+        css,
+        'no-hardcoded-css-colour',
+        2,
+        `${label} (${declaration.trim()})`,
+      );
+    });
+  }
+
+  it('reports every hardcoded hex colour with its line number in a non-legacy file', () => {
+    const css = lines(
+      '.dialog {',
+      '  border: 1px solid #23225e;',
+      '  background: #fff;',
+      '}',
+    );
+    const findings = runCheck(newFile, css);
+    assert.deepEqual(
+      findings.map((f) => `${f.rule}@${f.line}`),
+      ['no-hardcoded-css-colour@2', 'no-hardcoded-css-colour@3'],
+      `${newFile} with hex colours on lines 2 and 3 should report two no-hardcoded-css-colour findings, got ${show(findings)}`,
+    );
+  });
+
+  it('ignores hex colours inside single-line and multi-line comments', () => {
+    const css = lines(
+      '/* color: #fff; */',
+      '.dialog {',
+      '  /*',
+      '   * background: #23225e;',
+      '   * box-shadow: 0 2px 4px #c53a3a80;',
+      '   */',
+      '  color: var(--ink);',
+      '}',
+    );
+    const findings = runCheck(newFile, css);
+    assert.deepEqual(
+      findings,
+      [],
+      `commented hex colours in ${newFile} should produce no findings, got ${show(findings)}`,
+    );
+  });
+
+  it('ignores URL fragment references like url(#clip) and url(#abc)', () => {
+    const css = lines(
+      '.icon {',
+      '  clip-path: url(#clip);',
+      '  filter: url(#abc);',
+      '  mask: url(#deadbeef);',
+      '}',
+    );
+    const findings = runCheck(newFile, css);
+    assert.deepEqual(
+      findings,
+      [],
+      `URL fragment references url(#clip), url(#abc), url(#deadbeef) in ${newFile} should produce no findings, got ${show(findings)}`,
+    );
+  });
+
+  it('does not flag CSS custom properties, transparent, or currentColor', () => {
+    const css = lines(
+      '.panel {',
+      '  color: var(--ink);',
+      '  background: var(--surface);',
+      '  border-color: transparent;',
+      '  outline-color: currentColor;',
+      '}',
+    );
+    const findings = runCheck(newFile, css);
+    assert.deepEqual(
+      findings,
+      [],
+      `CSS custom properties (var(--ink), var(--surface)), transparent, and currentColor in ${newFile} should produce no findings, got ${show(findings)}`,
+    );
+  });
+
+  it('exports LEGACY_HEX_CEILINGS with positive integer ceilings including Shortcuts.module.css at 14', () => {
+    const ceiling = getLegacyCeiling(legacyFile);
+    assert.equal(
+      ceiling,
+      14,
+      `LEGACY_HEX_CEILINGS[${JSON.stringify(legacyFile)}] should be 14, got ${JSON.stringify(ceiling)}`,
+    );
+    assert.equal(
+      legacyHexCeilings[newFile],
+      undefined,
+      `new file ${newFile} should not appear in LEGACY_HEX_CEILINGS, got ${JSON.stringify(legacyHexCeilings[newFile])}`,
+    );
+    for (const [path, limit] of Object.entries(legacyHexCeilings)) {
+      assert.ok(
+        Number.isInteger(limit) && limit > 0,
+        `LEGACY_HEX_CEILINGS[${JSON.stringify(path)}] should be a positive integer, got ${JSON.stringify(limit)}`,
+      );
+    }
+  });
+
+  it('reports zero no-hardcoded-css-colour findings for a legacy file at its ceiling', () => {
+    const ceiling = getLegacyCeiling(legacyFile);
+    const css = lines('.dialog {', ...Array.from({ length: ceiling }, () => '  color: #23225e;'), '}');
+    const findings = runCheck(legacyFile, css);
+    assert.deepEqual(
+      findings,
+      [],
+      `${legacyFile} with ${ceiling} hex literals (at its legacy ceiling of ${ceiling}) should report no findings, got ${show(findings)}`,
+    );
+  });
+
+  it('reports a no-hardcoded-css-colour finding when a legacy file exceeds its ceiling', () => {
+    const ceiling = getLegacyCeiling(legacyFile);
+    const count = ceiling + 1;
+    const css = lines('.dialog {', ...Array.from({ length: count }, () => '  color: #23225e;'), '}');
+    const findings = runCheck(legacyFile, css);
+    const colourFindings = findings.filter((f) => f.rule === 'no-hardcoded-css-colour');
+    assert.ok(
+      colourFindings.length >= 1,
+      `${legacyFile} with ${count} hex literals (exceeding its legacy ceiling of ${ceiling}) should report at least one no-hardcoded-css-colour finding, got ${show(findings)}`,
+    );
+    for (const finding of colourFindings) {
+      assert.equal(
+        finding.path,
+        legacyFile,
+        `legacy ceiling finding.path should be ${legacyFile}, got ${JSON.stringify(finding.path)} (finding: ${show([finding])})`,
+      );
+      assert.ok(
+        Number.isInteger(finding.line) && finding.line >= 1,
+        `legacy ceiling finding.line should be a positive integer, got ${JSON.stringify(finding.line)} (finding: ${show([finding])})`,
+      );
+      assert.ok(
+        typeof finding.message === 'string' && finding.message.trim().length > 0,
+        `legacy ceiling finding.message should be a non-empty string, got ${JSON.stringify(finding.message)}`,
+      );
+    }
+  });
+
+  it('still reports other CSS rules in a legacy file at or below its hex ceiling', () => {
+    const ceiling = getLegacyCeiling(legacyFile);
+    assert.ok(
+      ceiling >= 1,
+      `${legacyFile} legacy ceiling should be >= 1 for this test, got ${JSON.stringify(ceiling)}`,
+    );
+    const css = lines('.dialog {', '  color: #23225e;', '  transition: all 0.2s;', '}');
+    assertSingleFinding(
+      legacyFile,
+      css,
+      'no-transition-all',
+      3,
+      `transition: all 0.2s; alongside 1 legacy hex literal in ${legacyFile}`,
+    );
+  });
 });
 
 describe('lint-css: multiple findings in one file', () => {
