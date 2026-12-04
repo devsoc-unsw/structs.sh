@@ -5,9 +5,9 @@
 was recorded from the `debugger` container over Socket.IO, and checked by
 hand. Only the file name in `frame_info` was changed, from a temporary path.
 
-GDB skips the first line of `main` (see `e2e/known-failures/gdb.json`), so its
-first state is line 17, the wasm debugger's second step. Uninitialised
-variables hold whatever was on the stack, where wasm memory starts zeroed.
+GDB skips the first line of `main`, so its first state is line 17, the wasm
+debugger's second step. Uninitialised variables hold whatever was on the stack,
+where wasm memory starts zeroed.
 
 `realloc_shrink.c` shrinks a block of four `struct node`s to one with
 `realloc`, then mallocs a block of ints. wasm's malloc shrinks it in place

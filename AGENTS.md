@@ -1,18 +1,11 @@
 # Agent instructions
 
-This repo keeps its rules for agents in `.claude/rules/`. Every agent working
-here follows them, whatever tool runs it, so read every file in that folder
-before you plan or change anything:
+Follow `.claude/rules/testing.md` and `.claude/rules/visualisers.md`.
 
-- `.claude/rules/testing.md`: every behaviour change comes with a test, tests
-  come first, and the test writer and the implementer are different agents.
-- `.claude/rules/visualisers.md`: new visualisers, modes and reworks are built
-  from the parts the existing visualisers already use, with no topic-only
-  features in shared code.
+For stateful hooks, controllers, or async lifecycles, model each stage as an explicit discriminated-union state machine carrying only stage-valid fields, with pure transitions, monotonic request IDs (rechecked on apply and invalidated on cancel/reset/topic change), and exhaustive `satisfies never` switches.
 
-The step-by-step procedures (reviewing a branch, keeping state machines
-explicit, and others) are in `.claude/skills/`. Each skill's `SKILL.md` says
-when it applies.
-
-If a rule here and an instruction from your own tool disagree, the rule here
-wins for this repo.
+Checks CI runs:
+- `pnpm run wasm` (builds debugger and crumbs wasm; needed before client tests/build)
+- `cd client && pnpm run tsc && pnpm run lint && pnpm test && pnpm run build`
+- `pnpm run lint:css && pnpm run check:file-sizes && pnpm run check:workflows && pnpm run test:scripts`
+- `pnpm run e2e:typecheck && pnpm run e2e:lint --max-warnings 0 && pnpm run check:known-failures`

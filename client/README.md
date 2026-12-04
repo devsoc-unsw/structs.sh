@@ -1,10 +1,13 @@
-### Running the front-end without Docker
+# Structs client
 
-1. Run `pnpm install` in the repo root to install node modules
-2. `cd` into the `client` directory
-3. Run `pnpm start` to start the server. The frontend should be accessible at `localhost:3000`
+## Local development
 
-# Running Docker image
+From the repo root:
 
-To run the app with Docker, (both the client and server simultaneously) see the instructs in the [README.md](/README.md) in the project root directory.
+1. `pnpm install`
+2. `pnpm run wasm` (builds `instrumenter.wasm` and `crumbs.wasm`; requires Rust)
+3. `cd client && pnpm start` (serves on `http://localhost:3000`)
 
+## Docker
+
+From the repo root, run `docker compose up --build` (see `docs/docs/contributing.md` for full setup details).
