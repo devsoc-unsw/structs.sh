@@ -21,6 +21,8 @@
     "check:pr": "node scripts/check-pr.mjs --local",
     "check:known-failures": "node scripts/check-known-failures.mjs",
     "check:file-sizes": "node scripts/check-file-sizes.mjs",
+    "lint:css": "node scripts/lint-css.mjs",
+    "check:workflows": "node scripts/check-workflows.mjs",
     "report:comments": "node scripts/report-new-comments.mjs",
     "test:scripts": "node --test scripts/*.test.mjs",
     "e2e:lint": "eslint e2e",

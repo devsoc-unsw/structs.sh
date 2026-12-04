@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { inScope } from './check-file-sizes.mjs';
 import { findTargetBranch } from './target-branch.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -33,6 +34,9 @@ const e2e = under('e2e/');
 const instrumenter = changed.filter((p) => p.startsWith('instrumenter/') || p === 'rust-toolchain.toml');
 const crumbs = changed.filter((p) => p.startsWith('game-server/') || p === 'rust-toolchain.toml');
 const scripts = under('scripts/');
+const workflows = changed.filter((p) => p.startsWith('.github/workflows/') || p === 'scripts/check-workflows.mjs');
+const cssFiles = changed.filter((p) => p.endsWith('.css') || p === 'scripts/lint-css.mjs');
+const codeFiles = changed.filter((p) => inScope(p));
 const lintable = (files, prefix) => present(files).filter((p) => /\.(ts|tsx)$/.test(p)).map((p) => p.slice(prefix.length));
 
 const dependencies = changed.some((p) => ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml'].includes(p));
@@ -50,6 +54,15 @@ const add = (name, cmd, args, cwd = root) => checks.push({ name, cmd, args, cwd 
 const skipped = [];
 
 add('PR rules', process.execPath, [join(root, 'scripts/check-pr.mjs'), '--local', '--base', base]);
+if (codeFiles.length) {
+  add('file sizes', process.execPath, [join(root, 'scripts/check-file-sizes.mjs')]);
+}
+if (cssFiles.length) {
+  add('css lint', process.execPath, [join(root, 'scripts/lint-css.mjs')]);
+}
+if (workflows.length) {
+  add('workflow checks', process.execPath, [join(root, 'scripts/check-workflows.mjs')]);
+}
 if (scripts.length) {
   const tests = readdirSync(join(root, 'scripts')).filter((f) => f.endsWith('.test.mjs'));
   add('script tests', process.execPath, ['--test', ...tests.map((f) => join(root, 'scripts', f))]);
@@ -79,6 +92,14 @@ if (instrumenter.length) {
     add('instrumenter: clippy', 'cargo', ['clippy', '--all-targets', '--', '-D', 'warnings'], cwd);
     add('instrumenter: tests', 'cargo', ['test'], cwd);
   } else skipped.push('instrumenter: fmt, clippy and tests (cargo is not installed)');
+}
+if (crumbs.length) {
+  if (cargo) {
+    const cwd = join(root, 'game-server');
+    add('game-server: fmt', 'cargo', ['fmt', '--check'], cwd);
+    add('game-server: clippy', 'cargo', ['clippy', '--workspace', '--all-targets', '--', '-D', 'warnings'], cwd);
+    add('game-server: tests', 'cargo', ['test', '--workspace'], cwd);
+  } else skipped.push('game-server: fmt, clippy and tests (cargo is not installed)');
 }
 if (checkClient || instrumenter.length || crumbs.length) {
   const generated = 'client/src/Services';

@@ -51,6 +51,10 @@ export default tseslint.config(
           selector: `CallExpression[callee.object.name='page'][callee.property.name='${method}']`,
           message: `Tests don't touch page internals. Add a method to e2e/support/debugger-page.ts instead of calling page.${method}().`,
         })),
+        {
+          selector: "CallExpression[callee.name='setTimeout']",
+          message: 'No fixed sleeps in e2e tests. Wait on a visible condition instead.',
+        },
       ],
     },
   },

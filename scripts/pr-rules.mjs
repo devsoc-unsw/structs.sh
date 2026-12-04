@@ -8,7 +8,7 @@ const PROTECTED = [
   /^\.github\//,
   /^\.claude\//,
   /^skills-lock\.json$/,
-  /^scripts\/(pr-rules|check-pr|check-known-failures|check-changed|target-branch|check-file-sizes|lint-one-stage-value|retired-names)\.mjs$/,
+  /^scripts\/(pr-rules|check-pr|check-known-failures|check-changed|target-branch|check-file-sizes|lint-one-stage-value|retired-names|lint-concise-ui-copy|lint-concise-ui-copy-text|report-new-comments|comment-scanner|lint-visualiser-rules|lint-css|check-workflows)\.mjs$/,
   /(^|\/)\.?clippy\.toml$/,
   /^(client\/)?eslint\.config\.mjs$/,
   /^commitlint\.config\.js$/,

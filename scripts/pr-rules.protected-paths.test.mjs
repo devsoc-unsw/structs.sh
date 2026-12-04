@@ -244,6 +244,13 @@ describe('protected-paths', () => {
     { path: 'scripts/lint-one-stage-value.mjs', what: 'the one-stage-value ESLint rule' },
     { path: 'scripts/retired-names.mjs', what: 'the retired-names list the lint config uses' },
     { path: 'scripts/check-file-sizes.mjs', what: 'the file-size check and the scope the lint rules use' },
+    { path: 'scripts/lint-concise-ui-copy.mjs', what: 'the concise-ui-copy ESLint rule' },
+    { path: 'scripts/lint-concise-ui-copy-text.mjs', what: 'the concise-ui-copy text matcher' },
+    { path: 'scripts/report-new-comments.mjs', what: 'the new-comments report script' },
+    { path: 'scripts/comment-scanner.mjs', what: 'the comment scanner used by comment checks' },
+    { path: 'scripts/lint-visualiser-rules.mjs', what: 'the visualiser ESLint rules' },
+    { path: 'scripts/lint-css.mjs', what: 'the CSS lint script' },
+    { path: 'scripts/check-workflows.mjs', what: 'the workflow SHA-pinning check script' },
   ];
   for (const { path, what } of lintFiles) {
     for (const status of ['M', 'A']) {

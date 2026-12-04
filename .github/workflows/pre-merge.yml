@@ -119,9 +119,13 @@ jobs:
           cache: true
       - name: Tests for the repo scripts
         run: pnpm run test:scripts
-      - name: Debugger files stay under their line limits
+      - name: Code files stay under their line limits
         run: pnpm run check:file-sizes
-      - name: New comments in the debugger's code
+      - name: CSS lint
+        run: pnpm run lint:css
+      - name: Workflow checks
+        run: pnpm run check:workflows
+      - name: New comments in source files
         continue-on-error: true
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

@@ -14,127 +14,64 @@ import vitestPlugin from '@vitest/eslint-plugin';
 import { inScope, kindOf } from '../scripts/check-file-sizes.mjs';
 import conciseUiCopy from '../scripts/lint-concise-ui-copy.mjs';
 import oneStageValue from '../scripts/lint-one-stage-value.mjs';
+import { noTopicSlugBranch, noVisualiserDurationConstants } from '../scripts/lint-visualiser-rules.mjs';
 import { retiredNames, studentFreeIdentifier } from '../scripts/retired-names.mjs';
 
 const gitignorePath = path.resolve('.', '.gitignore');
 
-const jsConfig = defineConfig([
-  // ESLint recommended config
-  {
-    name: 'js/config',
-    ...js.configs.recommended,
-  },
-]);
+const jsConfig = defineConfig([{ name: 'js/config', ...js.configs.recommended }]);
 
-const reactConfig = defineConfig([
-  // Airbnb React recommended config
-  ...configs.react.recommended,
-  // Airbnb React hooks config
-  ...configs.react.hooks,
-]);
+const reactConfig = defineConfig([...configs.react.recommended, ...configs.react.hooks]);
 
-const typescriptConfig = defineConfig([
-  // Airbnb React TypeScript config
-  ...configs.react.typescript,
-]);
+const typescriptConfig = defineConfig([...configs.react.typescript]);
 
 const prettierConfig = defineConfig([
-  // Prettier plugin
-  {
-    name: 'prettier/plugin/config',
-    plugins: {
-      prettier: prettierPlugin,
-    },
-  },
-  // Prettier config
+  { name: 'prettier/plugin/config', plugins: { prettier: prettierPlugin } },
   {
     name: 'prettier/config',
-    rules: {
-      ...prettierConfigRules,
-      'prettier/prettier': 'error',
-    },
+    rules: { ...prettierConfigRules, 'prettier/prettier': 'error' },
   },
 ]);
 
 const overrideConfig = defineConfig([
   {
-    plugins: {
-      "@typescript-eslint": tsPlugin,
-    },
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
+    plugins: { '@typescript-eslint': tsPlugin },
     languageOptions: {
-      globals: {
-        ...globals.browser,
-        ...globals.jest,
-      },
-
+      globals: { ...globals.browser, ...globals.jest },
       parser: tsParser,
       ecmaVersion: 12,
-      sourceType: "module",
-
-      parserOptions: {
-        ecmaFeatures: {
-          jsx: true,
-        },
-
-        // project: ["tsconfig.json"],
-      },
+      sourceType: 'module',
+      parserOptions: { ecmaFeatures: { jsx: true } },
     },
-
-    settings: {
-      react: {
-        version: "detect",
-      },
-    },
-
+    settings: { react: { version: 'detect' } },
     rules: {
-      "react/prop-types": "error",
-      "no-underscore-dangle": "off",
-
-      "no-param-reassign": ["error", {
-        props: false,
-      }],
-
-      "react/function-component-definition": [2, {
-        namedComponents: "arrow-function",
-        unnamedComponents: "arrow-function",
-      }],
-
-      "no-console": "off",
-      "no-alert": "off",
-      "no-nested-ternary": "off",
-      "import/prefer-default-export": "off",
-      "react/require-default-props": "off",
-      "react/no-array-index-key": "off",
-      "react/jsx-props-no-spreading": "off",
-
-      "react/no-unstable-nested-components": ["error", {
-        allowAsProps: true,
-      }],
-
-      "react/react-in-jsx-scope": "off",
-      "jsx-a11y/anchor-is-valid": "off",
-      "class-methods-use-this": "off",
-      "no-unused-vars": "off",
-
-      "@typescript-eslint/no-unused-vars": ["error", {
-        argsIgnorePattern: "^_",
-        ignoreRestSiblings: true,
-      }],
-
-      "no-plusplus": "off",
-
-      "prettier/prettier": ["error", {
-        endOfLine: "auto",
-      }],
+      'react/prop-types': 'error',
+      'no-underscore-dangle': 'off',
+      'no-param-reassign': ['error', { props: false }],
+      'react/function-component-definition': [2, { namedComponents: 'arrow-function', unnamedComponents: 'arrow-function' }],
+      'no-console': 'off',
+      'no-alert': 'off',
+      'no-nested-ternary': 'off',
+      'import/prefer-default-export': 'off',
+      'react/require-default-props': 'off',
+      'react/no-array-index-key': 'off',
+      'react/jsx-props-no-spreading': 'off',
+      'react/no-unstable-nested-components': ['error', { allowAsProps: true }],
+      'react/react-in-jsx-scope': 'off',
+      'jsx-a11y/anchor-is-valid': 'off',
+      'class-methods-use-this': 'off',
+      'no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', ignoreRestSiblings: true }],
+      'no-plusplus': 'off',
+      'prettier/prettier': ['error', { endOfLine: 'auto' }],
     },
   },
   {
-    files: ["**/*.test.{ts,tsx}", "src/test/**", "vitest.config.ts"],
-    rules: {
-      "import/no-extraneous-dependencies": ["error", { devDependencies: true }],
-    },
+    files: ['**/*.test.{ts,tsx}', 'src/test/**', 'vitest.config.ts'],
+    rules: { 'import/no-extraneous-dependencies': ['error', { devDependencies: true }] },
   },
-])
+]);
 
 
 // Colours come from the theme (src/structsThemes.ts), a palette.ts or a
@@ -145,6 +82,8 @@ const structsPlugin = {
   rules: {
     'concise-ui-copy': conciseUiCopy,
     'one-stage-value': oneStageValue,
+    'no-topic-slug-branch': noTopicSlugBranch,
+    'no-visualiser-duration-constants': noVisualiserDurationConstants,
     'no-hardcoded-colour': {
       meta: {
         type: 'suggestion',
@@ -171,13 +110,27 @@ const structsPlugin = {
   },
 };
 
+const COLOURS_STRICT = [
+  'src/visualiser/**/*.{ts,tsx}',
+  'src/crumbs/**/*.{ts,tsx}',
+  'src/ui/**/*.{ts,tsx}',
+  'src/visualiser-src/hash-table-visualiser/**/*.{ts,tsx}',
+];
+const COLOUR_THEME_IGNORES = ['src/visualiser/canvasThemes.ts', 'src/**/palette.ts', 'src/**/constants.ts'];
 const coloursConfig = defineConfig([
   {
     name: 'structs/colours',
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/structsThemes.ts', 'src/**/palette.ts', 'src/**/constants.ts'],
+    ignores: ['src/structsThemes.ts', ...COLOUR_THEME_IGNORES, ...COLOURS_STRICT],
     plugins: { structs: structsPlugin },
     rules: { 'structs/no-hardcoded-colour': 'warn' },
+  },
+  {
+    name: 'structs/colours-strict',
+    files: COLOURS_STRICT,
+    ignores: [...COLOUR_THEME_IGNORES, '**/*.test.{ts,tsx}'],
+    plugins: { structs: structsPlugin },
+    rules: { 'structs/no-hardcoded-colour': 'error' },
   },
 ]);
 
@@ -231,7 +184,47 @@ const debuggerConfig = defineConfig([
     rules: {
       'id-denylist': ['error', ...retiredNames],
       'id-match': ['error', studentFreeIdentifier, { properties: true, classFields: true }],
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [{ name: '@ui-sdk/react', message: 'Import from a @ui-sdk/react subpath instead (e.g. @ui-sdk/react/button).' }],
+          patterns: [{ group: ['@ui-sdk/core/internal/*'], message: 'Do not import from @ui-sdk/core/internal/*.' }],
+        },
+      ],
     },
+  },
+  {
+    name: 'structs/vitest-hygiene',
+    files: ['src/**/*.test.{ts,tsx}'],
+    plugins: { vitest: vitestPlugin },
+    rules: { 'vitest/no-focused-tests': 'error', 'vitest/no-disabled-tests': 'error' },
+  },
+  {
+    name: 'structs/visualiser-rules',
+    files: ['src/visualiser/**/*.{ts,tsx}', 'src/visualiser-src/common/**/*.{ts,tsx}', 'src/visualiser-src/controller/**/*.{ts,tsx}'],
+    ignores: ['src/visualiser/topics.ts', '**/*.test.{ts,tsx}'],
+    plugins: { structs: structsPlugin },
+    rules: { 'structs/no-topic-slug-branch': 'error' },
+  },
+  {
+    name: 'structs/visualiser-durations',
+    files: ['src/visualiser-src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    plugins: { structs: structsPlugin },
+    rules: { 'structs/no-visualiser-duration-constants': 'error' },
+  },
+  {
+    name: 'structs/ban-ts-comment',
+    files: [
+      'src/crumbs/**/*.{ts,tsx}',
+      'src/landing/**/*.{ts,tsx}',
+      'src/visualiser/**/*.{ts,tsx}',
+      'src/ui/**/*.{ts,tsx}',
+      'src/visualiser-src/hash-table-visualiser/**/*.{ts,tsx}',
+      'src/Services/debugger/**/*.{ts,tsx}',
+      'src/Services/crumbs/**/*.{ts,tsx}',
+    ],
+    rules: { '@typescript-eslint/ban-ts-comment': ['error', { 'ts-ignore': true, 'ts-nocheck': true, 'ts-expect-error': 'allow-with-description' }] },
   },
 ]);
 
