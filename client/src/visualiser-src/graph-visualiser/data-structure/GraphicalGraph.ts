@@ -3,6 +3,7 @@ import AnimationProducer from '@/visualiser-src/common/AnimationProducer';
 import GraphicalDataStructure from '@/visualiser-src/common/GraphicalDataStructure';
 import { VISUALISER_CANVAS } from '@/visualiser-src/common/constants';
 import { injectIds } from '@/visualiser-src/common/helpers';
+import { generateNumbers } from '@/visualiser-src/common/RandomNumGenerator';
 import { Documentation } from '@/visualiser-src/common/typedefs';
 import Graph from './Graph';
 import GraphicalGraphNode from './GraphicalGraphNode';
@@ -255,15 +256,114 @@ export default class GraphicalGraph extends GraphicalDataStructure {
   }
 
   /**
-   * Builds the starting graph for Create New: a square on vertices 0 to 3.
+   * Populates an empty graph and fades all vertices and edges in at their final layout.
+   * Building the final positions first avoids intermediate relayout glides and out-of-place edges.
+   * @param vertices -- vertex numbers to insert
+   * @param edges -- undirected endpoint pairs to connect
+   * @returns nothing
+   */
+  private buildGraph(vertices: number[], edges: [number, number][]): void {
+    vertices.forEach((vertex) => {
+      if (this.model.insert(vertex)) {
+        this.svgNodes.set(vertex, GraphicalGraphNode.from(vertex, this.graphLayer));
+      }
+    });
+    edges.forEach(([a, b]) => {
+      if (this.model.addEdge(a, b)) {
+        const edge = this.graphLayer.path().attr({ ...pathAttributes, stroke: EDGE_STROKE });
+        this.svgEdges.set(this.edgeKey(a, b), edge);
+      }
+    });
+
+    this.positions = circularPositions(this.model.vertices);
+    const producer = new GraphAnimationProducer();
+    producer.applyLayout(Array.from(this.svgNodes.values()), this.positions);
+    this.model.edges.forEach(([a, b]) => {
+      producer.drawEdge(this.edgeBetween(a, b), this.point(a), this.point(b));
+    });
+  }
+
+  /**
+   * Builds a random connected graph using the shared random number generator.
    * @returns nothing
    */
   public generate(): void {
-    for (let vertex = 0; vertex < 4; vertex += 1) {
-      this.insert(vertex);
+    const vertices = generateNumbers();
+    if (vertices.length === 0) return;
+
+    // build a random spanning tree first so every vertex starts connected
+    const order = [...vertices];
+    for (let i = order.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
     }
-    for (let vertex = 0; vertex < 4; vertex += 1) {
-      this.addEdge(vertex, (vertex + 1) % 4);
+
+    const edgeSet = new Set<string>();
+    const edges: [number, number][] = [];
+    for (let i = 1; i < order.length; i += 1) {
+      const parent = order[Math.floor(Math.random() * i)];
+      const child = order[i];
+      edgeSet.add(this.edgeKey(parent, child));
+      edges.push([parent, child]);
     }
+
+    // add a few extra edges so the graph usually has cycles without getting cluttered
+    for (let i = 0; i < vertices.length; i += 1) {
+      for (let j = i + 1; j < vertices.length; j += 1) {
+        const a = vertices[i];
+        const b = vertices[j];
+        const key = this.edgeKey(a, b);
+        if (!edgeSet.has(key) && Math.random() < 0.15) {
+          edgeSet.add(key);
+          edges.push([a, b]);
+        }
+      }
+    }
+
+    this.buildGraph(vertices, edges);
+  }
+
+  /**
+   * Encodes the graph as [vertexCount, ...vertices, ...edgePairs] for saving.
+   * @returns length-prefixed vertex list followed by endpoint pairs
+   */
+  public get data(): number[] {
+    const { vertices } = this.model;
+    const encoded: number[] = [vertices.length, ...vertices];
+    this.model.edges.forEach(([a, b]) => {
+      encoded.push(a, b);
+    });
+    return encoded;
+  }
+
+  /**
+   * Restores a graph from saved data, ignoring invalid shapes without throwing.
+   * @param data -- encoded as [vertexCount, ...vertices, ...edgePairs]
+   * @returns nothing
+   */
+  public load(data: number[]): void {
+    if (!Array.isArray(data) || data.length === 0) return;
+
+    const vertexCount = data[0];
+    if (!Number.isInteger(vertexCount) || vertexCount < 0) return;
+    if (data.length < 1 + vertexCount) return;
+
+    const edgeValues = data.slice(1 + vertexCount);
+    if (edgeValues.length % 2 !== 0) return;
+    if (!data.every((value) => Number.isInteger(value) && value >= 0)) return;
+
+    const vertices = data.slice(1, 1 + vertexCount);
+    const vertexSet = new Set(vertices);
+    if (vertexSet.size !== vertices.length) return;
+
+    const edges: [number, number][] = [];
+    for (let i = 0; i < edgeValues.length; i += 2) {
+      const a = edgeValues[i];
+      const b = edgeValues[i + 1];
+      if (a === b || !vertexSet.has(a) || !vertexSet.has(b)) return;
+      edges.push([a, b]);
+    }
+
+    this.buildGraph(vertices, edges);
   }
 }
