@@ -1,6 +1,6 @@
 # Graph visualiser architecture
 
-The graph visualiser at a glance: which classes exist and how they connect. For the detail, see `Graph_Visualiser_Spec.md`.
+The graph visualiser at a glance: which classes exist and how they connect.
 
 ```mermaid
 classDiagram
@@ -55,14 +55,13 @@ classDiagram
     style Graph fill:#dff5e6,stroke:#2e7d4f
     style GraphicalGraphNode fill:#dff5e6,stroke:#2e7d4f
     style util fill:#dff5e6,stroke:#2e7d4f
-    style GraphicalGraph fill:#fff4d6,stroke:#b8860b,stroke-dasharray:4 3
+    style GraphicalGraph fill:#dff5e6,stroke:#2e7d4f
     style GraphAnimationProducer fill:#dff5e6,stroke:#2e7d4f
-    style PerOperationProducers fill:#fff4d6,stroke:#b8860b,stroke-dasharray:4 3
+    style PerOperationProducers fill:#dff5e6,stroke:#2e7d4f
 ```
 
 - Grey: shared code in `common/` and `controller/`. You use it but don't change it.
-- Green: done.
-- Dashed yellow: still to build.
+- Green: graph visualiser components.
 - Triangle arrows mean "is a kind of", the diamond means "owns", and plain arrows mean "uses".
 
 The per-operation producers are `GraphInsertAnimationProducer`, `GraphDeleteAnimationProducer`, `GraphAddEdgeAnimationProducer`, and `GraphDeleteEdgeAnimationProducer`. Each one just loads its C snippet into the code panel.
