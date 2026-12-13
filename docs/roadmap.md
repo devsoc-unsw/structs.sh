@@ -66,7 +66,8 @@ The visualiser track, in order:
 2. An edge type with weights and direction.
 3. The step log, with BFS as its first algorithm.
 4. Dijkstra, shown as BFS with a priority queue.
-5. The existing visualisers move onto the step log.
+5. The existing visualisers move onto the step log
+   ([`visualiser-rewrite.md`](visualiser-rewrite.md)).
 6. The rest of COMP2521's core: hash tables, union-find and tries, plus an
    LRU cache.
    - **Hash tables (v1)** (linear probing with tombstones) are
