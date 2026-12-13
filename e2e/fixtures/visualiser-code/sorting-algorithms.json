@@ -1,0 +1,232 @@
+{
+  "about": {
+    "page": "/visualiser/sorting-algorithms/301020",
+    "client": "The production build of dev at commit 0eccc8d7 (\"style(crumbs): tighten intro text and move keyboard controls below board (#149)\"), served by vite preview.",
+    "recorded": "2026-12-13",
+    "method": "Playwright at 1440x900 and Speed 1x opened the page, chose each operation in the Operations menu, filled in args and pressed Run. It read the narration line under Code and every line of the \"Code for this operation\" list (text trimmed; blank lines kept as \"\", since line numbers count them). Once the run ended by itself (Replay offered) it pressed Back to the start, then Next step until the readout showed Step M of M, reading after each step which line was marked aria-current=\"step\" (1-based). The line marked once the run ended by itself was the same as the last step. highlightedAtEachStep is null where the run shows \"No steps yet\". Every code line was checked against the C snippets in client/src/visualiser-src (typos included), and e2e/tests/code-panel.spec.ts replays every operation against the build and matches it."
+  },
+  "data": [
+    30,
+    10,
+    20
+  ],
+  "operations": {
+    "append": {
+      "args": [
+        "60 70"
+      ],
+      "narration": "Add values 60 70",
+      "code": [],
+      "highlightedAtEachStep": null
+    },
+    "delete": {
+      "args": [
+        "10"
+      ],
+      "narration": "Remove values 10",
+      "code": [],
+      "highlightedAtEachStep": null
+    },
+    "bubble": {
+      "args": [],
+      "narration": "Bubble sort",
+      "code": [
+        "void bubble_sort(int arr[], int arr_size) {",
+        "for (int i = 0; i < arr_size - 1; i++) {",
+        "int num_swaps = 0;",
+        "for (int j = 0; j < arr_size - i - 1; j++) {",
+        "if (arr[j] > arr[j + 1]) {",
+        "swap(&arr[j], &arr[j + 1]);",
+        "num_swaps++;",
+        "}",
+        "}",
+        "if (num_swaps == 0)",
+        "break;",
+        "}",
+        "}"
+      ],
+      "highlightedAtEachStep": [
+        5,
+        6,
+        6,
+        5,
+        5,
+        6,
+        6,
+        5,
+        5,
+        11
+      ]
+    },
+    "insertion": {
+      "args": [],
+      "narration": "Insertion sort",
+      "code": [
+        "void insertionSort(int a[], int arr_size)",
+        "{",
+        "for (int i = 1; i < arr_size; i++) {",
+        "int val = a[i];",
+        "for (int j = i; j > 0; j--) {",
+        "if (val >= a[j-1]))",
+        "break;",
+        "swap(a[j], a[j-1]);",
+        "}",
+        "}",
+        "}",
+        ""
+      ],
+      "highlightedAtEachStep": [
+        3,
+        4,
+        5,
+        6,
+        8,
+        3,
+        4,
+        5,
+        6,
+        8,
+        5,
+        6,
+        7,
+        3,
+        11
+      ]
+    },
+    "selection": {
+      "args": [],
+      "narration": "Selection sort",
+      "code": [
+        "void selection_sort(int arr[], int arr_size) {",
+        "for (int i = 0; i < arr_size - 1; i++) {",
+        "int min_index = i;",
+        "for (int j = i + 1; j < arr_size; j++) {",
+        "if (arr[j] < arr[min_index])",
+        "min_index = j;",
+        "}",
+        "swap(&arr[min_index], &arr[i]);",
+        "}",
+        "}"
+      ],
+      "highlightedAtEachStep": [
+        3,
+        5,
+        6,
+        5,
+        8,
+        2,
+        3,
+        5,
+        6,
+        8,
+        2,
+        10,
+        10
+      ]
+    },
+    "merge": {
+      "args": [],
+      "narration": "Merge sort",
+      "code": [
+        "void merge_sort(int arr[], int low, int high, int tmp[]) {",
+        "if (high <= low) {",
+        "return;",
+        "}",
+        "int mid = (low + high) / 2;",
+        "",
+        "merge_sort(arr, low, mid, tmp);",
+        "merge_sort(arr, mid + 1, high, tmp);",
+        "",
+        "int left = low, right = mid+1, k = 0;",
+        "// scan both segments, copying to tmp",
+        "while (left <= mid && right <= high) {",
+        "if (arr[left] < arr[right])",
+        "tmp[k++] = arr[left++];",
+        "else",
+        "tmp[k++] = arr[right++];",
+        "}",
+        "// copy items from unfinished segment",
+        "while (left <= mid) tmp[k++] = arr[left++];",
+        "while (right <= high) tmp[k++] = arr[right++];",
+        "",
+        "//copy tmp back to main array",
+        "for (left = low, k = 0; left <= high; left++, k++)",
+        "arr[left] = tmp[k];",
+        "}"
+      ],
+      "highlightedAtEachStep": [
+        1,
+        15,
+        16,
+        19,
+        1,
+        13,
+        14,
+        15,
+        16,
+        19,
+        24
+      ]
+    },
+    "quick": {
+      "args": [],
+      "narration": "Quick sort",
+      "code": [
+        "void quicksort(int a[], int lo, int hi)",
+        "{",
+        "int i; // index of pivot",
+        "if (hi <= lo) return;",
+        "i = partition(a, lo, hi);",
+        "quicksort(a, lo, i-1);",
+        "quicksort(a, i+1, hi);",
+        "}",
+        "int partition(int a[], int lo, int hi)",
+        "{",
+        "int v = a[lo];  // pivot",
+        "int  i = lo+1, j = hi;",
+        "for (;;) {",
+        "while (a[i] <= v && i < j) i++;",
+        "while (v < a[j] && j > i) j--;",
+        "if (i == j) break;",
+        "swap(a,i,j);",
+        "}",
+        "j = a[i] < v ? i : i-1;",
+        "swap(a,lo,j);",
+        "return j;",
+        "}"
+      ],
+      "highlightedAtEachStep": [
+        5,
+        11,
+        12,
+        14,
+        14,
+        14,
+        15,
+        16,
+        19,
+        19,
+        20,
+        21,
+        6,
+        5,
+        11,
+        12,
+        14,
+        15,
+        16,
+        19,
+        19,
+        20,
+        21,
+        6,
+        4,
+        7,
+        4,
+        7,
+        4,
+        4
+      ]
+    }
+  }
+}

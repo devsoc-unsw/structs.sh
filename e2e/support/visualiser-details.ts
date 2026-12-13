@@ -28,6 +28,41 @@ export class DetailedVisualiserPage extends VisualiserPage {
     return unbalancedValues(await readTree(this.page));
   }
 
+  // --------------------------------------------------------------- code panel
+
+  private get codePanel(): Locator {
+    return this.page.getByRole('complementary', { name: 'Code' });
+  }
+
+  private get codeList(): Locator {
+    return this.codePanel.getByRole('list', { name: 'Code for this operation' });
+  }
+
+  /** The narration line under the code panel's "Code" heading ("Insert 23"), or '' when there is none. */
+  async narration(): Promise<string> {
+    const title = this.codePanel.locator('[aria-live] p').first();
+    if ((await title.count()) === 0) return '';
+    return ((await title.textContent()) ?? '').trim();
+  }
+
+  /** Every line of the code panel's C code, trimmed, with blank lines kept as '' (line numbers count them). [] when no code is shown. */
+  async codeListing(): Promise<string[]> {
+    if ((await this.codeList.count()) === 0) return [];
+    return this.codeList.getByRole('listitem').evaluateAll((items) =>
+      items.map((item) => (item.querySelector('code')?.textContent ?? '').trim()),
+    );
+  }
+
+  /** The 1-based number of the code line marked as the current step (aria-current="step"), or null when none is. */
+  async highlightedLine(): Promise<number | null> {
+    if ((await this.codeList.count()) === 0) return null;
+    const marked = await this.codeList
+      .getByRole('listitem')
+      .evaluateAll((items) => items.flatMap((item, index) => (item.getAttribute('aria-current') === 'step' ? [index + 1] : [])));
+    if (marked.length > 1) throw new Error(`the code panel marks ${marked.length} lines as the current step (lines ${marked.join(', ')}); expected at most one`);
+    return marked[0] ?? null;
+  }
+
   // -------------------------------------------------------------------- boxes
 
   /** The labels of the operation's input boxes marked aria-invalid="true", in order. */
