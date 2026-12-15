@@ -476,6 +476,22 @@ Found in 0a:
   traversals and rotations have none. Pinned by "<command> runs on the
   cleared structure".
 
+Found in 0b (pinned by the `sorting-*.spec.ts` files):
+
+- **Merge sort on one value shows "No steps yet"**, while the other four
+  sorts take a step or two.
+- **Quick sort draws pointers off the row for an empty range.** On
+  `[30, 40, 10, 50, 20]`, `j` appears left of the first bar (step 31) and `i`
+  right of the last (step 48).
+- **Quick sort's sorted bars stay faded, with plain numbers.**
+- **Quick sort's end never shows the sorted marks.** Every bar is marked
+  sorted at the second-to-last step, and the last step turns them all back
+  to plain.
+- **Insertion sort marks a bar sorted a step early.** When 20 stops moving at
+  step 21, the bar before it (10) turns sorted one step before 20 does.
+- **Merge sort moves bars back up in the step that lights the next range**,
+  not in a step of their own.
+
 ## Follow-ups
 
 - **One copy of each algorithm.** Move the crumb templates onto the new
