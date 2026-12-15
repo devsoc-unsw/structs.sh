@@ -116,7 +116,7 @@ test.describe('sorting a 30-value list', () => {
         const sorting = new SortingPage(page, visualiser);
         await sorting.open(LONG);
         await sorting.runSort(sort, ctx);
-        await visualiser.transport.rewind();
+        await visualiser.transport.rewindWhereShown(`${ctx}, run`);
         const steps = await sorting.drawing.stepToTheEnd(`${ctx}, Back to the start, then Next step to the end`, { views: false });
         expect(steps, `${ctx}, Back to the start, then Next step to the end: one entry per step the run took`).toHaveLength(recorded.steps);
         expect(pointerRuns(steps), pointerMessage(ctx, sort)).toEqual(expectedPointers(sort, recorded.steps));

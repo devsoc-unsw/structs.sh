@@ -259,13 +259,41 @@ the code line after every step.
 
 ### 0c. Linked list
 
-- Append and prepend, on an empty list and on a long one.
-- Insert at index 0, in the middle, at the length, and past the length.
-- Delete the head, the tail, a middle node, the only node, an index past the
-  end, and on an empty list.
-- Search for a value that's there, one that repeats (it stops at the first),
-  one that isn't, and in an empty list.
-- `curr` and `prev` walk one node per step and are hidden at the end.
+The page shows the nodes, their arrows, the head arrow, `curr` and `prev`, and
+the code line. 0c pins, after every Next step of each run, the code line and
+the whole drawing: each node's value and colour (plain, lit, red), whether it
+is on the row or below it, each arrow (straight, curved or hidden) and the node
+it reaches, where the head arrow points, and the node `curr` and `prev` sit
+under. Exact colours at every step are 0g's job.
+
+- **Append** on an empty list, on 3 nodes and on 20 (more than New draws):
+  the node appears lit past the tail, `curr` walks from the head to the tail
+  one node per step, the tail's arrow reaches the new node, then `curr` hides
+  and the node goes plain.
+- **Prepend** on an empty list, on 3 nodes and on 20: the node appears lit in
+  front, points to the old head, the head arrow swings to it, then everything
+  slides into place.
+- **Insert** at index 0 on an empty list and on 3 nodes, in the middle (the
+  node appears below the gap, `curr` walks to the node before it, the new
+  node points ahead, `curr`'s node points down to it, then it slides up), and
+  at the length (linked as an append is). An index past the length is
+  refused.
+- **Delete** the head, a middle node, the tail and the only node: `prev` and
+  `curr` take turns moving, each node `prev` passes turns red, the node `curr`
+  stops at lights up; then the head arrow curves to the second node, `prev`'s
+  arrow curves over the node, `prev`'s arrow disappears, or the head arrow
+  disappears; the node fades, and a last step closes the gap. An index past
+  the end, and any delete on an empty list, are refused.
+- **Search** for the head, for a value further in, one that repeats (it stops at the
+  first), one that isn't (every node turns red and `curr` stays on the tail),
+  and in an empty list (code, but no steps).
+- **`curr` and `prev`** move one node per step and are hidden at the end of
+  every operation.
+- **Keeping the work in view:** with 20 nodes, on a desktop and a 390x844
+  phone, the stage fits the whole list at every step of every operation, so
+  every node, arrow and pointer is on screen, clear of the stage's controls.
+  The drawing after every step of these long runs is recorded in
+  `e2e/fixtures/list-runs/long.json`.
 
 ### 0d. BST
 
@@ -491,6 +519,25 @@ Found in 0b (pinned by the `sorting-*.spec.ts` files):
   step 21, the bar before it (10) turns sorted one step before 20 does.
 - **Merge sort moves bars back up in the step that lights the next range**,
   not in a step of their own.
+
+Found in 0c (pinned by the `linked-list-*.spec.ts` files):
+
+- **The last step of most list operations marks no new code line.** Append,
+  prepend, delete and insert past the head end with a step that only resets
+  the drawing, so the line before stays marked (13, 4, 16 and 20). Insert at
+  index 0 ends on line 9 and search on line 6, each a line of its own.
+- **Insert at the length never marks line 19** (`new_node->next =
+  curr->next`): it goes from line 16 to line 20.
+- **Deleting the head never lights it.** Every other delete lights the node
+  `curr` stops at before unlinking it; at index 0 `curr` doesn't move, and
+  the node stays plain.
+- **A curved head arrow starts left of the word `head`.** After deleting the
+  head, the head arrow curves from (18, 132) in the drawing, drawn as if from
+  a node at x = 0, while a straight one leaves the word at x = 52.
+- **Append's code has no semicolon** after `curr->next = new_tail`. Pinned by
+  the code panel tests.
+- Search on an empty list has no steps while append, prepend and insert take
+  3 (listed under 0a); now also pinned step by step.
 
 ## Follow-ups
 

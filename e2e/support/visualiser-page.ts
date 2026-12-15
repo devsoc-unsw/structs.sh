@@ -121,7 +121,11 @@ export class VisualiserPage {
     return labels.map((label) => this.command(label.trim()));
   }
 
-  /** Fills in an operation's arguments, in the engine's order, and runs it. */
+  /**
+   * Fills in an operation's arguments, in the engine's order, and runs it. On the stacked layout (860px wide or
+   * less) pressing Run scrolls the drawing into view (block 'nearest', smoothly); this waits for that scroll to
+   * finish, so the next press can't interrupt it and leave the stage scrolled away.
+   */
   async run(command: string, ...args: (number | string)[]): Promise<void> {
     const label = this.label(command);
     await this.page.getByRole('radio', { name: label, exact: true }).click();
@@ -131,6 +135,45 @@ export class VisualiserPage {
       await inputs.nth(index).fill(String(value));
     }
     await ops.getByRole('button', { name: `Run ${label.toLowerCase()}` }).click();
+    await this.waitForReveal(`/visualiser/${this.topic}, Run ${label.toLowerCase()}`);
+  }
+
+  /**
+   * On the stacked layout, waits until the drawing (#visualiser-container) is where scrolling it into view with
+   * block 'nearest' leaves it (wholly in the window, or filling it) and the page's scroll position has held for
+   * three frames. A refused Run (an error under the operation's boxes) doesn't scroll, so it only waits for the
+   * scroll position to hold. Wider layouts don't scroll, so it returns at once.
+   */
+  private async waitForReveal(context: string): Promise<void> {
+    const ops = await this.page.getByRole('region', { name: 'Operations' }).elementHandle();
+    const result = await this.page.evaluate(
+      (region) =>
+        new Promise<string | null>((resolve) => {
+          if (!window.matchMedia('(max-width: 860px)').matches) return resolve(null);
+          const container = document.getElementById('visualiser-container');
+          if (!container) return resolve('the drawing (#visualiser-container) is missing');
+          const refused = () => !!region?.querySelector('[role="status"]')?.textContent?.trim();
+          const started = performance.now();
+          let [last, still] = [window.scrollY, 0];
+          const tick = () => {
+            const box = container.getBoundingClientRect();
+            const inside = box.top >= -1 && box.bottom <= window.innerHeight + 1;
+            const filling = box.top <= 1 && box.bottom >= window.innerHeight - 1;
+            still = window.scrollY === last ? still + 1 : 0;
+            last = window.scrollY;
+            if ((inside || filling || refused()) && still >= 3) return resolve(null);
+            if (performance.now() - started > 5_000) {
+              return resolve(
+                `the drawing is at y ${Math.round(box.top)}..${Math.round(box.bottom)} in an ${window.innerHeight}px window with scrollY ${Math.round(window.scrollY)} (${still} frames still) 5 s after Run`,
+              );
+            }
+            requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }),
+      ops,
+    );
+    if (result) throw new Error(`${context}: on the stacked layout Run should scroll the drawing into view (block 'nearest') and stop; ${result}`);
   }
 
   /** Runs an operation and skips its animation to the end. */

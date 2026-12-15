@@ -68,7 +68,7 @@ export class SortingPage {
   /** Runs `sort`, presses Back to the start, and waits until the readout shows `Step 0 of <steps>`, paused. */
   async runSortFromTheStart(sort: Sort, steps: number, context: string): Promise<void> {
     await this.runSort(sort, context);
-    await this.visualiser.transport.rewind();
+    await this.visualiser.transport.rewindWhereShown(`${context}, run`);
     await this.playback.expectState({ button: 'Play', step: `Step 0 of ${steps}` }, `${context}, run, then Back to the start`);
   }
 
@@ -98,7 +98,7 @@ export class SortingPage {
   async stepFromTheStart(context: string, options: { views?: boolean } = {}): Promise<SortingStep[]> {
     const at = await this.playback.position(context);
     if (!at) return [];
-    await this.visualiser.transport.rewind();
+    await this.visualiser.transport.rewindWhereShown(context);
     await this.playback.expectState({ button: 'Play', step: `Step 0 of ${at.of}` }, `${context}: Back to the start`);
     return this.drawing.stepToTheEnd(`${context}: Back to the start, then Next step to the end`, options);
   }

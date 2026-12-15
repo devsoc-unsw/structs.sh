@@ -10,6 +10,10 @@
  * runs it on the page.
  */
 
+import { drawingBox, paintShows, shownStrength } from './drawing-geometry';
+
+export { drawingBox, paintShows, type DrawingBox } from './drawing-geometry';
+
 /**
  * The colour roles a sorting bar or pointer is drawn in, named after the canvas theme's tokens
  * (client/src/visualiser/canvasThemes.ts): `plain` is the theme's ink, which every bar rests in.
@@ -198,70 +202,20 @@ export const describeView = (view: SortingView): DescribedView => {
   };
 };
 
-/** A box in the sorting drawing's own units. */
-export interface DrawingBox {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-  cx: number;
-  cy: number;
-}
-
-/**
- * Runs inside the page: whether a computed style's paint shows, so a shape filled with nothing, with
- * fill-opacity 0, or with a colour whose alpha is 0 (`transparent`, `rgba(…, 0)`, `rgb(… / 0)`) counts as hidden.
- */
-export function paintShows(style: CSSStyleDeclaration): boolean {
-  if (style.fill === 'none' || style.fill === 'transparent' || Number(style.fillOpacity) === 0) return false;
-  const comma = /^rgba?\(([^)]*)\)$/.exec(style.fill)?.[1].split(',');
-  const slash = /\/\s*([\d.]+)(%?)\s*\)$/.exec(style.fill);
-  const alpha = slash ? Number(slash[1]) / (slash[2] ? 100 : 1) : comma?.length === 4 ? Number(comma[3]) : 1;
-  return alpha > 0;
-}
-
-/**
- * Runs inside the page: `shape`'s box in the drawing's own units, with any transform on it or its groups
- * applied, and the drawing's own place on screen (the stage camera's pan and zoom) taken back out.
- */
-export function drawingBox(svg: SVGSVGElement | SVGElement, shape: SVGGraphicsElement): DrawingBox {
-  const box = shape.getBBox();
-  const fromScreen = (svg as SVGGraphicsElement).getScreenCTM()?.inverse();
-  const onScreen = shape.getScreenCTM();
-  const matrix = fromScreen && onScreen ? fromScreen.multiply(onScreen) : new DOMMatrix();
-  const corners = [
-    [box.x, box.y],
-    [box.x + box.width, box.y],
-    [box.x, box.y + box.height],
-    [box.x + box.width, box.y + box.height],
-  ].map(([x, y]) => new DOMPoint(x, y).matrixTransform(matrix));
-  const xs = corners.map((corner) => corner.x);
-  const ys = corners.map((corner) => corner.y);
-  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  return { left, right, top, bottom, cx: (left + right) / 2, cy: (top + bottom) / 2 };
-}
-
 /** The in-page helpers readView uses, passed in so its source can run inside the page on its own. */
 export interface DrawingHelpers {
   paintShows: typeof paintShows;
   drawingBox: typeof drawingBox;
+  shownStrength: typeof shownStrength;
 }
 
 /** The source of a page function `(svg, roles) => SortingView`, with readView's helpers bound, for evaluate and stepToTheEnd. */
-export const READ_VIEW_SOURCE = `(svg, roles) => (${readView.toString()})(svg, roles, { paintShows: ${paintShows.toString()}, drawingBox: ${drawingBox.toString()} })`;
+export const READ_VIEW_SOURCE = `(svg, roles) => (${readView.toString()})(svg, roles, { paintShows: ${paintShows.toString()}, drawingBox: ${drawingBox.toString()}, shownStrength: ${shownStrength.toString()} })`;
 
 /** Runs inside the page (through READ_VIEW_SOURCE): the visible bars, numbers and pointers of the sorting drawing `svg`. */
-function readView(svg: SVGSVGElement | SVGElement, roles: Record<string, string>, { paintShows: shows, drawingBox: boxIn }: DrawingHelpers): SortingView {
-  // How strongly a shape shows: its own fill-opacity times the opacity of it and every ancestor.
-  const opacity = (element: Element) => {
-    let value = Number(getComputedStyle(element).fillOpacity);
-    for (let el: Element | null = element; el; el = el.parentElement) {
-      const style = getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden') return 0;
-      value *= Number(style.opacity);
-    }
-    return value;
-  };
+function readView(svg: SVGSVGElement | SVGElement, roles: Record<string, string>, { paintShows: shows, drawingBox: boxIn, shownStrength: strength }: DrawingHelpers): SortingView {
+  // How strongly a shape shows: its own fill-opacity times the opacity of it and every ancestor (shownStrength).
+  const opacity = (element: Element) => Number(getComputedStyle(element).fillOpacity) * strength(element);
   // Drawn: not faded out, and painted with something that shows.
   const drawn = (element: Element) => opacity(element) > 0 && shows(getComputedStyle(element));
   const role = (colour: string) => roles[colour] ?? colour;

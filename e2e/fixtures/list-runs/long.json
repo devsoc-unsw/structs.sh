@@ -1,0 +1,1875 @@
+{
+ "about": {
+  "page": "/visualiser/linked-lists/4217880563297134965013770859249146036835: the 20 values of LONG_LIST in e2e/support/list-runs.ts",
+  "client": "The production build of client/ as it is at 8acafb3c (last changed in 0eccc8d7, \"style(crumbs): tighten intro text and move keyboard controls below board (#149)\"), served by vite preview.",
+  "recorded": "2026-12-15",
+  "method": "A throwaway Playwright spec opened the page at Speed 5x, ran each operation, pressed Back to the start, then stepped with ListDrawing.stepToTheEnd (e2e/support/list-drawing.ts), which presses Next step one step at a time and waits for each step to settle. After every step it kept the code line marked and describeList's notation of the drawing (e2e/support/list-view.ts, as of the commit that added this file). It ran at 1440x900 and on a 390x844 phone; the two recordings were identical, and this is the 1440x900 one.",
+  "checked": "By hand: insert at 0 (the node below gap 0, its arrow to 42, the head arrow swinging to 15, then the slide into place), delete at 10 (prev and curr taking turns, each node prev passes turning red, 13 lit, prev's arrow curving over it to 77, 13 fading with curr left under the empty place, the close-up) and the first and last steps of search 35 (curr stopping on the tail, which lights up) match the short runs pinned in linked-list-insert, -delete and -search.spec.ts and the C shown.",
+  "steps": "For each run, one entry per Next step from the start: the 1-based code line marked, then head, row, below, pointers and stray as DescribedList (list-view.ts) writes them."
+ },
+ "runs": {
+  "append": {
+   "operation": {
+    "command": "append",
+    "args": [
+     40
+    ]
+   },
+   "steps": [
+    {
+     "line": 2,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@42",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@17",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@88",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@5",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@63",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@29",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@71",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@34",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@96",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@50",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@13",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@77",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@8",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@59",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@24",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@91",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@46",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@3",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@68",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 40[accent]",
+     "below": "",
+     "pointers": "curr@35",
+     "stray": ""
+    },
+    {
+     "line": 13,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35→40 40[accent]",
+     "below": "",
+     "pointers": "curr@35",
+     "stray": ""
+    },
+    {
+     "line": 13,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35→40 40",
+     "below": "",
+     "pointers": "",
+     "stray": ""
+    }
+   ]
+  },
+  "prepend": {
+   "operation": {
+    "command": "prepend",
+    "args": [
+     1
+    ]
+   },
+   "steps": [
+    {
+     "line": 2,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 0: 1[accent]",
+     "pointers": "",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 0: 1[accent]→42",
+     "pointers": "",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→1",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 0: 1[accent]→42",
+     "pointers": "",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→1",
+     "row": "1→42 42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "",
+     "stray": ""
+    }
+   ]
+  },
+  "insert at 0": {
+   "operation": {
+    "command": "insert",
+    "args": [
+     15,
+     0
+    ]
+   },
+   "steps": [
+    {
+     "line": 2,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 0: 15[accent]",
+     "pointers": "",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 0: 15[accent]→42",
+     "pointers": "",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "head": "→15",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 0: 15[accent]→42",
+     "pointers": "",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "head": "→15",
+     "row": "15→42 42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "",
+     "stray": ""
+    }
+   ]
+  },
+  "insert in the middle": {
+   "operation": {
+    "command": "insert",
+    "args": [
+     15,
+     10
+    ]
+   },
+   "steps": [
+    {
+     "line": 2,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 10: 15[accent]",
+     "pointers": "",
+     "stray": ""
+    },
+    {
+     "line": 13,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 10: 15[accent]",
+     "pointers": "curr@42",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 10: 15[accent]",
+     "pointers": "curr@17",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 10: 15[accent]",
+     "pointers": "curr@88",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 10: 15[accent]",
+     "pointers": "curr@5",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 10: 15[accent]",
+     "pointers": "curr@63",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 10: 15[accent]",
+     "pointers": "curr@29",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 10: 15[accent]",
+     "pointers": "curr@71",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 10: 15[accent]",
+     "pointers": "curr@34",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 10: 15[accent]",
+     "pointers": "curr@96",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 10: 15[accent]",
+     "pointers": "curr@50",
+     "stray": ""
+    },
+    {
+     "line": 19,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 10: 15[accent]→13",
+     "pointers": "curr@50",
+     "stray": ""
+    },
+    {
+     "line": 20,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→15 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "gap 10: 15[accent]→13",
+     "pointers": "curr@50",
+     "stray": ""
+    },
+    {
+     "line": 20,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→15 15→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "",
+     "stray": ""
+    }
+   ]
+  },
+  "insert at the length": {
+   "operation": {
+    "command": "insert",
+    "args": [
+     15,
+     20
+    ]
+   },
+   "steps": [
+    {
+     "line": 2,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "",
+     "stray": ""
+    },
+    {
+     "line": 13,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@42",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@17",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@88",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@5",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@63",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@29",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@71",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@34",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@96",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@50",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@13",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@77",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@8",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@59",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@24",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@91",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@46",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@3",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@68",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35 15[accent]",
+     "below": "",
+     "pointers": "curr@35",
+     "stray": ""
+    },
+    {
+     "line": 20,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35→15 15[accent]",
+     "below": "",
+     "pointers": "curr@35",
+     "stray": ""
+    },
+    {
+     "line": 20,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35→15 15",
+     "below": "",
+     "pointers": "",
+     "stray": ""
+    }
+   ]
+  },
+  "delete at 0": {
+   "operation": {
+    "command": "delete",
+    "args": [
+     0
+    ]
+   },
+   "steps": [
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@42",
+     "stray": ""
+    },
+    {
+     "line": 12,
+     "head": "⌒17",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@42",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "⌒17",
+     "row": "· 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@place 0",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→17",
+     "row": "17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "",
+     "stray": ""
+    }
+   ]
+  },
+  "delete at 10": {
+   "operation": {
+    "command": "delete",
+    "args": [
+     10
+    ]
+   },
+   "steps": [
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@42",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@42 prev@42",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@17 prev@42",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@17 prev@17",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@88 prev@17",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@88 prev@88",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@5 prev@88",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@5 prev@5",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@63 prev@5",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@63 prev@63",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@29 prev@63",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@29 prev@29",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@71 prev@29",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@71 prev@71",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@34 prev@71",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@34 prev@34",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@96 prev@34",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@96 prev@96",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@50 prev@96",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@50 prev@50",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[accent]→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@13 prev@50",
+     "stray": ""
+    },
+    {
+     "line": 14,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]⌒77 13[accent]→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@13 prev@50",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]⌒77 · 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@place 10 prev@50",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "",
+     "stray": ""
+    }
+   ]
+  },
+  "delete at 19": {
+   "operation": {
+    "command": "delete",
+    "args": [
+     19
+    ]
+   },
+   "steps": [
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@42",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@42 prev@42",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@17 prev@42",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@17 prev@17",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@88 prev@17",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@88 prev@88",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@5 prev@88",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@5 prev@5",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@63 prev@5",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@63 prev@63",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@29 prev@63",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@29 prev@29",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@71 prev@29",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@71 prev@71",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@34 prev@71",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@34 prev@34",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@96 prev@34",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@96 prev@96",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@50 prev@96",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@50 prev@50",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@13 prev@50",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@13 prev@13",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@77 prev@13",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@77 prev@77",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@8 prev@77",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@8 prev@8",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@59 prev@8",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@59 prev@59",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@24 prev@59",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@24 prev@24",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@91 prev@24",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@91 prev@91",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@46 prev@91",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@46 prev@46",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@3 prev@46",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68→35 35",
+     "below": "",
+     "pointers": "curr@3 prev@3",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68→35 35",
+     "below": "",
+     "pointers": "curr@68 prev@3",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68[danger]→35 35",
+     "below": "",
+     "pointers": "curr@68 prev@68",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68[danger]→35 35[accent]",
+     "below": "",
+     "pointers": "curr@35 prev@68",
+     "stray": ""
+    },
+    {
+     "line": 14,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68[danger] 35[accent]",
+     "below": "",
+     "pointers": "curr@35 prev@68",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68[danger]",
+     "below": "",
+     "pointers": "curr@place 19 prev@68",
+     "stray": ""
+    },
+    {
+     "line": 16,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68",
+     "below": "",
+     "pointers": "",
+     "stray": ""
+    }
+   ]
+  },
+  "search 35": {
+   "operation": {
+    "command": "search",
+    "args": [
+     35
+    ]
+   },
+   "steps": [
+    {
+     "line": 2,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@42",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@42",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@17",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@17",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@88",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@88",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@5",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@5",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@63",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@63",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@29",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@29",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@71",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@71",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@34",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@34",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@96",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@96",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@50",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@50",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@13",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@13",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@77",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@77",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@8",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@8",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@59",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@59",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@24",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@24",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@91",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@91",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@46",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@46",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@3",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68→35 35",
+     "below": "",
+     "pointers": "curr@3",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68→35 35",
+     "below": "",
+     "pointers": "curr@68",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68[danger]→35 35",
+     "below": "",
+     "pointers": "curr@68",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68[danger]→35 35",
+     "below": "",
+     "pointers": "curr@35",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68[danger]→35 35[accent]",
+     "below": "",
+     "pointers": "curr@35",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "",
+     "stray": ""
+    }
+   ]
+  },
+  "search 99": {
+   "operation": {
+    "command": "search",
+    "args": [
+     99
+    ]
+   },
+   "steps": [
+    {
+     "line": 2,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@42",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@42",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@17",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@17",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@88",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@88",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@5",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@5",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@63",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@63",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@29",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@29",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@71",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@71",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@34",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@34",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@96",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@96",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@50",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@50",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@13",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@13",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@77",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@77",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@8",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@8",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@59",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@59",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@24",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@24",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@91",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@91",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@46",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@46",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "curr@3",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68→35 35",
+     "below": "",
+     "pointers": "curr@3",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68→35 35",
+     "below": "",
+     "pointers": "curr@68",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68[danger]→35 35",
+     "below": "",
+     "pointers": "curr@68",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68[danger]→35 35",
+     "below": "",
+     "pointers": "curr@35",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "head": "→42",
+     "row": "42[danger]→17 17[danger]→88 88[danger]→5 5[danger]→63 63[danger]→29 29[danger]→71 71[danger]→34 34[danger]→96 96[danger]→50 50[danger]→13 13[danger]→77 77[danger]→8 8[danger]→59 59[danger]→24 24[danger]→91 91[danger]→46 46[danger]→3 3[danger]→68 68[danger]→35 35[danger]",
+     "below": "",
+     "pointers": "curr@35",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "head": "→42",
+     "row": "42→17 17→88 88→5 5→63 63→29 29→71 71→34 34→96 96→50 50→13 13→77 77→8 8→59 59→24 24→91 91→46 46→3 3→68 68→35 35",
+     "below": "",
+     "pointers": "",
+     "stray": ""
+    }
+   ]
+  }
+ }
+}

@@ -116,6 +116,30 @@ export class TransportControls {
     );
   }
 
+  /**
+   * `rewind`, but first waits until a tap at the centre of `Back to the start` would land on it where the page
+   * is now: its centre inside the window and the button (or something in it) on top there. So the click can't
+   * scroll the page, and can't interrupt a scroll the page is making.
+   */
+  async rewindWhereShown(context: string): Promise<void> {
+    const button = this.button('Back to the start');
+    await expect
+      .poll(
+        () =>
+          button.evaluate((el) => {
+            const box = el.getBoundingClientRect();
+            const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+            if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return `its centre (${Math.round(x)}, ${Math.round(y)}) is outside the ${window.innerWidth}x${window.innerHeight} window`;
+            const top = document.elementFromPoint(x, y);
+            if (top && el.contains(top)) return 'tappable';
+            return `${top ? `<${top.tagName.toLowerCase()}${top.getAttribute('aria-label') ? ` aria-label="${top.getAttribute('aria-label')}"` : ''}>` : 'nothing'} is on top at its centre (${Math.round(x)}, ${Math.round(y)})`;
+          }),
+        { message: `${context}: before pressing Back to the start, a tap at its centre should land on it without scrolling (received what is wrong)`, timeout: 10_000 },
+      )
+      .toBe('tappable');
+    await this.rewind();
+  }
+
   /** Clicks `Skip to the end` and waits for rounded Animation progress to reach 100. */
   async skipToEnd(context?: string): Promise<void> {
     const prefix = context ? `${context}: ` : '';
