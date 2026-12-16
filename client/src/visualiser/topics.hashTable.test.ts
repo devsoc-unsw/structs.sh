@@ -65,12 +65,12 @@ describe('the hash-tables topic', () => {
     expect(findTopic('Hash-Tables')?.title, "findTopic('Hash-Tables')").toBe('Hash Tables');
   });
 
-  test('only the hash table needs the wasm build: the other topics leave requiresWasm unset or false', () => {
-    const others = topics.filter((t) => t.slug !== 'hash-tables' && t.requiresWasm);
+  test('only the hash table and the heap need the wasm build: the other topics leave requiresWasm unset or false', () => {
+    const wasm = topics.filter((t) => t.requiresWasm === true).map((t) => t.slug);
     expect(
-      others.map((t) => t.slug),
-      'topics other than hash-tables marked requiresWasm: true (they draw without crumbs.wasm)'
-    ).toEqual([]);
+      wasm,
+      `topics marked requiresWasm: true, in topic order; hash-tables and heaps run their operations in crumbs.wasm, every other topic draws without it (all topics: ${show(topics.map((t) => t.slug))})`
+    ).toEqual(['hash-tables', 'heaps']);
   });
 });
 

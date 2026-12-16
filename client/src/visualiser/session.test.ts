@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CODE_CANVAS, CODE_CONTAINER, VISUALISER_CANVAS } from '@/visualiser-src/common/constants';
+import GraphicalDataStructureFactory from '@/visualiser-src/common/GraphicalDataStructureFactory';
 import { canvasThemes } from './canvasThemes';
 import { VisualiserSession } from './session';
 import { findTopic } from './topics';
@@ -29,6 +30,7 @@ afterEach(() => {
   vi.advanceTimersByTime(1000);
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('VisualiserSession explicit playback sync', () => {
@@ -113,6 +115,30 @@ describe('VisualiserSession explicit playback sync', () => {
       'stepping run rebuilt by retheme() should advance by only one step'
     ).toBe(1);
 
+    session.dispose();
+  });
+});
+
+const show = (value: unknown) => JSON.stringify(value);
+
+describe('emptyVariantState() on a visualiser that keeps no variant (Linked Lists)', () => {
+  it('returns undefined by default, and session.clear() / session.generate() still work', () => {
+    resetCanvases();
+    const list = GraphicalDataStructureFactory.create('Linked Lists');
+    expect(
+      list.emptyVariantState(),
+      'Linked Lists emptyVariantState(): the default keeps no variant, so it returns undefined'
+    ).toBe(undefined);
+
+    const session = new VisualiserSession();
+    session.attach('Linked Lists', canvasThemes.light, [4, 8, 15], undefined, true);
+    session.clear();
+    expect(session.data, 'Linked Lists [4, 8, 15], then session.clear(): data').toEqual([]);
+    session.generate();
+    expect(
+      session.data.length,
+      `Linked Lists, cleared, then session.generate(): want random values, got ${show(session.data)}`
+    ).toBeGreaterThan(0);
     session.dispose();
   });
 });

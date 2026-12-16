@@ -158,6 +158,42 @@ const HashTableArt = ({ className }: ArtProps) => (
   </Frame>
 );
 
+const heapCells = [
+  { x: 44, to: 76 },
+  { x: 60, to: 60 },
+  { x: 76, to: 44 },
+];
+
+const HeapArt = ({ className }: ArtProps) => (
+  <Frame className={className}>
+    <path d="M60 14 38 36M60 14l22 22" />
+    <path className={styles.trace} d="M82 36 60 14" pathLength={1} />
+    <Node x={38} y={36} />
+    <g className={styles.shift} style={shift(22, 22, 120)}>
+      <Node x={60} y={14} highlightDelay={120} />
+    </g>
+    <g className={styles.shift} style={shift(-22, -22, 120)}>
+      <Node x={82} y={36} highlightDelay={0} />
+    </g>
+    {heapCells.map(({ x, to }) => (
+      <g key={x} className={styles.shift} style={shift(to - x, 0, 120)}>
+        <rect className={styles.node} x={x - 8} y={54} width={16} height={16} rx={2} />
+        {to !== x && (
+          <rect
+            className={cx(styles.node, styles.round, styles.lit)}
+            x={x - 8}
+            y={54}
+            width={16}
+            height={16}
+            rx={2}
+            style={after(x < to ? 120 : 0)}
+          />
+        )}
+      </g>
+    ))}
+  </Frame>
+);
+
 const CrumbBox = ({ x, digit, lit }: { x: number; digit: string; lit?: boolean }) => {
   const place = `translate(${x + 9} 36) scale(1.5)`;
   return (
@@ -224,6 +260,7 @@ const artById: Record<string, (props: ArtProps) => JSX.Element> = {
   'avl-trees': AvlTreeArt,
   'sorting-algorithms': SortArt,
   'hash-tables': HashTableArt,
+  heaps: HeapArt,
   crumbs: CrumbsArt,
   debugger: DebuggerArt,
 };

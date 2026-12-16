@@ -20,6 +20,7 @@ export enum DataStructure {
   AVL_TREE = 'AVL Trees',
   SORTING = 'Sorting Algorithms',
   HASH_TABLES = 'Hash Tables',
+  HEAPS = 'Heaps',
 }
 
 export interface Documentation {

@@ -117,6 +117,7 @@ const COLOURS_STRICT = [
   'src/crumbs/**/*.{ts,tsx}',
   'src/ui/**/*.{ts,tsx}',
   'src/visualiser-src/hash-table-visualiser/**/*.{ts,tsx}',
+  'src/visualiser-src/heap-visualiser/**/*.{ts,tsx}',
 ];
 const COLOUR_THEME_IGNORES = ['src/visualiser/canvasThemes.ts', 'src/**/palette.ts', 'src/**/constants.ts'];
 const coloursConfig = defineConfig([
@@ -223,6 +224,7 @@ const debuggerConfig = defineConfig([
       'src/visualiser/**/*.{ts,tsx}',
       'src/ui/**/*.{ts,tsx}',
       'src/visualiser-src/hash-table-visualiser/**/*.{ts,tsx}',
+      'src/visualiser-src/heap-visualiser/**/*.{ts,tsx}',
       'src/Services/debugger/**/*.{ts,tsx}',
       'src/Services/crumbs/**/*.{ts,tsx}',
     ],

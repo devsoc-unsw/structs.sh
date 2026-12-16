@@ -1,6 +1,8 @@
 import type { HashRunResult, HashTableRequest } from './hashTableTypes';
+import type { HeapRequest, HeapRunResult } from './heapTypes';
 
 export type { HashOp, HashRunResult, HashSlot, HashStep, HashTableRequest } from './hashTableTypes';
+export type { HeapOp, HeapOrder, HeapRequest, HeapRunResult, HeapStep } from './heapTypes';
 
 const CRUMBS_URL = new URL('./generated/crumbs.wasm', import.meta.url);
 
@@ -78,18 +80,36 @@ const requestReply = async (request: object): Promise<unknown> => {
   return callWasm(crumbs, 'score', request);
 };
 
-/** Runs `request.op` on the linear-probing hash table in the wasm build and returns the table and step log. Throws if `loadCrumbs()` has not resolved yet. */
-export const runHashTableStepLog = (request: HashTableRequest): HashRunResult => {
+const loadedExports = (): CrumbsExports => {
   if (loader.status !== 'loaded') {
     throw new Error('Crumbs wasm is not loaded yet; await loadCrumbs() first.');
   }
+  return loader.exports;
+};
+
+/** Runs `request.op` on the linear-probing hash table in the wasm build and returns the table and step log. Throws if `loadCrumbs()` has not resolved yet. */
+export const runHashTableStepLog = (request: HashTableRequest): HashRunResult => {
+  const crumbs = loadedExports();
   const { capacity, slots, op } = request;
-  return callWasm(loader.exports, 'step_log', {
+  return callWasm(crumbs, 'step_log', {
     algorithm: 'hash-table-linear',
     capacity,
     slots,
     op,
   }) as HashRunResult;
+};
+
+/** Runs `request.op` on the binary heap in the wasm build and returns the heap and step log. Throws if `loadCrumbs()` has not resolved yet. */
+export const runHeapStepLog = (request: HeapRequest): HeapRunResult => {
+  const crumbs = loadedExports();
+  const { order, capacity, items, op } = request;
+  return callWasm(crumbs, 'step_log', {
+    algorithm: 'binary-heap',
+    order,
+    capacity,
+    items,
+    op,
+  }) as HeapRunResult;
 };
 
 const MULTI_OUTCOME_TEMPLATES = new Set([

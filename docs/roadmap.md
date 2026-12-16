@@ -74,6 +74,9 @@ The visualiser track, in order:
      the first step-log visualiser, proving the `step_log` WASM boundary inside
      `crumbs` / `crumbs.wasm` behind `AnimationProducer` before
      existing visualisers move over.
+   - **Binary heaps** (min-heap and max-heap, tree and array views,
+     [`heap.md`](heap.md)) are the second step-log visualiser, built on BST
+     tree nodes, sorting bars, and the shared header variant picker.
 7. Later-year content: DP tables, KMP, flow networks.
 8. Interview patterns: binary search, sliding window, two pointers,
    monotonic stack and queue, bitmasks.

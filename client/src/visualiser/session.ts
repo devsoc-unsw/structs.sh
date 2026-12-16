@@ -232,7 +232,7 @@ export class VisualiserSession {
   };
 
   clear = (): void => {
-    this.draw(() => this.controller.resetDataStructure());
+    this.draw(() => this.controller.clearDataStructure());
     this.resetPlayback();
   };
 

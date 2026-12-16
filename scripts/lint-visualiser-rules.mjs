@@ -4,6 +4,7 @@ const KNOWN_TOPIC_SLUGS = new Set([
   'avl-trees',
   'sorting-algorithms',
   'hash-tables',
+  'heaps',
 ]);
 
 const EQUALITY_OPS = new Set(['===', '!==', '==', '!=']);

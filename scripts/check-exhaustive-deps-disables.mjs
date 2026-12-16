@@ -14,6 +14,7 @@ export const STRICT_STATE_MACHINE_FILES = [
   'src/crumbs/**/*.{ts,tsx}',
   'src/landing/**/*.{ts,tsx}',
   'src/visualiser/**/*.{ts,tsx}',
+  'src/visualiser-src/heap-visualiser/**/*.{ts,tsx}',
   'src/ui/**/*.{ts,tsx}',
   'src/Services/debugger/**/*.{ts,tsx}',
   'src/Services/crumbs/**/*.{ts,tsx}',

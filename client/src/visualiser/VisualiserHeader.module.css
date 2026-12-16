@@ -159,6 +159,13 @@
   margin-left: auto;
 }
 
+.variants {
+  display: flex;
+  flex: none;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .debugger,
 .crumbs {
   display: inline-flex;
@@ -208,6 +215,15 @@
     width: 44px;
     padding: 0;
     justify-content: center;
+  }
+
+  .header:has(> .variants) {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .variants {
+    flex-basis: 100%;
   }
 }
 

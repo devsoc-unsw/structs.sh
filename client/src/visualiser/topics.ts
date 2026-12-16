@@ -5,13 +5,19 @@ import {
   HASH_TABLE_CAPACITY,
   isValidLinearProbingSlots,
 } from '@/visualiser-src/hash-table-visualiser/util/shareEncoding';
+import { readHeapState } from '@/visualiser-src/heap-visualiser/util/heapState';
+import {
+  decodeHeapShare,
+  encodeHeapShare,
+} from '@/visualiser-src/heap-visualiser/util/shareEncoding';
 
 export type TopicSlug =
   | 'linked-lists'
   | 'binary-search-trees'
   | 'avl-trees'
   | 'sorting-algorithms'
-  | 'hash-tables';
+  | 'hash-tables'
+  | 'heaps';
 
 export interface Topic {
   slug: TopicSlug;
@@ -26,6 +32,23 @@ export interface Topic {
   requiresWasm?: boolean;
   /** How a share link writes and reads the structure, when not as two-digit values. */
   share?: TopicShareCodec;
+  /** Versions of the structure that the header's picker switches between. */
+  variants?: TopicVariants;
+}
+
+/** One version of a structure: its name in the picker, and the command that switches to it. */
+export interface TopicVariant {
+  value: string;
+  label: string;
+  command: string;
+}
+
+export interface TopicVariants {
+  /** The picker's accessible name. */
+  label: string;
+  options: TopicVariant[];
+  /** The option the structure is in, from its `snapshotState`, or undefined when it can't tell. */
+  current(state: unknown): string | undefined;
 }
 
 /** What a link starts the structure on: values to load, or a whole state to restore. */
@@ -59,6 +82,26 @@ const hashTableShare: TopicShareCodec = {
     }
     return share.keys;
   },
+};
+
+const heapShare: TopicShareCodec = {
+  encode: (state) => {
+    const heap = readHeapState(state);
+    return heap && encodeHeapShare(heap);
+  },
+  decode: (segment) => {
+    const share = decodeHeapShare(segment);
+    return share && { state: share };
+  },
+};
+
+const heapOrders: TopicVariants = {
+  label: 'Heap order',
+  options: [
+    { value: 'max', label: 'Max-heap', command: 'switchToMax' },
+    { value: 'min', label: 'Min-heap', command: 'switchToMin' },
+  ],
+  current: (state) => readHeapState(state)?.order,
 };
 
 export const topics: Topic[] = [
@@ -139,6 +182,23 @@ export const topics: Topic[] = [
       insert: 'Insert',
       search: 'Search',
       delete: 'Delete',
+    },
+  },
+  {
+    slug: 'heaps',
+    title: 'Heaps',
+    name: 'Heap',
+    noun: 'heap',
+    description:
+      'A complete binary tree kept in an array, where each parent beats its children: larger in a max-heap, smaller in a min-heap. Insert sifts a key up from the end, and pop sifts the last key down from the root.',
+    requiresWasm: true,
+    share: heapShare,
+    variants: heapOrders,
+    operations: {
+      insert: 'Insert',
+      pop: 'Pop',
+      switchToMin: 'Switch to min-heap',
+      switchToMax: 'Switch to max-heap',
     },
   },
 ];

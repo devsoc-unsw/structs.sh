@@ -19,13 +19,8 @@ export default class BSTAnimationProducer extends AnimationProducer {
     return this.targetBounds;
   }
 
-  public highlightNode(node: GraphicalBSTNode): void {
-    this.addSequenceAnimation(
-      node.nodeTarget.animate(500).attr({
-        fill: canvasTheme.accent,
-        stroke: canvasTheme.accent,
-      })
-    );
+  public highlightNode(node: GraphicalBSTNode, colour: string = canvasTheme.accent): void {
+    this.addSequenceAnimation(node.nodeTarget.animate(500).attr({ fill: colour, stroke: colour }));
 
     this.addSequenceAnimation(
       node.textTarget.animate(500).attr({
@@ -63,37 +58,14 @@ export default class BSTAnimationProducer extends AnimationProducer {
   }
 
   public highlightLine(lineTarget: Line, arrowTarget: Marker, create: boolean = false): void {
-    if (lineTarget != null) {
-      if (create) {
-        // If line should be created and highlighted
-        this.addSequenceAnimation(
-          lineTarget.animate(500).attr({
-            stroke: canvasTheme.accent,
-            opacity: 1,
-          })
-        );
-
-        this.addSequenceAnimation(
-          arrowTarget.animate(500).attr({
-            fill: canvasTheme.accent,
-            opacity: 1,
-          })
-        );
-      } else {
-        // Line will not be highlighted if it doesn't already exist
-        this.addSequenceAnimation(
-          lineTarget.animate(500).attr({
-            stroke: canvasTheme.accent,
-          })
-        );
-
-        this.addSequenceAnimation(
-          arrowTarget.animate(500).attr({
-            fill: canvasTheme.accent,
-          })
-        );
-      }
-    }
+    if (lineTarget == null) return;
+    const shown = create ? { opacity: 1 } : {};
+    this.addSequenceAnimation(
+      lineTarget.animate(500).attr({ stroke: canvasTheme.accent, ...shown })
+    );
+    this.addSequenceAnimation(
+      arrowTarget.animate(500).attr({ fill: canvasTheme.accent, ...shown })
+    );
   }
 
   public updateBST(root: GraphicalBSTNode): void {
@@ -249,6 +221,26 @@ export default class BSTAnimationProducer extends AnimationProducer {
         .animate(400)
         .plot(getPointerStartEndCoordinates(newRoot.x, newRoot.y, oldRoot.x, oldRoot.y))
     );
+  }
+
+  /** Fades `node` and its own edges out and, when asked, the edge from `parent` to it. */
+  public freeNode(
+    node: GraphicalBSTNode,
+    parent: GraphicalBSTNode | null,
+    shouldHideParentPointer: boolean
+  ): void {
+    if (parent !== null && shouldHideParentPointer) {
+      const parentLine = node === parent.left ? parent.leftLineTarget : parent.rightLineTarget;
+      this.addSequenceAnimation(parentLine.animate().attr({ opacity: 0 }));
+    }
+    [
+      node.nodeTarget,
+      node.textTarget,
+      node.leftLineTarget,
+      node.leftArrowTarget,
+      node.rightLineTarget,
+      node.rightArrowTarget,
+    ].forEach((target) => this.addSequenceAnimation(target.animate().attr({ opacity: 0 })));
   }
 
   public hideLine(line: Line): void {

@@ -114,6 +114,19 @@ export default class GenericGraphicalTreeNode {
     this._right = right;
   }
 
+  /** Trades edge and arrowhead elements with `other`, leaving links, circle, label, value and position. */
+  public swapEdges(other: GenericGraphicalTreeNode): void {
+    const mine = this._data.svgData;
+    const theirs = other._data.svgData;
+    [mine.leftLineTarget, theirs.leftLineTarget] = [theirs.leftLineTarget, mine.leftLineTarget];
+    [mine.rightLineTarget, theirs.rightLineTarget] = [theirs.rightLineTarget, mine.rightLineTarget];
+    [mine.leftArrowTarget, theirs.leftArrowTarget] = [theirs.leftArrowTarget, mine.leftArrowTarget];
+    [mine.rightArrowTarget, theirs.rightArrowTarget] = [
+      theirs.rightArrowTarget,
+      mine.rightArrowTarget,
+    ];
+  }
+
   protected static createData(input: number) {
     const canvas = SVG(getCanvasTarget().canvas) as Svg;
     const leftArrowTarget = canvas

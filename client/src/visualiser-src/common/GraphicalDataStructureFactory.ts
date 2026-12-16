@@ -3,6 +3,7 @@ import GraphicalBST from '@/visualiser-src/binary-search-tree-visualiser/data-st
 import GraphicalAVL from '@/visualiser-src/avl-tree-visualiser/data-structure/GraphicalAVL';
 import GraphicalSorts from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSorts';
 import GraphicalHashTable from '@/visualiser-src/hash-table-visualiser/data-structure/GraphicalHashTable';
+import GraphicalHeap from '@/visualiser-src/heap-visualiser/data-structure/GraphicalHeap';
 import GraphicalDataStructure from './GraphicalDataStructure';
 import { DataStructure } from './typedefs';
 
@@ -19,6 +20,8 @@ class GraphicalDataStructureFactory {
         return new GraphicalAVL();
       case DataStructure.HASH_TABLES.toLowerCase():
         return new GraphicalHashTable();
+      case DataStructure.HEAPS.toLowerCase():
+        return new GraphicalHeap();
       default:
         throw Error('Invalid Topic Title');
     }

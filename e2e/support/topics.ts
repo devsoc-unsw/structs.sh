@@ -3,7 +3,8 @@ export type TopicSlug =
   | 'binary-search-trees'
   | 'avl-trees'
   | 'sorting-algorithms'
-  | 'hash-tables';
+  | 'hash-tables'
+  | 'heaps';
 
 export const topicTitles: Record<TopicSlug, string> = {
   'linked-lists': 'Linked Lists',
@@ -11,6 +12,7 @@ export const topicTitles: Record<TopicSlug, string> = {
   'avl-trees': 'AVL Trees',
   'sorting-algorithms': 'Sorting Algorithms',
   'hash-tables': 'Hash Tables',
+  heaps: 'Heaps',
 };
 
 /** The label the UI shows for each engine command. */
@@ -32,10 +34,14 @@ export const operationLabels: Record<string, string> = {
   quick: 'Quick sort',
 };
 
-/** Labels that differ by structure: a tree's or hash table's insert takes no index, and sorting adds whole lists. */
+/**
+ * Labels that differ by structure: a tree's, hash table's or heap's insert takes no index, and sorting adds whole
+ * lists. A heap's other operation is Pop, which takes nothing.
+ */
 export const topicLabels: Partial<Record<TopicSlug, Record<string, string>>> = {
   'binary-search-trees': { insert: 'Insert', delete: 'Delete' },
   'avl-trees': { insert: 'Insert', delete: 'Delete' },
   'sorting-algorithms': { append: 'Add values', delete: 'Remove values' },
   'hash-tables': { insert: 'Insert', delete: 'Delete' },
+  heaps: { insert: 'Insert', pop: 'Pop' },
 };

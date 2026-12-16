@@ -96,6 +96,37 @@ describe('runHashTableStepLog before loadCrumbs', () => {
     ).toEqual({ threwError: true, names: true });
   });
 
+  it('checks wasm readiness before reading request fields', async () => {
+    vi.resetModules();
+    const fresh = await import('./crumbs');
+    let read = false;
+    const rejectRead = (): never => {
+      read = true;
+      throw new Error('request field read before load check');
+    };
+    const guardedRequest: HashTableRequest = {
+      get capacity(): number {
+        return rejectRead();
+      },
+      get slots(): HashSlot[] {
+        return rejectRead();
+      },
+      get op(): HashOp {
+        return rejectRead();
+      },
+    };
+    const run = outcome(() => fresh.runHashTableStepLog(guardedRequest));
+    const message = run.threw && run.error instanceof Error ? run.error.message : '';
+    expect(
+      {
+        threwError: run.threw && run.error instanceof Error,
+        names: /loadCrumbs|not loaded/i.test(message),
+        read,
+      },
+      `runHashTableStepLog(guardedRequest with throwing capacity/slots/op getters) before loadCrumbs(): should throw an Error mentioning loadCrumbs or not loaded before reading request fields (read === false); got ${shown(run)} with read=${String(read)}`
+    ).toEqual({ threwError: true, names: true, read: false });
+  });
+
   it('reports loaded once loadCrumbs resolves, and then runs', async () => {
     vi.resetModules();
     const fresh = await import('./crumbs');

@@ -124,6 +124,16 @@ const topicSlugInvalid = [
     code: "switch (currentTopic) { case 'linked-lists': break; case 'avl-trees': break; }",
     errors: [{ messageId: 'topicSlugBranch', line: 1 }],
   },
+  {
+    name: "slug === 'heaps' compares against known topic slug literal 'heaps'",
+    code: "if (slug === 'heaps') { render(); }",
+    errors: [{ messageId: 'topicSlugBranch', line: 1 }],
+  },
+  {
+    name: "switch (slug) with aliased discriminant and known topic slug case 'heaps' branches on topic slug",
+    code: "switch (slug) { case 'heaps': render(); break; default: break; }",
+    errors: [{ messageId: 'topicSlugBranch', line: 1 }],
+  },
 ];
 
 const durationValid = [

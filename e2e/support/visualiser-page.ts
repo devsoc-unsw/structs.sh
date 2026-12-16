@@ -83,13 +83,29 @@ export class VisualiserPage {
 
   async switchTopic(topic: TopicSlug): Promise<void> {
     this.topic = topic;
+    const title = topicTitles[topic];
     const nav = this.page.getByRole('navigation', { name: 'Data structures' });
-    const link = nav.getByRole('link', { name: topicTitles[topic] });
+    const link = nav.getByRole('link', { name: title });
     if (await link.isVisible()) {
       await link.click();
     } else {
-      await nav.getByRole('button', { name: /more structures/ }).click();
-      await this.page.getByRole('menuitem', { name: topicTitles[topic] }).click();
+      const shown = (await nav.getByRole('link').allTextContents()).map((text) => text.trim());
+      const more = nav.getByRole('button', { name: /more structures/ });
+      await expect(
+        more,
+        `${this.page.url()}: "${title}" isn't a visible link in the "Data structures" navigation (links shown: ${JSON.stringify(shown)}), so it should be under a "N more structures" button`,
+      ).toBeVisible();
+      await more.click();
+      await expect(
+        this.page.getByRole('menuitem').first(),
+        `${this.page.url()}: clicking "more structures" in the "Data structures" navigation should open its menu`,
+      ).toBeVisible();
+      const item = this.page.getByRole('menuitem', { name: title });
+      await expect(
+        item,
+        `${this.page.url()}: the "more structures" menu of the "Data structures" navigation should list "${title}" (items: ${JSON.stringify(await this.page.getByRole('menuitem').allTextContents())})`,
+      ).toBeVisible();
+      await item.click();
     }
   }
 

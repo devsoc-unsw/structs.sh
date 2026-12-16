@@ -38,6 +38,11 @@ abstract class GraphicalDataStructure {
   public restoreState(state: unknown): void {
     if (Array.isArray(state)) this.load(state as number[]);
   }
+
+  /** Empty state carrying any variant to preserve across Clear and New, or undefined for none. */
+  public emptyVariantState(): unknown {
+    return undefined;
+  }
 }
 
 export default GraphicalDataStructure;

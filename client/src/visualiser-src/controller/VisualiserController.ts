@@ -45,9 +45,7 @@ class VisualiserController {
 
   public constructor(topicTitle?: string) {
     this.setSpeed(defaultSpeed);
-    if (topicTitle !== undefined) {
-      this.applyTopicTitle(topicTitle);
-    }
+    if (topicTitle !== undefined) this.applyTopicTitle(topicTitle);
   }
 
   public get data(): number[] {
@@ -123,9 +121,7 @@ class VisualiserController {
       }
     });
     timeline.on('finished', () => {
-      if (this.currentTimeline === timeline) {
-        this.mode = 'paused';
-      }
+      if (this.currentTimeline === timeline) this.mode = 'paused';
     });
     this.mode = 'idle';
     timeline.speed(this.speed);
@@ -144,9 +140,7 @@ class VisualiserController {
 
   public seekTime(time: number): void {
     const clamped = Math.max(0, Math.min(time, this.timelineDuration));
-    if (this.mode === 'stepping') {
-      this.pause();
-    }
+    if (this.mode === 'stepping') this.pause();
     this.currentTimeline.time(clamped);
   }
 
@@ -217,8 +211,14 @@ class VisualiserController {
     this.clearRecording();
   }
 
-  public generateDataStructure(): void {
+  public clearDataStructure(): void {
+    const preserved = this.dataStructure?.emptyVariantState();
     this.resetDataStructure();
+    if (preserved !== undefined) this.dataStructure?.restoreState(preserved);
+  }
+
+  public generateDataStructure(): void {
+    this.clearDataStructure();
     this.dataStructure?.generate();
   }
 

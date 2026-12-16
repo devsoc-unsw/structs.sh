@@ -9,6 +9,7 @@ import { CrumbsStageView } from './crumbs-stage-view';
 import { CrumbsTemplatePage } from './crumbs-template-page';
 import { DebuggerPage } from './debugger-page';
 import { HashTablePage } from './hash-table-page';
+import { HeapPage } from './heap-page';
 import { LandingPage } from './landing-page';
 import { DetailedVisualiserPage } from './visualiser-details';
 
@@ -43,6 +44,7 @@ export const test = base.extend<{
   crumbsTemplate: CrumbsTemplatePage;
   debuggerPage: DebuggerPage;
   hashTable: HashTablePage;
+  heap: HeapPage;
   landingPage: LandingPage;
   visualiser: DetailedVisualiserPage;
   knownFailure: void;
@@ -81,6 +83,9 @@ export const test = base.extend<{
   },
   hashTable: async ({ page }, use) => {
     await use(new HashTablePage(page));
+  },
+  heap: async ({ page }, use) => {
+    await use(new HeapPage(page));
   },
   landingPage: async ({ page }, use) => {
     await use(new LandingPage(page));

@@ -8,7 +8,8 @@
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: clamp(0.5rem, 1.4vw, 1.125rem);
   margin-top: clamp(1.25rem, 3vh, 2rem);
   padding-bottom: 6px;
@@ -121,10 +122,11 @@
 @media (max-width: 960px) {
   .tiles {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-flow: row;
   }
 
   .lead {
-    grid-column: 1 / -1;
+    grid-column: span 2;
   }
 }
 

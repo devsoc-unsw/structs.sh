@@ -1,3 +1,4 @@
+import { Ref } from 'react';
 import { Link } from 'react-router-dom';
 import logo from '@/assets/img/structs.png';
 import { CrumbsIcon, PlusIcon, TerminalIcon } from '@/ui/icons';
@@ -10,9 +11,20 @@ import { Topic } from './topics';
 import styles from './VisualiserHeader.module.css';
 
 const HEADER_COLLAPSE_QUERY = '(max-width: 560px)';
+const HEADER_WRAP_QUERY = '(max-width: 1120px)';
 
-const VisualiserHeader = ({ topic }: { topic: Topic }) => {
+interface VisualiserHeaderProps {
+  topic: Topic;
+  /** Receives the element the topic's variant picker is drawn into, when the topic has variants. */
+  variantSlotRef?: Ref<HTMLDivElement>;
+}
+
+const VisualiserHeader = ({ topic, variantSlotRef }: VisualiserHeaderProps) => {
   const collapsed = useMediaQuery(HEADER_COLLAPSE_QUERY);
+  const wrapped = useMediaQuery(HEADER_WRAP_QUERY);
+  const variantSlot = topic.variants && (
+    <div key="variants" ref={variantSlotRef} className={styles.variants} />
+  );
 
   return (
     <header className={styles.header}>
@@ -49,6 +61,7 @@ const VisualiserHeader = ({ topic }: { topic: Topic }) => {
           </>
         }
       />
+      {!wrapped && variantSlot}
       <Link to="/debugger" className={styles.debugger}>
         <TerminalIcon size={18} />
         <span className={styles.actionText}>Debugger</span>
@@ -59,6 +72,7 @@ const VisualiserHeader = ({ topic }: { topic: Topic }) => {
       </Link>
       <Shortcuts triggerClassName={`${styles.iconButton} ${styles.shortcuts}`} />
       {!collapsed && <ThemeToggle className={styles.iconButton} />}
+      {wrapped && variantSlot}
     </header>
   );
 };

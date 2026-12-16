@@ -10,8 +10,9 @@ import {
   useRef,
 } from 'react';
 import type { DrawingBounds } from '@/visualiser-src/common/AnimationProducer';
+import { unionBounds } from '@/visualiser-src/common/bounds';
 import { CanvasTarget, DEFAULT_CANVAS_TARGET } from '@/visualiser-src/common/canvasTarget';
-import { FitMode, insetOf, unionBounds, ViewTransition, visibleBounds } from './stageBounds';
+import { FitMode, insetOf, ViewTransition, visibleBounds } from './stageBounds';
 import { stageCameraReducer } from './stageCamera';
 import { useSnapshot } from './useVisualiser';
 import styles from './Stage.module.css';

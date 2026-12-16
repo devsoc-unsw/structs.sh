@@ -2,7 +2,8 @@ import { Polygon, Rect, Svg, Text } from '@svgdotjs/svg.js';
 import AnimationProducer from '../../common/AnimationProducer';
 import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
 import { boxWidth } from '../util/constants';
-import { getCx, getX } from '../util/helpers';
+import { getX } from '../util/helpers';
+import { highlightItemRunners, swapRunners } from './sortsRunners';
 
 /** Anything drawn as a box with a label in it, such as a sorting bar or a hash table bucket. */
 export interface BoxedItem {
@@ -17,10 +18,9 @@ export default class SortsAnimationProducer extends AnimationProducer {
     labelColor: string = color,
     strokeColor: string = color
   ) {
-    this.addSequenceAnimation(item.boxTarget.animate(1).attr({ stroke: strokeColor }));
-    this.addSequenceAnimation(item.boxTarget.animate(1).attr({ fill: color }));
-    this.addSequenceAnimation(item.numberTarget.animate(1).attr({ fill: labelColor }));
-    this.addSequenceAnimation(item.boxTarget.animate());
+    highlightItemRunners(item, color, labelColor, strokeColor).forEach((runner) =>
+      this.addSequenceAnimation(runner)
+    );
   }
 
   public highlightBoxes(array: BoxedItem[], colour: string, labelColour: string = colour) {
@@ -58,14 +58,8 @@ export default class SortsAnimationProducer extends AnimationProducer {
     to: GraphicalSortsElement,
     toIndex: number
   ) {
-    const xFrom = getX(fromIndex);
-    const cxFrom = getCx(fromIndex);
-    const xTo = getX(toIndex);
-    const cxTo = getCx(toIndex);
-
-    this.addSequenceAnimation(from.boxTarget.animate().x(xTo));
-    this.addSequenceAnimation(from.numberTarget.animate().cx(cxTo));
-    this.addSequenceAnimation(to.boxTarget.animate().x(xFrom));
-    this.addSequenceAnimation(to.numberTarget.animate().cx(cxFrom));
+    swapRunners(from, fromIndex, to, toIndex).forEach((runner) =>
+      this.addSequenceAnimation(runner)
+    );
   }
 }

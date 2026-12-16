@@ -173,7 +173,7 @@ test.describe('landing page', () => {
     }
   });
 
-  test('on a 1280x800 desktop the seven picker cards sit in one row with their labels inside them', async ({ landingPage, page }) => {
+  test('on a 1280x800 desktop the eight picker cards sit in one row with their labels inside them', async ({ landingPage, page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await landingPage.open();
     const ctx = '/ at 1280x800, on load';
@@ -184,7 +184,7 @@ test.describe('landing page', () => {
     const layout = await landingPage.pickerLayout();
     expect(
       layout.rows.map((row) => row.cards.map((c) => c.name)),
-      `${ctx}: the picker cards grouped into rows by their top edge; expected all seven in one row, got ${describeRows(layout)}`,
+      `${ctx}: the picker cards grouped into rows by their top edge; expected all eight in one row, got ${describeRows(layout)}`,
     ).toEqual([PICKER_CARDS]);
     expect(
       layout.cards.flatMap((c) => c.problems),
