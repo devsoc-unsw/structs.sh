@@ -297,15 +297,52 @@ under. Exact colours at every step are 0g's job.
 
 ### 0d. BST
 
-- Insert into an empty tree, as a left and a right child, deep in the tree,
-  and a value already there.
-- Delete a leaf, a node with only a left child, only a right child, two
-  children (the in-order successor moves up), the root, a missing value, and
-  from an empty tree.
-- Rotate left and right at the root and at an inner node, on a node without
-  the child the rotation needs, and on a missing value.
-- Each traversal on an empty tree, one node, and a full tree, lighting one
-  node per step.
+The page shows the nodes, the edges between them and the code line. 0d pins,
+after every Next step of each run, the code line and the whole tree: each
+node's value, its spot in the layout (its column in order and its depth) and
+its colour (plain, accent outline, filled, red outline), and each edge (shown
+or hidden, plain or lit, and the two nodes it joins, arrowhead included). The
+tree at rest is at today's exact layout. Exact colours at every step are 0g's
+job.
+
+- **Insert** into an empty tree (the node appears lit, then a step turns it
+  plain), as the root's left and right child, and deep in the tree (left,
+  right, and a path that turns): each node passed gets an accent outline and
+  the edge taken lights; the edge to the missing child lights while it still
+  points at a short stub; then the new node appears lit and the tree re-lays
+  out in the same step, and a last step turns everything plain. A value
+  already there: the walk ends on it with a red outline and nothing is added.
+- **Delete** a leaf (on the left and on the right), a node with only a left
+  child, with only a right child, and with two children (the successor is the
+  right child itself, a leaf further down, or has a right child of its own);
+  the root as the only node, with one child on either side, and with two
+  children; a missing value, past a missing left child and past a missing
+  right child (the walk goes down to where it would be, then all plain); and an empty tree (one step, nothing drawn). The node lights and
+  is freed: a leaf's parent edge goes with it, while a parent's edge to a node
+  with children stays lit, pointing at the empty spot. For two children the
+  successor's edges are rejoined in one step, and it moves up only when the
+  tree re-lays out, in the step that turns everything plain.
+- **Rotate left and right** at the root and at an inner node on either side of
+  the root, each with and without the inner subtree that changes parent, and
+  deeper down on a walk that turns (left then right, right then left): the
+  walk to the node is lit,
+  the node and its child light, the node's edge moves to the inner subtree or
+  is hidden, the child's edge reaches up to the node, then the tree re-lays
+  out and turns plain in one step. A missing value, a leaf, a node with only
+  the other child, and an empty tree show the code but have no steps.
+- **Traversals** (inorder, preorder, postorder) on an empty tree (code, no
+  steps), one node, and a full tree of 7: each node gets an accent outline
+  when entered and fills when visited, in that traversal's order; each edge
+  lights as the walk goes down it; going down to a missing child is a step on
+  its own that changes nothing drawn; a last step turns everything plain.
+- **Colours** read the same in the dark theme (delete of the root with two
+  children).
+- **Keeping the work in view:** a chain of 14 (sorted inserts) and a full
+  tree of 31, on a desktop and a 390x844 phone: insert, delete, rotate and a
+  traversal on each. The stage fits the whole tree at every step, so every
+  node, number, edge and arrowhead is on screen, clear of the stage's
+  controls. The drawing after every step of these long runs is recorded in
+  `e2e/fixtures/tree-runs/long.json`.
 
 ### 0e. AVL tree
 
@@ -538,6 +575,30 @@ Found in 0c (pinned by the `linked-list-*.spec.ts` files):
   the code panel tests.
 - Search on an empty list has no steps while append, prepend and insert take
   3 (listed under 0a); now also pinned step by step.
+
+Found in 0d (pinned by the `bst-*.spec.ts` files):
+
+- **Inserting the root's value marks no code line** at its first step, where
+  the root turns red. A value further down turns red with no line of its own
+  either, so the line before (8 or 6) stays marked.
+- **Inserting a value already there ends with two steps on line 9**, the
+  second changing nothing drawn.
+- **Delete re-lays out the tree in the step that turns everything plain**
+  (line 22), so a child or successor moves up at the same step the colours
+  clear. Rotations do the same at line 6.
+- **A two-children delete rejoins the successor's edges in one step** (line
+  18): the parent's edge to the successor goes and the successor's new edges
+  appear together, where the code makes two or three moves.
+- **The parent's edge to a freed node with children stays lit, pointing at
+  the empty spot**, until the last step re-lays out the tree. A freed leaf's
+  edge disappears with it.
+- **The last step of every traversal marks no new line**: it turns everything
+  plain with line 7 still marked.
+- **Going down to a missing child is a step that changes nothing drawn** in a
+  traversal, and the edge lit on the way in insert points at a stub before
+  the new node appears.
+- **Delete on an empty tree takes one step** (line 3, nothing drawn), while
+  traversals and rotations on an empty tree have none (listed under 0a).
 
 ## Follow-ups
 

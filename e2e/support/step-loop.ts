@@ -22,6 +22,16 @@ export interface DrawingReader {
   options?: unknown;
 }
 
+/** What one run expects of the code panel, besides one marked line at every step. */
+export interface StepLoopOptions {
+  /**
+   * The step numbers (1-based) at which today's build marks no code line: neither aria-current="step" nor the
+   * data-current highlight on any line, recorded as line 0. The list is exact: such a step marking any line is an
+   * error, and so is any other step that doesn't mark exactly one, the same with both. Empty by default.
+   */
+  unmarkedSteps?: number[];
+}
+
 /** What `offScreen` is given after each step. */
 export interface StepWork<View> {
   svg: SVGSVGElement;
@@ -47,7 +57,10 @@ export interface StepWork<View> {
 export interface SteppedBase {
   /** The readout's step number after this press. */
   step: number;
-  /** The 1-based code line marked as the current step, with both aria-current="step" and the data-current highlight. */
+  /**
+   * The 1-based code line marked as the current step, with both aria-current="step" and the data-current
+   * highlight; 0 at a step the run lists in `unmarkedSteps`, which marks no line.
+   */
   line: number;
   /** What the reader's `offScreen` reported for this step. */
   offScreen: string[];
@@ -64,13 +77,15 @@ type BoxIn = typeof drawingBox;
  * and the play button to hold still, the drawing both in its own units (transforms on shapes and their groups
  * included) and on screen (camera pan included), for two frames with no camera transition running. From then on,
  * every sample must show exactly `Step N of M` with a visible Play button (Replay on the last step); anything
- * else, or a step that doesn't settle within 5 s, is an error naming the step and what was shown. A step that
- * doesn't mark exactly one code line with aria-current="step", and the same one line with the data-current
- * highlight, is an error naming the step and both lists of lines. Returns what each step left. The loop runs
+ * else, or a step that doesn't settle within 5 s, is an error naming the step and what was shown. Every sample
+ * from then on must also show the code listing and mark exactly one of its lines with aria-current="step", and
+ * the same one line with the data-current highlight (none of either at the steps in `unmarkedSteps`), the same
+ * in every sample until the step settles; otherwise it is an error naming the step and both lists of lines, so a
+ * marker that flickers while the drawing settles fails too. Returns what each step left. The loop runs
  * inside the page so a run of a thousand steps doesn't pay a round trip per step. It reads the `Step N of M`
  * readout even where narrow screens hide it. Errors start with `context`.
  */
-export async function stepToTheEnd<Kept>(page: Page, context: string, reader: DrawingReader): Promise<(SteppedBase & Kept)[]> {
+export async function stepToTheEnd<Kept>(page: Page, context: string, reader: DrawingReader, { unmarkedSteps = [] }: StepLoopOptions = {}): Promise<(SteppedBase & Kept)[]> {
   const toolbar = page.getByRole('toolbar', { name: 'Playback' });
   const handles = {
     svg: await page.locator('#visualiser-canvas').elementHandle(),
@@ -82,7 +97,7 @@ export async function stepToTheEnd<Kept>(page: Page, context: string, reader: Dr
   await page.addScriptTag({ content: `${reader.script}\nwindow.stepLoopDrawingBox = ${drawingBox.toString()};` });
   const { script: _script, ...names } = reader;
   const result = await page.evaluate(
-    async ({ svg, stage, next, readout, toolbar: bar, names: { read, record, offScreen, shapes: selector, roles, options } }) => {
+    async ({ svg, stage, next, readout, toolbar: bar, unmarkedSteps: unmarkedAt, names: { read, record, offScreen, shapes: selector, roles, options } }) => {
       const inPage = window as unknown as Window;
       const readView = inPage[read] as unknown as (svg: SVGSVGElement, roles: Record<string, string>) => unknown;
       const keep = inPage[record] as unknown as (view: unknown, options: unknown) => Record<string, unknown>;
@@ -117,10 +132,23 @@ export async function stepToTheEnd<Kept>(page: Page, context: string, reader: Dr
         const name = top ? `<${top.tagName.toLowerCase()}${top.id ? ` id="${top.id}"` : ''}${top.getAttribute('class') ? ` class="${top.getAttribute('class')}"` : ''}${top.getAttribute('aria-label') ? ` aria-label="${top.getAttribute('aria-label')}"` : ''}> "${(top.textContent ?? '').trim().slice(0, 40)}"` : 'nothing';
         return `${name} is on top at its centre (${Math.round(x)}, ${Math.round(y)})`;
       };
+      // The code listing's lines, and which carry each marker.
       const codeLines = () => {
         const items = Array.from(document.querySelectorAll('ol[aria-label="Code for this operation"] > li'));
         const marked = (has: (item: Element) => boolean) => items.flatMap((item, index) => (has(item) ? [index + 1] : []));
-        return { aria: marked((item) => item.getAttribute('aria-current') === 'step'), highlight: marked((item) => item.hasAttribute('data-current')) };
+        return { listed: items.length, aria: marked((item) => item.getAttribute('aria-current') === 'step'), highlight: marked((item) => item.hasAttribute('data-current')) };
+      };
+      type CodeLines = ReturnType<typeof codeLines>;
+      // What is wrong with the markers at a step, or null: one line marked with both, or none of either where unmarked.
+      const markerFault = (lines: CodeLines, unmarked: boolean) => {
+        const both = `aria-current="step" is on lines [${lines.aria.join(', ')}], data-current on lines [${lines.highlight.join(', ')}]`;
+        if (lines.listed === 0) return 'the code panel shows no code listing (no lines in the list "Code for this operation")';
+        if (unmarked) {
+          return lines.aria.length || lines.highlight.length ? `the code panel should mark no line at this step, as today's build doesn't, with neither aria-current="step" nor data-current; ${both}` : null;
+        }
+        return lines.aria.length === 1 && lines.highlight.length === 1 && lines.aria[0] === lines.highlight[0]
+          ? null
+          : `the code panel should mark exactly one line as the current step, the same line with aria-current="step" and with the data-current highlight; ${both}`;
       };
       // The stage's camera eases its transform over about 420 ms; the drawing isn't settled while it runs.
       const panning = () =>
@@ -130,6 +158,7 @@ export async function stepToTheEnd<Kept>(page: Page, context: string, reader: Dr
         return {
           readout: (readout.textContent ?? '').trim(),
           button: playButton(),
+          code: codeLines(),
           view: readView(drawing, roles),
           // Where each shape is in the drawing's own units, its own and its groups' transforms applied, so a
           // camera pan doesn't count as a move but a transform on a shape does.
@@ -190,11 +219,20 @@ export async function stepToTheEnd<Kept>(page: Page, context: string, reader: Dr
           if (performance.now() - started > 20_000) return { error: `Next step from Step ${at.step} of ${total} didn't stop at Step ${want} within 20 s; the readout shows "${shown}" with ${playButton()}` };
         }
         const stopped = performance.now();
+        const unmarked = unmarkedAt.includes(want);
         let settled = sample();
+        const first = settled.code;
         for (let seen = ''; ; ) {
           if (settled.readout !== expected.readout || settled.button !== expected.button) {
             return {
               error: `step ${want} of ${total}: once the readout reached ${expected.readout}, every sample while the drawing settled should show exactly "${expected.readout}" with a visible ${expected.button} button, but one showed "${settled.readout}" with ${settled.button}`,
+            };
+          }
+          const fault = markerFault(settled.code, unmarked);
+          if (fault) return { error: `step ${want} of ${total}: once the readout reached ${expected.readout}, in a sample while the drawing settled, ${fault}` };
+          if (JSON.stringify(settled.code) !== JSON.stringify(first)) {
+            return {
+              error: `step ${want} of ${total}: the code panel's marked line changed while the drawing settled: first aria-current="step" on [${first.aria.join(', ')}] and data-current on [${first.highlight.join(', ')}], then on [${settled.code.aria.join(', ')}] and [${settled.code.highlight.join(', ')}]`,
             };
           }
           const now = JSON.stringify(settled);
@@ -206,12 +244,6 @@ export async function stepToTheEnd<Kept>(page: Page, context: string, reader: Dr
           await frame();
           settled = sample();
         }
-        const lines = codeLines();
-        if (lines.aria.length !== 1 || lines.highlight.length !== 1 || lines.aria[0] !== lines.highlight[0]) {
-          return {
-            error: `step ${want} of ${total}: the code panel should mark exactly one line as the current step, the same line with aria-current="step" and with the data-current highlight; aria-current="step" is on lines [${lines.aria.join(', ')}], data-current on lines [${lines.highlight.join(', ')}]`,
-          };
-        }
         const shown = stage.getBoundingClientRect();
         const visible = {
           left: Math.max(shown.left, 0),
@@ -222,12 +254,12 @@ export async function stepToTheEnd<Kept>(page: Page, context: string, reader: Dr
         const shapes = Array.from(svg.querySelectorAll(selector));
         const off = outside({ svg: drawing, view: settled.view, roles, shapes, before, after: settled.boxes, visible, controls: stageControls() });
         before = settled.boxes;
-        steps.push({ ...keep(settled.view, options), step: want, line: lines.aria[0], offScreen: off });
+        steps.push({ ...keep(settled.view, options), step: want, line: unmarked ? 0 : settled.code.aria[0], offScreen: off });
         at = position() ?? at;
       }
       return { steps };
     },
-    { ...handles, names },
+    { ...handles, unmarkedSteps, names },
   );
   if ('error' in result) throw new Error(`${context}: ${result.error}`);
   return result.steps as (SteppedBase & Kept)[];

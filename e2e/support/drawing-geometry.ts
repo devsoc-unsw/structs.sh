@@ -77,6 +77,73 @@ export function shownStrength(element: Element): number {
   return value;
 }
 
+/**
+ * Runs inside the page: whether `shape` is a stroked line, polyline or path of zero length with round or square
+ * caps, which paints a dot though it has no size. `strokes` says whether a computed style's stroke is painted
+ * (strokeShows). A path with no moveto (an empty `d`) has nothing to cap.
+ */
+export function capDot(shape: Element, strokes: (style: CSSStyleDeclaration) => boolean): boolean {
+  if (!['line', 'polyline', 'path'].includes(shape.tagName)) return false;
+  const style = getComputedStyle(shape);
+  if (!strokes(style) || (style.strokeLinecap !== 'round' && style.strokeLinecap !== 'square')) return false;
+  if (shape.tagName === 'path' && !/[Mm]/.test(shape.getAttribute('d') ?? '')) return false;
+  if (shape.tagName === 'polyline' && (shape as SVGPolylineElement).points.length === 0) return false;
+  const box = (shape as SVGGeometryElement).getBBox();
+  return box.width === 0 && box.height === 0 && (shape as SVGGeometryElement).getTotalLength() === 0;
+}
+
+/**
+ * Runs inside the page: every viewport between `shape` and the page that clips what it paints, each named and
+ * boxed on screen in CSS pixels. That is each ancestor whose overflow isn't visible (on either axis; an axis left
+ * visible isn't cut) or that has paint containment: an HTML element clips to its padding box (scrollbars left
+ * out), an outer <svg> to its content box (where `overflow: visible` turns SVG's default clipping off), and a
+ * nested <svg> to its x, y, width and height in its parent's units. Any other SVG element (a group) clips nothing
+ * by overflow. A transformed viewport is boxed by its corners on screen. An ancestor counts even where an
+ * absolutely positioned descendant would escape it, which errs on the side of reporting.
+ */
+export function clippingViewports(shape: Element): (ScreenBox & { name: string })[] {
+  const out: (ScreenBox & { name: string })[] = [];
+  for (let el: Element | null = shape.parentElement; el; el = el.parentElement) {
+    const style = getComputedStyle(el);
+    const contained = style.contain.split(' ').some((value) => value === 'paint' || value === 'strict' || value === 'content');
+    const [cutsX, cutsY] = [contained || style.overflowX !== 'visible', contained || style.overflowY !== 'visible'];
+    if (!cutsX && !cutsY) continue;
+    const tag = `<${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}>`;
+    let box: ScreenBox;
+    let what: string;
+    if (el instanceof SVGSVGElement && el.ownerSVGElement) {
+      const parent = el.parentElement as unknown as SVGGraphicsElement;
+      const matrix = parent.getScreenCTM?.() ?? new DOMMatrix();
+      const [x, y, w, h] = [el.x.baseVal.value, el.y.baseVal.value, el.width.baseVal.value, el.height.baseVal.value];
+      const corners = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([px, py]) => new DOMPoint(px, py).matrixTransform(matrix));
+      box = { left: Math.min(...corners.map((p) => p.x)), top: Math.min(...corners.map((p) => p.y)), right: Math.max(...corners.map((p) => p.x)), bottom: Math.max(...corners.map((p) => p.y)) };
+      what = 'viewport';
+    } else if (el instanceof SVGElement && !(el instanceof SVGSVGElement)) {
+      continue;
+    } else {
+      const rect = el.getBoundingClientRect();
+      const outerSvg = el instanceof SVGSVGElement;
+      const [bl, br, bt, bb] = [style.borderLeftWidth, style.borderRightWidth, style.borderTopWidth, style.borderBottomWidth].map((v) => parseFloat(v) || 0);
+      const [pl, pr, pt, pb] = outerSvg ? [style.paddingLeft, style.paddingRight, style.paddingTop, style.paddingBottom].map((v) => parseFloat(v) || 0) : [0, 0, 0, 0];
+      const [width, height] = el instanceof HTMLElement ? [el.offsetWidth, el.offsetHeight] : [el.clientWidth + bl + br, el.clientHeight + bt + bb];
+      const [sx, sy] = [width > 0 ? rect.width / width : 1, height > 0 ? rect.height / height : 1];
+      const left = rect.left + (el.clientLeft + pl) * sx;
+      const top = rect.top + (el.clientTop + pt) * sy;
+      box = { left, top, right: left + (el.clientWidth - pl - pr) * sx, bottom: top + (el.clientHeight - pt - pb) * sy };
+      what = outerSvg ? 'viewport' : 'padding box';
+    }
+    const cut = contained ? `paint containment (contain: ${style.contain})` : `overflow ${style.overflowX === style.overflowY ? style.overflowX : `${style.overflowX}/${style.overflowY}`}`;
+    out.push({
+      name: `${tag}'s ${what} (${cut})`,
+      left: cutsX ? box.left : -Infinity,
+      right: cutsX ? box.right : Infinity,
+      top: cutsY ? box.top : -Infinity,
+      bottom: cutsY ? box.bottom : Infinity,
+    });
+  }
+  return out;
+}
+
 /** A box on screen, in CSS pixels. */
 export interface ScreenBox {
   left: number;
@@ -92,13 +159,28 @@ export interface ScreenBox {
  * further); and a painted marker at its end (its computed marker-end, with its content's own stroke) counts where
  * it is drawn: placed at the end of the path, turned to the path's direction there (orient auto), scaled by its
  * viewBox (whose origin cancels out against refX and refY) and, unless it is in userSpaceOnUse, by the stroke
- * width. A zero-size shape paints no fill or stroke.
+ * width. A zero-size shape paints no fill or stroke, except a stroked line, polyline or path of zero length with
+ * round or square caps (capDot): its cap paints a dot, half the stroke width each way from its point (a square
+ * cap on a zero-length path lies along the x axis).
  */
 export function paintedBox(shape: SVGGraphicsElement, fills: (style: CSSStyleDeclaration) => boolean, strokes: (style: CSSStyleDeclaration) => boolean): ScreenBox | null {
   const points: DOMPoint[] = [];
   const style = getComputedStyle(shape);
   const box = shape.getBBox();
-  if ((fills(style) || strokes(style)) && (box.width > 0 || box.height > 0)) {
+  const capped = ['line', 'polyline', 'path'].includes(shape.tagName) && strokes(style) && (style.strokeLinecap === 'round' || style.strokeLinecap === 'square');
+  // capDot, inlined so this function runs in the page on its own.
+  const hasPoint = shape.tagName === 'line' || (shape.tagName === 'path' ? /[Mm]/.test(shape.getAttribute('d') ?? '') : (shape as SVGPolylineElement).points?.length > 0);
+  if (capped && hasPoint && box.width === 0 && box.height === 0 && (shape as SVGGeometryElement).getTotalLength() === 0) {
+    const half = parseFloat(style.strokeWidth) / 2;
+    for (const [x, y] of [
+      [box.x - half, box.y - half],
+      [box.x + half, box.y - half],
+      [box.x - half, box.y + half],
+      [box.x + half, box.y + half],
+    ]) {
+      points.push(new DOMPoint(x, y));
+    }
+  } else if ((fills(style) || strokes(style)) && (box.width > 0 || box.height > 0)) {
     const half = strokes(style) ? parseFloat(style.strokeWidth) / 2 : 0;
     for (const [x, y] of [
       [box.x - half, box.y - half],

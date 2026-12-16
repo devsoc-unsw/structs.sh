@@ -63,6 +63,18 @@ export class DetailedVisualiserPage extends VisualiserPage {
     return marked[0] ?? null;
   }
 
+  /**
+   * The code panel's markers: whether it lists any code, and the 1-based lines marked as the current step with
+   * aria-current="step" and with the data-current highlight.
+   */
+  async codeMarkers(): Promise<{ listed: boolean; aria: number[]; highlight: number[] }> {
+    if ((await this.codeList.count()) === 0) return { listed: false, aria: [], highlight: [] };
+    return this.codeList.getByRole('listitem').evaluateAll((items) => {
+      const marked = (has: (item: Element) => boolean) => items.flatMap((item, index) => (has(item) ? [index + 1] : []));
+      return { listed: items.length > 0, aria: marked((item) => item.getAttribute('aria-current') === 'step'), highlight: marked((item) => item.hasAttribute('data-current')) };
+    });
+  }
+
   // -------------------------------------------------------------------- boxes
 
   /** The labels of the operation's input boxes marked aria-invalid="true", in order. */

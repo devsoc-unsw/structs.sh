@@ -84,6 +84,6 @@ test.describe('search on the linked list', () => {
     await list.run(operation, ctx);
     await list.expectEnded(0, [], `${ctx}: the run should show "No steps yet" and the empty list, with the word head and no head arrow`);
     expect(await visualiser.codeListing(), `${ctx}: the code panel should still show search's C code, as it does on the list 10 20 30`).toEqual(codeRecording('linked-lists').operations.search.code);
-    expect(await visualiser.highlightedLine(), `${ctx}: with no steps, no code line should be marked`).toBeNull();
+    expect(await visualiser.codeMarkers(), `${ctx}: with no steps, its code is listed with no line marked, by neither aria-current="step" nor data-current`).toEqual({ listed: true, aria: [], highlight: [] });
   });
 });

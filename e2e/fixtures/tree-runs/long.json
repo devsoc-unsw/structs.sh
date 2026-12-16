@@ -1,0 +1,1866 @@
+{
+ "about": {
+  "page": "/visualiser/binary-search-trees/<values>: CHAIN_VALUES (a chain of 14, each value the right child of the one before) and WIDE_VALUES (a full tree of 31, five levels) in e2e/support/bst-runs.ts, each opened from its share link in preorder",
+  "client": "The production build of client/ as it is at 1e3f5e93 (dev, \"test(e2e): pin every linked list behaviour (visualiser rewrite 0c) (#164)\"), served by vite preview.",
+  "recorded": "2026-12-16",
+  "method": "A throwaway Playwright spec opened each tree at Speed 5x, ran each operation in LONG_RUNS (e2e/support/bst-runs.ts), pressed Back to the start, then stepped with TreeDrawing.stepToTheEnd (e2e/support/tree-steps.ts), which presses Next step one step at a time and waits for each step to settle. After every step it kept the code line marked and describeTreeView's notation of the drawing (e2e/support/tree-view.ts and tree-notation.ts, as of the commit that added this file). It ran at 1440x900 and on a 390x844 phone; the two recordings were byte-for-byte identical, and this is the 1440x900 one.",
+  "checked": "By hand: chain: delete 5 (the root lights at line 10, disappears with its edge at line 20, then every node moves up a level and one column left at line 22), chain: rotate left 47 (the walk outlines 5 to 40 and lights each edge taken, 47 then 54 light, 47’s edge to 54 is hidden, 54’s edge reaches up to 47, then 54 takes 47’s place), wide: rotate right 48 (48 and 24 light, 48’s left edge moves to 36, 24’s right edge to 48, then 24 becomes the root and every other node moves down a level) and wide: delete 3 (the walk down the left edge to 3, 3 lit and freed with 6’s edge to it, then the re-layout) match the short runs pinned in bst-insert, bst-delete, bst-rotate and bst-traversal.spec.ts, and the C shown.",
+  "steps": "For each run, one entry per Next step from the start: the 1-based code line marked (0 for none), then the nodes, edges and stray shapes in describeTreeView's notation (see DescribedTree in e2e/support/tree-notation.ts)."
+ },
+ "runs": {
+  "chain: insert 99": {
+   "operation": {
+    "command": "insert",
+    "args": [
+     99
+    ]
+   },
+   "steps": [
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89[outline]@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89[outline]@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89[outline]@12,12 96[outline]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89[outline]@12,12 96[outline]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit] 96→↘[lit]",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89[outline]@12,12 96[outline]@13,13 99[lit]@14,14",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit] 96→99[lit]",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5@0,0 12@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13 99@14,14",
+     "edges": "5→12 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96 96→99",
+     "stray": ""
+    }
+   ]
+  },
+  "chain: delete 5": {
+   "operation": {
+    "command": "delete",
+    "args": [
+     5
+    ]
+   },
+   "steps": [
+    {
+     "line": 10,
+     "nodes": "5[lit]@0,0 12@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 20,
+     "nodes": "12@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 22,
+     "nodes": "12@0,0 19@1,1 26@2,2 33@3,3 40@4,4 47@5,5 54@6,6 61@7,7 68@8,8 75@9,9 82@10,10 89@11,11 96@12,12",
+     "edges": "12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    }
+   ]
+  },
+  "chain: delete 96": {
+   "operation": {
+    "command": "delete",
+    "args": [
+     96
+    ]
+   },
+   "steps": [
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89[outline]@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89[outline]@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89[outline]@12,12 96[lit]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 20,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89[outline]@12,12",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit]",
+     "stray": ""
+    },
+    {
+     "line": 22,
+     "nodes": "5@0,0 12@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12",
+     "edges": "5→12 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89",
+     "stray": ""
+    }
+   ]
+  },
+  "chain: rotate left 47": {
+   "operation": {
+    "command": "rotateLeft",
+    "args": [
+     47
+    ]
+   },
+   "steps": [
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "nodes": "5[outline]@0,0 12@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[lit]@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[lit]@6,6 54[lit]@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[lit]@6,6 54[lit]@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[lit]@6,6 54[lit]@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 54→47 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "5@0,0 12@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,7 54@7,6 61@8,7 68@9,8 75@10,9 82@11,10 89@12,11 96@13,12",
+     "edges": "5→12 12→19 19→26 26→33 33→40 40→54 54→47 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    }
+   ]
+  },
+  "chain: postorder": {
+   "operation": {
+    "command": "postorderTraversal",
+    "args": []
+   },
+   "steps": [
+    {
+     "line": 2,
+     "nodes": "5[outline]@0,0 12@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "5[outline]@0,0 12@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "5[outline]@0,0 12@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89 89→96",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89[outline]@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89[outline]@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89[outline]@12,12 96@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89[outline]@12,12 96[outline]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89[outline]@12,12 96[outline]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89[outline]@12,12 96[outline]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89[outline]@12,12 96[lit]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[outline]@11,11 89[lit]@12,12 96[lit]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[outline]@10,10 82[lit]@11,11 89[lit]@12,12 96[lit]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[outline]@9,9 75[lit]@10,10 82[lit]@11,11 89[lit]@12,12 96[lit]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[outline]@8,8 68[lit]@9,9 75[lit]@10,10 82[lit]@11,11 89[lit]@12,12 96[lit]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[outline]@7,7 61[lit]@8,8 68[lit]@9,9 75[lit]@10,10 82[lit]@11,11 89[lit]@12,12 96[lit]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[outline]@6,6 54[lit]@7,7 61[lit]@8,8 68[lit]@9,9 75[lit]@10,10 82[lit]@11,11 89[lit]@12,12 96[lit]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[outline]@5,5 47[lit]@6,6 54[lit]@7,7 61[lit]@8,8 68[lit]@9,9 75[lit]@10,10 82[lit]@11,11 89[lit]@12,12 96[lit]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[outline]@4,4 40[lit]@5,5 47[lit]@6,6 54[lit]@7,7 61[lit]@8,8 68[lit]@9,9 75[lit]@10,10 82[lit]@11,11 89[lit]@12,12 96[lit]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[outline]@3,3 33[lit]@4,4 40[lit]@5,5 47[lit]@6,6 54[lit]@7,7 61[lit]@8,8 68[lit]@9,9 75[lit]@10,10 82[lit]@11,11 89[lit]@12,12 96[lit]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[outline]@2,2 26[lit]@3,3 33[lit]@4,4 40[lit]@5,5 47[lit]@6,6 54[lit]@7,7 61[lit]@8,8 68[lit]@9,9 75[lit]@10,10 82[lit]@11,11 89[lit]@12,12 96[lit]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[outline]@1,1 19[lit]@2,2 26[lit]@3,3 33[lit]@4,4 40[lit]@5,5 47[lit]@6,6 54[lit]@7,7 61[lit]@8,8 68[lit]@9,9 75[lit]@10,10 82[lit]@11,11 89[lit]@12,12 96[lit]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[outline]@0,0 12[lit]@1,1 19[lit]@2,2 26[lit]@3,3 33[lit]@4,4 40[lit]@5,5 47[lit]@6,6 54[lit]@7,7 61[lit]@8,8 68[lit]@9,9 75[lit]@10,10 82[lit]@11,11 89[lit]@12,12 96[lit]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5[lit]@0,0 12[lit]@1,1 19[lit]@2,2 26[lit]@3,3 33[lit]@4,4 40[lit]@5,5 47[lit]@6,6 54[lit]@7,7 61[lit]@8,8 68[lit]@9,9 75[lit]@10,10 82[lit]@11,11 89[lit]@12,12 96[lit]@13,13",
+     "edges": "5→12[lit] 12→19[lit] 19→26[lit] 26→33[lit] 33→40[lit] 40→47[lit] 47→54[lit] 54→61[lit] 61→68[lit] 68→75[lit] 75→82[lit] 82→89[lit] 89→96[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "5@0,0 12@1,1 19@2,2 26@3,3 33@4,4 40@5,5 47@6,6 54@7,7 61@8,8 68@9,9 75@10,10 82@11,11 89@12,12 96@13,13",
+     "edges": "5→12 12→19 19→26 26→33 33→40 40→47 47→54 54→61 61→68 68→75 75→82 82→89 89→96",
+     "stray": ""
+    }
+   ]
+  },
+  "wide: insert 94": {
+   "operation": {
+    "command": "insert",
+    "args": [
+     94
+    ]
+   },
+   "steps": [
+    {
+     "line": 7,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72[lit] 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72[outline]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72[lit] 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72[outline]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72[lit] 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84[lit] 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72[outline]@23,1 75@24,4 78@25,3 81@26,4 84[outline]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72[lit] 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84[lit] 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72[outline]@23,1 75@24,4 78@25,3 81@26,4 84[outline]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72[lit] 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84[lit] 78→75 78→81 84→78 84→90[lit] 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72[outline]@23,1 75@24,4 78@25,3 81@26,4 84[outline]@27,2 87@28,4 90[outline]@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72[lit] 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84[lit] 78→75 78→81 84→78 84→90[lit] 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72[outline]@23,1 75@24,4 78@25,3 81@26,4 84[outline]@27,2 87@28,4 90[outline]@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72[lit] 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84[lit] 78→75 78→81 84→78 84→90[lit] 90→87 90→93[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72[outline]@23,1 75@24,4 78@25,3 81@26,4 84[outline]@27,2 87@28,4 90[outline]@29,3 93[outline]@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72[lit] 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84[lit] 78→75 78→81 84→78 84→90[lit] 90→87 90→93[lit]",
+     "stray": ""
+    },
+    {
+     "line": 8,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72[outline]@23,1 75@24,4 78@25,3 81@26,4 84[outline]@27,2 87@28,4 90[outline]@29,3 93[outline]@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72[lit] 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84[lit] 78→75 78→81 84→78 84→90[lit] 90→87 90→93[lit] 93→↘[lit]",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72[outline]@23,1 75@24,4 78@25,3 81@26,4 84[outline]@27,2 87@28,4 90[outline]@29,3 93[outline]@30,4 94[lit]@31,5",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72[lit] 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84[lit] 78→75 78→81 84→78 84→90[lit] 90→87 90→93[lit] 93→94[lit]",
+     "stray": ""
+    },
+    {
+     "line": 9,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4 94@31,5",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93 93→94",
+     "stray": ""
+    }
+   ]
+  },
+  "wide: delete 48": {
+   "operation": {
+    "command": "delete",
+    "args": [
+     48
+    ]
+   },
+   "steps": [
+    {
+     "line": 10,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 18,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72 51→24 51→72 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 20,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 51→24 51→72 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 22,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 51@15,0 54@16,3 57@17,4 60@18,2 63@19,4 66@20,3 69@21,4 72@22,1 75@23,4 78@24,3 81@25,4 84@26,2 87@27,4 90@28,3 93@29,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 51→24 51→72 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    }
+   ]
+  },
+  "wide: delete 3": {
+   "operation": {
+    "command": "delete",
+    "args": [
+     3
+    ]
+   },
+   "steps": [
+    {
+     "line": 6,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24[outline]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24[outline]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3@0,4 6@1,3 9@2,4 12[outline]@3,2 15@4,4 18@5,3 21@6,4 24[outline]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3@0,4 6@1,3 9@2,4 12[outline]@3,2 15@4,4 18@5,3 21@6,4 24[outline]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3@0,4 6[outline]@1,3 9@2,4 12[outline]@3,2 15@4,4 18@5,3 21@6,4 24[outline]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3@0,4 6[outline]@1,3 9@2,4 12[outline]@3,2 15@4,4 18@5,3 21@6,4 24[outline]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 10,
+     "nodes": "3[lit]@0,4 6[outline]@1,3 9@2,4 12[outline]@3,2 15@4,4 18@5,3 21@6,4 24[outline]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 20,
+     "nodes": "6[outline]@1,3 9@2,4 12[outline]@3,2 15@4,4 18@5,3 21@6,4 24[outline]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→9 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 22,
+     "nodes": "6@0,3 9@1,4 12@2,2 15@3,4 18@4,3 21@5,4 24@6,1 27@7,4 30@8,3 33@9,4 36@10,2 39@11,4 42@12,3 45@13,4 48@14,0 51@15,4 54@16,3 57@17,4 60@18,2 63@19,4 66@20,3 69@21,4 72@22,1 75@23,4 78@24,3 81@25,4 84@26,2 87@27,4 90@28,3 93@29,4",
+     "edges": "6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    }
+   ]
+  },
+  "wide: rotate right 48": {
+   "operation": {
+    "command": "rotateRight",
+    "args": [
+     48
+    ]
+   },
+   "steps": [
+    {
+     "line": 2,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 3,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 4,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→36 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→48 30→27 30→33 36→30 36→42 42→39 42→45 48→36 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3@0,3 6@1,2 9@2,3 12@3,1 15@4,3 18@5,2 21@6,3 24@7,0 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48@15,1 51@16,5 54@17,4 57@18,5 60@19,3 63@20,5 66@21,4 69@22,5 72@23,2 75@24,5 78@25,4 81@26,5 84@27,3 87@28,5 90@29,4 93@30,5",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→48 30→27 30→33 36→30 36→42 42→39 42→45 48→36 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    }
+   ]
+  },
+  "wide: preorder": {
+   "operation": {
+    "command": "preorderTraversal",
+    "args": []
+   },
+   "steps": [
+    {
+     "line": 2,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[outline]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24[outline]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3@0,4 6@1,3 9@2,4 12[outline]@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3@0,4 6@1,3 9@2,4 12[lit]@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3@0,4 6@1,3 9@2,4 12[lit]@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3@0,4 6[outline]@1,3 9@2,4 12[lit]@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3@0,4 6[lit]@1,3 9@2,4 12[lit]@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3@0,4 6[lit]@1,3 9@2,4 12[lit]@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[outline]@0,4 6[lit]@1,3 9@2,4 12[lit]@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9@2,4 12[lit]@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9@2,4 12[lit]@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9@2,4 12[lit]@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9@2,4 12[lit]@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[outline]@2,4 12[lit]@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15@4,4 18@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15@4,4 18[outline]@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15@4,4 18[lit]@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15@4,4 18[lit]@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[outline]@4,4 18[lit]@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[outline]@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36[outline]@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36[lit]@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27 30→33 36→30 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27@8,4 30@9,3 33@10,4 36[lit]@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27 30→33 36→30[lit] 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27@8,4 30[outline]@9,3 33@10,4 36[lit]@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27 30→33 36→30[lit] 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27@8,4 30[lit]@9,3 33@10,4 36[lit]@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27 30→33 36→30[lit] 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27@8,4 30[lit]@9,3 33@10,4 36[lit]@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33 36→30[lit] 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[outline]@8,4 30[lit]@9,3 33@10,4 36[lit]@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33 36→30[lit] 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33@10,4 36[lit]@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33 36→30[lit] 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33@10,4 36[lit]@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33 36→30[lit] 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33@10,4 36[lit]@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33 36→30[lit] 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33@10,4 36[lit]@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[outline]@10,4 36[lit]@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39@12,4 42@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39@12,4 42[outline]@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39@12,4 42[lit]@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39@12,4 42[lit]@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[outline]@12,4 42[lit]@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[outline]@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72[outline]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51 54→57 60→54 60→66 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60[outline]@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51 54→57 60→54 60→66 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60[lit]@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51 54→57 60→54 60→66 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51@16,4 54@17,3 57@18,4 60[lit]@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51 54→57 60→54[lit] 60→66 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51@16,4 54[outline]@17,3 57@18,4 60[lit]@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51 54→57 60→54[lit] 60→66 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51@16,4 54[lit]@17,3 57@18,4 60[lit]@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51 54→57 60→54[lit] 60→66 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51@16,4 54[lit]@17,3 57@18,4 60[lit]@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57 60→54[lit] 60→66 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[outline]@16,4 54[lit]@17,3 57@18,4 60[lit]@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57 60→54[lit] 60→66 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57@18,4 60[lit]@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57 60→54[lit] 60→66 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57@18,4 60[lit]@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57 60→54[lit] 60→66 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57@18,4 60[lit]@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57 60→54[lit] 60→66 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57@18,4 60[lit]@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[outline]@18,4 60[lit]@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63@20,4 66@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63@20,4 66[outline]@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63@20,4 66[lit]@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63@20,4 66[lit]@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[outline]@20,4 66[lit]@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[outline]@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84[outline]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84[lit]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75@24,4 78@25,3 81@26,4 84[lit]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75 78→81 84→78[lit] 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75@24,4 78[outline]@25,3 81@26,4 84[lit]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75 78→81 84→78[lit] 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75@24,4 78[lit]@25,3 81@26,4 84[lit]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75 78→81 84→78[lit] 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75@24,4 78[lit]@25,3 81@26,4 84[lit]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81 84→78[lit] 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[outline]@24,4 78[lit]@25,3 81@26,4 84[lit]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81 84→78[lit] 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81@26,4 84[lit]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81 84→78[lit] 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81@26,4 84[lit]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81 84→78[lit] 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81@26,4 84[lit]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81 84→78[lit] 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81@26,4 84[lit]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81[outline]@26,4 84[lit]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81[lit]@26,4 84[lit]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81[lit]@26,4 84[lit]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81[lit]@26,4 84[lit]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81[lit]@26,4 84[lit]@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90[lit] 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81[lit]@26,4 84[lit]@27,2 87@28,4 90[outline]@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90[lit] 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81[lit]@26,4 84[lit]@27,2 87@28,4 90[lit]@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90[lit] 90→87 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81[lit]@26,4 84[lit]@27,2 87@28,4 90[lit]@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90[lit] 90→87[lit] 90→93",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81[lit]@26,4 84[lit]@27,2 87[outline]@28,4 90[lit]@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90[lit] 90→87[lit] 90→93",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81[lit]@26,4 84[lit]@27,2 87[lit]@28,4 90[lit]@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90[lit] 90→87[lit] 90→93",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81[lit]@26,4 84[lit]@27,2 87[lit]@28,4 90[lit]@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90[lit] 90→87[lit] 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81[lit]@26,4 84[lit]@27,2 87[lit]@28,4 90[lit]@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90[lit] 90→87[lit] 90→93",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81[lit]@26,4 84[lit]@27,2 87[lit]@28,4 90[lit]@29,3 93@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90[lit] 90→87[lit] 90→93[lit]",
+     "stray": ""
+    },
+    {
+     "line": 2,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81[lit]@26,4 84[lit]@27,2 87[lit]@28,4 90[lit]@29,3 93[outline]@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90[lit] 90→87[lit] 90→93[lit]",
+     "stray": ""
+    },
+    {
+     "line": 5,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81[lit]@26,4 84[lit]@27,2 87[lit]@28,4 90[lit]@29,3 93[lit]@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90[lit] 90→87[lit] 90→93[lit]",
+     "stray": ""
+    },
+    {
+     "line": 6,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81[lit]@26,4 84[lit]@27,2 87[lit]@28,4 90[lit]@29,3 93[lit]@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90[lit] 90→87[lit] 90→93[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3[lit]@0,4 6[lit]@1,3 9[lit]@2,4 12[lit]@3,2 15[lit]@4,4 18[lit]@5,3 21[lit]@6,4 24[lit]@7,1 27[lit]@8,4 30[lit]@9,3 33[lit]@10,4 36[lit]@11,2 39[lit]@12,4 42[lit]@13,3 45[lit]@14,4 48[lit]@15,0 51[lit]@16,4 54[lit]@17,3 57[lit]@18,4 60[lit]@19,2 63[lit]@20,4 66[lit]@21,3 69[lit]@22,4 72[lit]@23,1 75[lit]@24,4 78[lit]@25,3 81[lit]@26,4 84[lit]@27,2 87[lit]@28,4 90[lit]@29,3 93[lit]@30,4",
+     "edges": "6→3[lit] 6→9[lit] 12→6[lit] 12→18[lit] 18→15[lit] 18→21[lit] 24→12[lit] 24→36[lit] 30→27[lit] 30→33[lit] 36→30[lit] 36→42[lit] 42→39[lit] 42→45[lit] 48→24[lit] 48→72[lit] 54→51[lit] 54→57[lit] 60→54[lit] 60→66[lit] 66→63[lit] 66→69[lit] 72→60[lit] 72→84[lit] 78→75[lit] 78→81[lit] 84→78[lit] 84→90[lit] 90→87[lit] 90→93[lit]",
+     "stray": ""
+    },
+    {
+     "line": 7,
+     "nodes": "3@0,4 6@1,3 9@2,4 12@3,2 15@4,4 18@5,3 21@6,4 24@7,1 27@8,4 30@9,3 33@10,4 36@11,2 39@12,4 42@13,3 45@14,4 48@15,0 51@16,4 54@17,3 57@18,4 60@19,2 63@20,4 66@21,3 69@22,4 72@23,1 75@24,4 78@25,3 81@26,4 84@27,2 87@28,4 90@29,3 93@30,4",
+     "edges": "6→3 6→9 12→6 12→18 18→15 18→21 24→12 24→36 30→27 30→33 36→30 36→42 42→39 42→45 48→24 48→72 54→51 54→57 60→54 60→66 66→63 66→69 72→60 72→84 78→75 78→81 84→78 84→90 90→87 90→93",
+     "stray": ""
+    }
+   ]
+  }
+ }
+}

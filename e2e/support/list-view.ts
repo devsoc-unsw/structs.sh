@@ -179,7 +179,12 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     if (!near(width, 15, 0.5) || !near(height, 15, 0.5)) marks.push(`arrowhead ${Math.round(width)}x${Math.round(height)}`);
     if (!near((Math.max(...ys) + Math.min(...ys)) / 2, 0, 0.5) || !near(tip.y, 0, 0.5)) marks.push(`arrowhead ${signed(tip.y)} off its line`);
     const style = getComputedStyle(content[0]);
+    // Today's marker holds one painted shape; the colour, fade and clip below are read from it alone.
+    if (content.length !== 1) marks.push(`arrowhead of ${content.length} painted shapes`);
     if (!fills(style)) marks.push('arrowhead unfilled');
+    // Today's arrowhead is filled only: a stroke on anything inside the marker would outline it.
+    const stroked = content.map((shape) => getComputedStyle(shape)).find((shapeStyle) => strokes(shapeStyle));
+    if (stroked) marks.push(`arrowhead stroked ${role(stroked.stroke)} ${stroked.strokeWidth} wide`);
     else if (role(style.fill) !== 'plain') marks.push(`arrowhead ${role(style.fill)}`);
     const shows = strength(content[0]) * (fills(style) ? Number(style.fillOpacity) : 1);
     marks.push(...fade(shows).map((mark) => `arrowhead ${mark}`));
@@ -447,8 +452,11 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
 
   // Any other painted shape, anywhere in the drawing outside its definitions (markers and the like).
   const stray = Array.from(svg.querySelectorAll(PAINTED))
-    .filter((el) => !used.has(el) && !el.closest('defs, marker, clipPath, mask, pattern, symbol') && strength(el) > 0 && (painted(el) || (el instanceof SVGPathElement && arrowhead(el) !== null)))
+    .filter((el) => !used.has(el) && !el.closest('defs, marker, clipPath, mask, pattern, symbol') && strength(el) > 0)
     .filter((el) => {
+      // A painted arrowhead is drawn at the shape's end whatever its size, even on a zero-length path with no stroke.
+      if (el instanceof SVGPathElement && arrowhead(el) !== null) return true;
+      if (!painted(el)) return false;
       const box = boxOf(el);
       return box.right - box.left > 0 || box.bottom - box.top > 0;
     })
