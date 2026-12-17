@@ -335,3 +335,61 @@ function readTreeView(svg: SVGSVGElement, roles: Record<string, string>, helpers
 
   return { nodes, edges, stray };
 }
+
+/**
+ * One animation frame of the tree drawing, read cheaply enough to sample every frame while a step plays (see
+ * tree-frames.ts). Nodes are listed in the drawing's own order, which never changes during a run, so `edges` name
+ * their nodes by index into `nodes`.
+ */
+export interface TreeFrame {
+  /** Each node: the number it shows and that number's opacity (its own times every ancestor's), its centre, and whether its circle shows. */
+  nodes: { number: string; numberOpacity: number; x: number; y: number; shown: boolean }[];
+  /**
+   * Each node's left and right edge and where it points: the index of the node its tip reaches (26 short of that
+   * node's centre, starting 26 out of its own node's, to within 2), `↙` or `↘` for the stub spot below its node,
+   * `hidden` at opacity 0, `fading` at an opacity between 0 and 1, and `moving` when its ends are at neither.
+   */
+  edges: { owner: number; side: 'left' | 'right'; end: number | '↙' | '↘' | 'hidden' | 'fading' | 'moving' }[];
+}
+
+/** The source of a page function `(svg) => TreeFrame`, with its helpers bound, for `TreeFrames` in tree-frames.ts. */
+export const READ_TREE_FRAME_SOURCE = `(svg) => (${readTreeFrame.toString()})(svg, ${drawingBox.toString()}, ${shownStrength.toString()})`;
+
+/** Runs inside the page (through READ_TREE_FRAME_SOURCE): the tree drawing `svg` at this frame, as `TreeFrame`. */
+function readTreeFrame(svg: SVGSVGElement, boxIn: typeof drawingBox, strength: typeof shownStrength): TreeFrame {
+  const near = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y) <= 2;
+  const circles = Array.from(svg.querySelectorAll<SVGCircleElement>(':scope > circle'));
+  const nodes = circles.map((circle) => {
+    const number = circle.nextElementSibling?.tagName === 'text' ? circle.nextElementSibling : null;
+    const box = boxIn(svg, circle);
+    return { number: number?.textContent?.trim() ?? '', numberOpacity: number ? strength(number) : 0, x: box.cx, y: box.cy, shown: strength(circle) > 0 };
+  });
+  const matrixOf = (shape: SVGGraphicsElement) => svg.getScreenCTM()?.inverse().multiply(shape.getScreenCTM() ?? new DOMMatrix()) ?? new DOMMatrix();
+  // Each node is its left line, its right line, its circle and its number, in that order.
+  const edges = Array.from(svg.querySelectorAll<SVGLineElement>(':scope > line')).map((line) => {
+    let circle: Element | null = line;
+    while (circle && circle.tagName !== 'circle') circle = circle.nextElementSibling;
+    const owner = circles.indexOf(circle as SVGCircleElement);
+    const side: 'left' | 'right' = line.nextElementSibling?.tagName === 'line' ? 'left' : 'right';
+    const opacity = strength(line);
+    if (opacity === 0) return { owner, side, end: 'hidden' as const };
+    if (opacity < 0.999) return { owner, side, end: 'fading' as const };
+    const matrix = matrixOf(line);
+    const length = line.getTotalLength();
+    const [start, end] = [0, length].map((at) => {
+      const p = line.getPointAtLength(at);
+      return new DOMPoint(p.x, p.y).matrixTransform(matrix);
+    });
+    const span = Math.hypot(end.x - start.x, end.y - start.y) || 1;
+    const unit = { x: (end.x - start.x) / span, y: (end.y - start.y) / span };
+    const from = nodes[owner];
+    if (!from || !near({ x: start.x - 26 * unit.x, y: start.y - 26 * unit.y }, from)) return { owner, side, end: 'moving' as const };
+    const reaches = { x: end.x + 33.5 * unit.x, y: end.y + 33.5 * unit.y };
+    const hit = nodes.findIndex((node, index) => index !== owner && node.shown && near(reaches, node));
+    if (hit >= 0) return { owner, side, end: hit };
+    if (near(reaches, { x: from.x - 32, y: from.y + 75 })) return { owner, side, end: '↙' as const };
+    if (near(reaches, { x: from.x + 32, y: from.y + 75 })) return { owner, side, end: '↘' as const };
+    return { owner, side, end: 'moving' as const };
+  });
+  return { nodes, edges };
+}

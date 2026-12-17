@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 import { StagePlayback } from './stage-playback';
+import { TreeFrames, type WatchedStep } from './tree-frames';
 import { describeTreeView, preorderOf, restingTree, type Bst, type DescribedTree } from './tree-notation';
 import { TreeDrawing, type TreeStep } from './tree-steps';
 import type { DetailedVisualiserPage } from './visualiser-details';
@@ -33,9 +34,15 @@ export const narrationOf = ({ command, args }: BstOperation): string => {
   }
 };
 
-/** How a tree operation reads in failure messages: `/visualiser/binary-search-trees [20, 10, 30] (preorder), delete(20)`. */
-export const describeBstRun = (preorder: number[], operation: BstOperation, extra = ''): string =>
-  `/visualiser/binary-search-trees [${preorder.join(', ')}] (preorder), ${operation.command}(${operation.args.join(', ')})${extra}`;
+/** The two tree visualisers, which draw with the same tree parts and share the traversals. */
+export type TreeTopic = 'binary-search-trees' | 'avl-trees';
+
+/** How a tree operation reads in failure messages: `/visualiser/avl-trees [20, 10, 30] (preorder), delete(20)`. */
+export const describeTreeRun = (topic: TreeTopic, preorder: number[], operation: BstOperation, extra = ''): string =>
+  `/visualiser/${topic} [${preorder.join(', ')}] (preorder), ${operation.command}(${operation.args.join(', ')})${extra}`;
+
+/** `describeTreeRun` on the binary search tree visualiser. */
+export const describeBstRun = (preorder: number[], operation: BstOperation, extra = ''): string => describeTreeRun('binary-search-trees', preorder, operation, extra);
 
 /** The code line marked and the drawing (`describeTreeView`'s notation) after one step. */
 export type TreeShown = { line: number } & DescribedTree;
@@ -43,23 +50,30 @@ export type TreeShown = { line: number } & DescribedTree;
 /** The code line and drawing after `step`, as `TreeShown`. */
 export const shownAfter = (step: TreeStep): TreeShown => ({ line: step.line, ...describeTreeView(step.view) });
 
-/** The binary search tree visualiser with its drawing reader and playback, and the steps tests share. */
+/**
+ * A tree visualiser with its drawing reader and playback, and the steps tests share: the binary search tree by
+ * default, or the AVL tree, which draws with the same parts.
+ */
 export class BstPage {
   readonly drawing: TreeDrawing;
   readonly playback: StagePlayback;
+  /** Watches one step frame by frame while it plays. */
+  readonly frames: TreeFrames;
 
   constructor(
     readonly page: Page,
     readonly visualiser: DetailedVisualiserPage,
+    readonly topic: TreeTopic = 'binary-search-trees',
   ) {
     this.drawing = new TreeDrawing(page);
     this.playback = new StagePlayback(page);
+    this.frames = new TreeFrames(page);
   }
 
   /** Opens the tree visualiser with `tree` (its share link lists it in preorder; the empty tree when none) and sets Speed `speed`×. */
   async open(tree: Bst | undefined, speed = 5): Promise<void> {
     const values = preorderOf(tree);
-    await this.visualiser.open('binary-search-trees', values.length ? values : 'empty');
+    await this.visualiser.open(this.topic, values.length ? values : 'empty');
     await this.visualiser.transport.setSpeed(speed);
   }
 
@@ -100,12 +114,40 @@ export class BstPage {
     { readoutShown = true, unmarkedSteps = [] as number[] } = {},
   ): Promise<TreeStep[]> {
     await this.open(tree);
+    return this.stepThroughAgain(tree, operation, steps, after, context, { readoutShown, unmarkedSteps });
+  }
+
+  /**
+   * `stepThrough` without opening the page: runs `operation` on the tree the page holds now, which the caller
+   * says is `tree` (checked, drawn at rest, at Back to the start). Nothing is reloaded, so the visualiser keeps
+   * whatever it worked out in earlier runs on this page, such as an AVL tree's node heights.
+   */
+  async stepThroughAgain(
+    tree: Bst | undefined,
+    operation: BstOperation,
+    steps: number,
+    after: Bst | undefined,
+    context: string,
+    { readoutShown = true, unmarkedSteps = [] as number[] } = {},
+  ): Promise<TreeStep[]> {
     await this.runFromTheStart(operation, steps, context, { readoutShown });
     expect(await this.drawing.describedNow(), `${context}, Back to the start: the tree as it was before the operation, at rest in today's layout`).toEqual(restingTree(tree));
     const stepped = await this.drawing.stepToTheEnd(`${context}, Back to the start, then Next step to the end`, { unmarkedSteps });
     // Soft, so the test goes on to compare each step and also names the first step that went wrong.
     await this.expectEnded(steps, after, `${context}, stepped to the last step`, { readoutShown, soft: true });
     return stepped;
+  }
+
+  /**
+   * Opens `tree`, runs `operation` at 5× and goes back to the start (checking the run has `steps` steps), steps to
+   * just before step `step`, sets Speed 1×, and watches step `step` play frame by frame (`TreeFrames.watchNextStep`).
+   */
+  async watchStep(tree: Bst | undefined, operation: BstOperation, steps: number, step: number, context: string): Promise<WatchedStep> {
+    await this.open(tree);
+    await this.runFromTheStart(operation, steps, context);
+    await this.playback.stepTo(step - 1, context);
+    await this.visualiser.transport.setSpeed(1);
+    return this.frames.watchNextStep(`${context}, step ${step} watched at 1×`);
   }
 
   /**
@@ -189,16 +231,28 @@ export const mark = (drawing: DescribedTree, marks: Record<string, string>): Des
 /** One expected step: the code line and the drawing (see `DescribedTree`). */
 export const step = (line: number, drawing: DescribedTree): TreeShown => ({ line, ...drawing });
 
+/** A step of `walk` that re-lays out the tree: the plain drawing it carries on from, and the colours on it. */
+export interface Relayout {
+  drawing: DescribedTree;
+  marks: Record<string, string>;
+}
+
+/** `drawing` (written plain) with `marks` on it, as a `walk` step that re-lays out the tree and keeps colours. */
+export const relayout = (drawing: DescribedTree, marks: Record<string, string> = {}): Relayout => ({ drawing, marks });
+
 /**
  * The steps of a walk over `start`, each `[line, change, why]`. A change is either colours, added to those
- * already on (`{ 30: 'outline' }`, `{ '50→30': 'lit' }`, `{}` for a step that changes nothing drawn), or a
- * whole drawing (`tree(...)`) that the walk carries on from with no colours left over.
+ * already on (`{ 30: 'outline' }`, `{ '50→30': 'lit' }`, `{ 30: 'plain' }` to clear one, `{}` for a step that
+ * changes nothing drawn), a whole drawing (`tree(...)`) that the walk carries on from with no colours left over,
+ * or a `relayout(...)`: a plain drawing the walk carries on from with the colours given.
  */
-export const walk = (start: DescribedTree, entries: [number, Record<string, string> | DescribedTree, string][]): [TreeShown, string][] => {
+export const walk = (start: DescribedTree, entries: [number, Record<string, string> | DescribedTree | Relayout, string][]): [TreeShown, string][] => {
   let base = start;
   let marks: Record<string, string> = {};
   return entries.map(([line, change, why]) => {
-    if ('nodes' in change && typeof change.nodes === 'string' && 'edges' in change) {
+    if ('drawing' in change && 'marks' in change && typeof change.marks === 'object') {
+      ({ drawing: base, marks } = change as Relayout);
+    } else if ('nodes' in change && typeof change.nodes === 'string' && 'edges' in change) {
       base = change as DescribedTree;
       marks = {};
     } else {
@@ -278,9 +332,9 @@ export interface RecordedTreeRun {
   steps: TreeShown[];
 }
 
-/** e2e/fixtures/tree-runs/long.json: every long run, by name; its `about` says how it was recorded. */
-export const longTreeRecording = (): { about: Record<string, string>; runs: Record<string, RecordedTreeRun> } =>
-  JSON.parse(readFileSync(new URL('../fixtures/tree-runs/long.json', import.meta.url), 'utf8')) as { about: Record<string, string>; runs: Record<string, RecordedTreeRun> };
+/** e2e/fixtures/tree-runs/<file>.json (`long.json`, the BST's, by default): every long run, by name; its `about` says how it was recorded. */
+export const longTreeRecording = (file = 'long'): { about: Record<string, string>; runs: Record<string, RecordedTreeRun> } =>
+  JSON.parse(readFileSync(new URL(`../fixtures/tree-runs/${file}.json`, import.meta.url), 'utf8')) as { about: Record<string, string>; runs: Record<string, RecordedTreeRun> };
 
 /**
  * `compareSteps`, then two checks on every step: nothing is drawn off today's layout (`treeFaults`: a node off its
