@@ -17,6 +17,23 @@ pnpm run e2e
 
 Set `E2E_BASE_URL` to target an existing server (for example `E2E_BASE_URL=http://localhost:3000 pnpm run e2e`). Run `pnpm run e2e:report` to inspect HTML traces and screenshots.
 
+## Graph editor baseline
+
+The fork has no Graphs route yet. Run the same editor scenarios against
+[upstream #871](https://github.com/devsoc-unsw/structs.sh/pull/871) before
+porting the controls. Use a separate checkout at `0f933fa0`. In that
+checkout's `client/`, run `npm ci` and `npm start -- --port 3000`. From
+the fork root, with Playwright and Chromium installed, run
+
+```sh
+pnpm exec playwright test -c e2e/graphs
+```
+
+Set `E2E_BASE_URL` if the old client runs elsewhere. The scenarios cover
+the four edits, invalid input, New, Clear, layout and playback. Once the
+fork exposes Graphs, move the spec into `e2e/tests/` for normal CI, adapt
+`GraphPage` and remove the separate config.
+
 ## Known failures
 
 `e2e/known-failures/*.json` (`wasm.json`, `game.json`) lists tests that are expected to fail, each with a reason. Playwright fails the run if a listed test unexpectedly passes, so fixed behaviours must be removed in the same PR.

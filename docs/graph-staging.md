@@ -31,13 +31,16 @@ and viewport. Reuse the existing workspace in `visualiser/Visualiser.tsx`.
 | Playback | The existing transport steps through the latest operation. An edge edit leaves every vertex still. A vertex edit moves surviving vertices and their edges together. |
 | Code | The existing C listing and highlighted line follow the drawing. The shared narration reads "Add edge 5, 12". |
 
-**Proposed initial graph.** Generate six vertices in a connected graph
-with one cycle on first visit and on New. A random spanning tree plus one
-unused edge gives a student a missing edge to add and a visible
-cycle to break. Try the same size on phones
-before adding another size rule. Clear leaves a blank graph ready for
-Insert vertex. Opening a link always uses its saved graph, including an
-empty one.
+**New graph.** Keep #871's generator unchanged. It draws 8 to 12 labels
+and drops duplicates, so a graph can have fewer than eight vertices.
+It builds a random spanning tree and gives each unused pair a 15% chance
+of an edge. Keep the result even if it has no cycles. Clear leaves a blank
+graph. Opening a link always uses its saved graph, including an empty one.
+
+**Labels and capacity.** Keep the labels students enter, including gaps.
+Deleting a vertex leaves every other label alone. Reusing its label
+creates an isolated vertex. At 20 vertices disable Insert vertex. Keep
+New graph, Clear, Delete vertex and both edge commands available.
 
 ### A worked example for design review and tests
 
@@ -48,7 +51,7 @@ clockwise from the top, with edges 2-5, 5-9, 9-12 and 12-17.
 |---|---|
 | Add edge 5, 12 | The new line appears once, forming a cycle. All five centres stay fixed. The code updates both adjacency lists. |
 | Add edge 12, 5 | Show "5 and 12 are already connected." Keep the graph and last successful timeline. |
-| Delete vertex 5 | Highlight 5. Fade its three edges while the C loop removes them. Fade 5, then move 2, 9, 12 and 17 to the new circle. Vertex 2 is isolated. |
+| Delete vertex 5 | Highlight 5. Fade its three edges together in one step while the C loop removes them. Fade 5, then move 2, 9, 12 and 17 to the new circle. Vertex 2 is isolated. |
 | Step back, then rewind | The code follows each step backwards. At the start all five vertices and five edges are visible again. |
 | Finish and copy the link | A fresh tab immediately shows 2, 9, 12 and 17 with only 9-12 and 12-17. No history plays. |
 | Insert vertex 5 again | It returns without its old edges. Delete edge 17, 12 and check that 9-12 remains. |
@@ -58,6 +61,11 @@ clockwise from the top, with edges 2-5, 5-9, 9-12 and 12-17.
 Cut `graphs` from the fork's current `dev`. Run each new test against
 the previous behaviour first and confirm why it fails. Keep unfinished
 work on `graphs` until the release checks below pass.
+
+Before the import, [run the graph Playwright suite](../e2e/README.md#graph-editor-baseline)
+on #871 at `0f933fa0`. Use the same examples and animation stops throughout
+the port. Keep the UI controls, link encoding and SVG styling in the page
+object so those can change independently of the expected graph.
 
 ### 1. Import #871 and make the editor reachable
 
@@ -80,6 +88,9 @@ work on `graphs` until the release checks below pass.
 - Add the topic and operation names to `e2e/support/topics.ts` and
   `e2e/tests/visualiser-navigation.spec.ts`. Test entry from the picker,
   header and More menu, including switching away during playback.
+- Move `e2e/graphs/graphs.spec.ts` into `e2e/tests/` and remove its separate
+  config. Adapt `GraphPage` to the shared visualiser controls. Run these
+  tests in normal CI from the first PR that exposes Graphs.
 
 **Review when** the fork's shell can run all four commands from a direct
 link, all previous topics still open, and the import retains #871's history.
@@ -87,18 +98,23 @@ link, all previous topics still open, and the import retains #871's history.
 ### 2. Make both endpoint fields work
 
 - Use unique field IDs and optional display labels in operation metadata.
-  Share the numeric value rules across fields. Today `argLabel` defaults
+  Preserve #871's vertex input behaviour across all three fields.
+  Today `argLabel` defaults
   both endpoints to "Value", `Keypad` limits only `value` to two digits
   and `controller/operationArgs.ts` range-checks only `value` or `values`.
   Keep existing field names, index behaviour and list parsing working.
-- Validate each endpoint independently as a whole number from 0 to 99.
-  Check typing, pasting, Enter, keypad focus and backspace in the second
-  field. Include 0, 99, 100, a blank and a negative number in tests.
+- Check typing, pasting, Enter, keypad focus and backspace in the second
+  field. Test sparse labels, zero and blank fields against the old UI.
+- Test insertion at 19, 20 and after deleting back to 19. Use the vertex
+  count, since the saved data also contains edge pairs. At 20, disable
+  insertion even if the form is still selected and the user presses Enter.
+  Verify edge edits still work and Clear enables insertion again.
 - Validate graph rules before replacing the previous timeline. A rejected
   operation in #871 returns an empty producer, which the current controller
   treats as success. Use a pure validation step exposed through the
   structure, then the existing form status area for feedback. Keep the
-  student's input so they can fix it. Avoid topic checks in shared UI.
+  student's input so they can fix it. Highlight the existing vertex or
+  edge where practical. Avoid topic checks in shared UI.
 
 | Example | Suggested feedback |
 |---|---|
@@ -125,6 +141,10 @@ pass their existing tests.
   once per vertex edit. Schedule endpoint motion with the same timeline
   group as the two circles. Provide the target bounds before movement.
   Keep faded elements available for rewind and out of the final fit.
+- Keep #871's animation order. Insert moves the vertices, highlights the
+  new one and resets its colour. Delete follows the worked example and
+  skips the edge fade for an isolated vertex. Add edge reveals the line.
+  Delete edge highlights it before it fades. Check each stop in Playwright.
 - Walk actual neighbours in the deletion snippet. A loop from zero to
   the vertex count misses labels such as 12 and 17. Tie highlights to
   the model change and verify them at each stop in the worked example.

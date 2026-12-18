@@ -115,9 +115,10 @@ Steps:
 
 1. **Finish the rewrite's spec steps** 0f and 0g. They protect `dev` as
    soon as they land.
-2. **Bombadil checkpoint 1**, the visualisers. Its roadmap lists five topics;
-   add the heap, which merged after it was written, and the graph once part 1
-   of `graphs.md` lands.
+2. **Bombadil checkpoint 1**, the visualisers. Its roadmap lists five topics.
+   Add the heap, which merged after it was written. Cover graphs with
+   Playwright during the UI port. Add graph properties after the current
+   Bombadil work is complete.
 3. **Screenshot baselines.** Playwright's `toHaveScreenshot` on settled
    states (never mid-animation) for each topic, in both themes, on desktop
    and phone. Run them in Docker so fonts render the same everywhere, with

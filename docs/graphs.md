@@ -22,6 +22,8 @@ Graphs are steps 1 to 4 of the visualiser track in
 - Keep #871's deterministic circular layout and straight undirected edges
   for v1. Reuse the BST nodes and animations. Edit the graph through the
   Operations panel. Direct editing on the canvas comes later.
+- Preserve the original generator, vertex labels and animation steps.
+  Disable Insert vertex at 20 vertices. Keep edge edits available.
 - Ship BFS and DFS together, then Dijkstra. A student can run both
   traversals on the same graph and compare the queue with the stack.
 
@@ -99,8 +101,9 @@ still need checking before it reaches `dev`.
   operations driven through `VisualiserController`.
 - **`cargo test`** in `game-server/crumbs/tests/` for every Rust algorithm in
   part 2.
-- **Playwright** in `e2e/tests/graphs.spec.ts`, through the page objects in
-  `e2e/support/`.
+- **Playwright** against [the original UI](../e2e/README.md#graph-editor-baseline)
+  first. Move the same scenarios into `e2e/tests/graphs.spec.ts` when
+  Graphs lands in the new shell. Keep page objects in `e2e/support/`.
 - **Screenshots** next to the BST visualiser at the same speed and theme,
   shown to the user.
 - Write each failing test first and check the reason it fails. Every
@@ -222,7 +225,9 @@ heap's 2c does.
   Open the finished graph directly. Part 1 needs only the snapshot.
 - `snapshotState` and `restoreState` keep the graph across theme changes
   and resizes, as the other visualisers do.
-- New makes a random connected graph each time, which the tests check.
+- Keep #871's New command. It draws 8 to 12 labels, drops duplicates,
+  builds a random spanning tree and may add more edges. Check connectivity
+  without requiring a particular cycle count or retrying duplicate draws.
 
 #### 2d. Tidy
 
@@ -234,7 +239,9 @@ and check the files are under the size limits.
 **Done when** every behaviour in `e2e/tests/graphs.spec.ts` passes in CI, and
 desktop and `390px` phone screenshots in both themes have been checked.
 
-**Status:** not started.
+**Status.** The [Playwright baseline](../e2e/README.md#graph-editor-baseline)
+targets #871. The new shell still needs coverage for its controls, the
+20-vertex insertion limit, share links, themes and phone layout.
 
 #### 3a. e2e spec
 
@@ -243,25 +250,20 @@ The behaviours `tree-operations.spec.ts` checks for BSTs, for graphs:
 - Each operation, including refused ones: a duplicate edge, an edge to a
   missing vertex, a self-loop.
 - Connect 5 to 6 and 6 to 7. Delete 6. Check that both edges disappear
-  during the highlighted removal loop and only vertices 5 and 7 remain.
+  together during the highlighted removal loop and only vertices 5 and 7 remain.
   Rewind to restore both edges, then play to the end again. Check the
   two input labels by name.
 - Copy a link after deleting 6. Open it in a fresh page and check that
   only 5 and 7 appear, with no edges and no deletion playing.
 - Theme switching keeps the drawing.
+- Insert vertex disables at 20 and becomes available after a deletion.
+  Check that editing an edge still works at capacity.
 - Playback: rewind, step and scrub through a delete that removes edges.
 - Phone layout.
 
-Selectors go in `e2e/support/visualiser-page.ts`, not in the spec.
+Keep selectors in `e2e/support/` and reuse `VisualiserPage` in the new shell.
 
-#### 3b. Bombadil properties
-
-If `bombadil` has merged into `dev`, add the graph to its visualiser
-checkpoint. Once a run settles, every drawn edge joins two drawn vertices,
-the drawn vertex count matches the model, and no coordinate is `NaN`.
-Otherwise this moves to the Bombadil roadmap.
-
-#### 3c. Visual pass and tidy
+#### 3b. Visual pass and tidy
 
 Screenshots next to BST at the same speed and theme, and a 20-vertex graph
 zoomed out, shown to the user.
@@ -346,6 +348,12 @@ scores, as the launch templates do.
 
 ## Follow-ups
 
+- After the current Bombadil work is complete, add graph properties.
+  Once a run settles, every drawn edge joins two drawn vertices, the
+  vertex count matches the model and every coordinate is finite.
+- Revisit adjacency lists and matrices alongside BFS, DFS and Dijkstra.
+  A student could follow the neighbours each algorithm considers and
+  see how weights change the representation.
 - Let users drag vertices to reposition them and click or tap two vertices
   to add an edge. Keep the Operations panel available for keyboard users.
 - Prim and Kruskal, once union-find is in (step 6 of the visualiser track).
