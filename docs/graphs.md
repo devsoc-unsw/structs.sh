@@ -108,6 +108,10 @@ still need checking before it reaches `dev`.
 
 ## Part 1: get it merged
 
+The [graph editor and staging plan](graph-staging.md) splits this work
+into four PRs. It includes the screen layout, a worked example for visual
+review and the release checks for the new homepage and browser debugger.
+
 ```
 1. It's in the fork ──► 2. It looks like the others ──► 3. It's in the app ──► Goal: into dev
 ```
@@ -187,7 +191,7 @@ Every drawn element and every motion, and where it comes from:
 | An edge appearing and disappearing | `BSTAnimationProducer.showLine` and `hideLine` |
 | An edge highlighted and reset | `BSTAnimationProducer.highlightLine` and `unhighlightLine` |
 | Colours | `canvasTheme` tokens only |
-| The page | `Stage`, `Transport`, `Operations`, `DataActions`, `ZoomControls` and `CodePanel` as they are. The narration line names the operation ("Add edge 2 4") |
+| The page | `Stage`, `Transport`, `Operations`, `DataActions`, `ZoomControls` and `CodePanel`. The narration line names the operation ("Add edge 2, 4") |
 
 Two aspects of the drawing come from #871.
 

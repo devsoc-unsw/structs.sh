@@ -116,12 +116,18 @@ merged into `dev` across many PRs, and the hash table and heap run on the
 same `crumbs` engine, so a branch would mean reverting all of that and
 conflicts every time `dev` moves.
 
-**Recommendation:** a build setting that leaves out the `/crumbs` route and
-the landing page's CRUMBS entries (`HeroSection.tsx` and
-`StructurePicker.tsx`). The Deploy workflow builds with it off, and local
-builds and CI build with it on, so the CRUMBS e2e tests keep running. An
-e2e test checks the landing page has no CRUMBS entry when it's off. When
-the game server deploys, the Deploy workflow turns it on.
+**Recommendation.** Pass a build setting from the Deploy workflow through
+`client/Dockerfile.prod` to the client build. With CRUMBS disabled, omit
+the route in `App.tsx`, both links in `HeroSection.tsx`, the destination
+in `StructurePicker.tsx` and the link in `VisualiserHeader.tsx`. Initialise
+the picker and its fallback from the first visible destination. Keep the
+shared wasm engine in the image.
+
+Run the game tests with CRUMBS enabled. Also test the release build with
+it disabled. A fresh landing page must show a working selection, the
+header must still reach the debugger, and a direct visit to `/crumbs`
+must not open the game. Switch it on for deployment once the infrastructure
+is ready.
 
 #### 1e. Close the rest
 
@@ -175,10 +181,10 @@ it.
   `graphs-master` are ancestors of that commit and CI passed for it.
 - Push that commit with `git push upstream <sha>:refs/heads/staging`.
   Confirm staging deployed the image tagged with that commit ID.
-- After it deploys, check staging by hand and with the smoke run
-  from [`roadmaps.md`](roadmaps.md): the landing page loads, each visualiser
-  runs an operation, the debugger compiles and steps through an example, and
-  CRUMBS is hidden (1d).
+- Run the [combined staging walkthrough](graph-staging.md#ship-the-ui-graph-editor-and-browser-debugger-together)
+  and the [smoke tests](roadmaps.md#regression-testing). Verify the new
+  homepage, graph editing and sharing, all other visualisers, the browser
+  debugger and the hidden game (1d).
 - Try the debugger on a first visit with an empty cache, to see how long the
   27 MB compiler takes through Cloudflare.
 
