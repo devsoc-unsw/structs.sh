@@ -12,6 +12,9 @@ Two things grow side by side:
 - **Structs CRUMBS, a puzzle game** built on the visualisers. The app names an
   algorithm, and the player designs an input that pushes it to an extreme.
 
+[`roadmaps.md`](roadmaps.md) lists the work under way, with the plan,
+status and next step of each.
+
 None of the decisions below are final. Change this document when they change.
 
 ## Stages
@@ -28,9 +31,9 @@ The debugger moves entirely into the browser, and the GDB server is deleted.
 ([#35](https://github.com/gyoumi/structs.sh/pull/35)), and the GDB server is
 deleted there.
 
-The rewrite happens in a fork. Production only changes when a PR into
-`devsoc-unsw/structs.sh` `dev` merges, so the rewrite ends with that PR,
-followed by DevSoc's deployment changes (see "Deployment").
+The [move to the main repo](move-to-upstream.md) takes the tested fork
+commit through staging to production. DevSoc's infrastructure team then
+removes the old debugger (see "Deployment").
 
 **Done when** production serves the wasm debugger and the GDB server is gone
 from DevSoc's cluster.
@@ -62,10 +65,11 @@ result, and come back tomorrow with their streak intact.
 
 The visualiser track, in order:
 
-1. Graphs. `graphs-master` merges, then `Graph.ts` gets unit tests.
+1. Integrate and test the [graph editor](graphs.md) in the fork before
+   moving to the main repo. Keep the circular layout and straight edges.
 2. An edge type with weights and direction.
-3. The step log, with BFS as its first algorithm.
-4. Dijkstra, shown as BFS with a priority queue.
+3. BFS and DFS together, with Rust step logs showing the queue and stack.
+4. Dijkstra, showing how a priority queue orders vertices by distance.
 5. The existing visualisers move onto the step log
    ([`visualiser-rewrite.md`](visualiser-rewrite.md)).
 6. The rest of COMP2521's core: hash tables, union-find and tries, plus an
@@ -337,15 +341,10 @@ and arm64.
 
 ### Changes for the debugger rewrite
 
-In this repo, at step 4c:
+The fork's Deploy workflow already builds and dispatches only the client.
+Remove the QEMU setup step here while the build targets amd64 alone.
 
-- Remove `debugger` from the Deploy workflow's build matrix and its
-  `-debugger=` line from the dispatch.
-- Remove the `VITE_DEBUGGER_URL` build argument.
-- Remove the QEMU setup step, since only amd64 images are built.
-
-In DevSoc's deployment repo, after the upstream merge has deployed the wasm
-client:
+Once the wasm client is live, ask DevSoc's infrastructure team to:
 
 - Remove the debugger's Deployment, Service and `/dapi` route for prod and
   staging.
@@ -392,8 +391,9 @@ For DevSoc's infrastructure team:
 4. Does the cluster have arm64 nodes? If so, the game server is built for
    arm64 as well.
 5. Can a Cloudflare cache rule be added for `structs.sh/assets/*`?
-6. Is the cluster on DevSoc's own hardware, and what is there for logs,
-   metrics and alerts once the Grafana and Pyroscope services are deleted?
+6. Does the cluster already run Grafana or Pyroscope for structs.sh? Can
+   we keep them for the game server? What services are available for logs,
+   metrics, alerts and browser telemetry?
 
 For this project:
 
