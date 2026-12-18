@@ -1,3 +1,18 @@
+FROM debian:trixie-slim AS nsjail-builder
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+    autoconf bison build-essential flex git libnl-route-3-dev \
+    libprotobuf-dev libtool pkg-config protobuf-compiler \
+ && rm -rf /var/lib/apt/lists/*
+
+#  Use commit SHA in github for 3.6 version.
+ARG NSJAIL_COMMIT=f78475530b46d0186111a9096b30725f816b55fe
+RUN git clone https://github.com/google/nsjail.git /src/nsjail \
+&& git -C /src/nsjail checkout --detach "${NSJAIL_COMMIT}" \
+&& make -C /src/nsjail \
+&& install -D -m 0755 /src/nsjail/nsjail /out/nsjail
+
 # adapted from https://github.com/astral-sh/uv-docker-example/blob/main/Dockerfile
 from ghcr.io/astral-sh/uv:python3.13-trixie-slim
 
@@ -32,9 +47,11 @@ entrypoint []
 user nonroot
 
 workdir /app/src/debugger
-# run git clone https://github.com/google/nsjail.git
-# workdir /app/src/debugger/nsjail
-# run make && cp nsjail /usr/local/bin
+
+COPY --from=nsjail-builder /out/nsjail /usr/local/bin/nsjail
+
+RUN nsjail --help >/dev/null
+
 workdir /app
 
 expose 8000
