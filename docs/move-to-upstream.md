@@ -73,14 +73,23 @@ fork, superseded, or closed by its author, and the table above says which.
 the fork's parts and UI before anyone uses it in production. #871 isn't
 merged into upstream's `dev` as it is.
 
-- We own integration and the later algorithms. Merge `upstream/graphs-master`
-  into the fork's `graphs` branch, then rebuild and test the editor there
-  ([`graphs.md`](graphs.md), part 1). Merge any later changes from
-  `graphs-master` before finishing the editor.
-- Use merge commits for the initial import and for the final PR from
-  `graphs` into the fork's `dev`. Allow merge commits where needed for
-  these two merges, then restore the fork's squash policy. Verify the
-  latest #871 commit is an ancestor of the fork's `dev`.
+- [PR #169](https://github.com/gyoumi/structs.sh/pull/169) brought the
+  editor into `graphs`. The fork disables merge commits in GitHub's PR
+  menu. A fast-forward preserved the original import merge `1c77947d`.
+- Before landing the reviewed PR from `graphs` into the fork's `dev`,
+  fetch both tips and the latest upstream `graphs-master`. Check that
+  the reviewed head contains both `dev` and `graphs-master`. If either
+  has moved ahead, integrate the changes on `graphs` and rerun checks.
+- Preserve the import merge. A fast-forward works when branch rules
+  permit it. Squashing or rebasing loses the original ancestry.
+  After landing, run these checks from the fork. The last command
+  must exit successfully.
+
+  ```sh
+  git fetch origin dev
+  git fetch https://github.com/devsoc-unsw/structs.sh.git refs/pull/871/head
+  git merge-base --is-ancestor FETCH_HEAD origin/dev
+  ```
 - After step 4, check whether GitHub marked #871 as merged. If it remains
   open, confirm its latest head (`0f933fa0` as of 18 December) is in
   upstream's `dev` before closing it with a link to the integration commit.

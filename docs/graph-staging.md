@@ -8,7 +8,8 @@ whole release. The graph editor is the missing visualiser.
 The fork's `dev` already contains the [UI overhaul](https://github.com/gyoumi/structs.sh/pull/10)
 and the [browser debugger](https://github.com/gyoumi/structs.sh/pull/35).
 The [upstream graph PR](https://github.com/devsoc-unsw/structs.sh/pull/871)
-grew from the older UI. Bring that work into the fork first. A direct
+grew from the older UI. [PR #169](https://github.com/gyoumi/structs.sh/pull/169)
+adapted it to the fork. A direct
 merge of #871 into upstream's `dev` would start the old deployment workflow.
 
 This is the delivery plan for [graphs part 1](graphs.md#part-1-get-it-merged).
@@ -58,10 +59,8 @@ clockwise from the top, with edges 2-5, 5-9, 9-12 and 12-17.
 
 ## Review the editor on the fork
 
-The editor PR targets `graphs`. It includes the original merge and the
-UI port so reviewers can exercise the four operations in the new shell.
-Keep the upstream history when merging it. The four sections below
-describe what to check before the editor reaches the fork's `dev`.
+The editor landed on `graphs` at `e321b4c1`. The four sections below
+describe the acceptance checks for the fork's `dev`.
 
 The [Playwright scenarios](../e2e/README.md#graph-editor-baseline) started
 on #871 at `0f933fa0`. The new suite keeps the same examples and animation
@@ -70,9 +69,9 @@ styling.
 
 ### 1. Import #871 and make the editor reachable
 
-- Start the integration branch from `graphs` and merge the latest
-  `upstream/graphs-master` into it. Preserve that merge when landing the
-  PR on `graphs`. Check that the #871 head is an ancestor afterwards.
+- Check that the reviewed `graphs` head includes the import merge
+  `1c77947d` and the latest #871 head. Repeat the [ancestry checks](move-to-upstream.md#1a-graphs)
+  after promoting the editor to the fork's `dev`.
 - For the six [known conflicts](graphs.md#1a-merge-and-register), keep the
   fork's ignore rules, deleted TopicCard and linked list implementation.
   Add Graphs alongside the existing enum and factory entries. Check the
@@ -176,8 +175,8 @@ the original drawing.
 | 390 x 844 | Stage and transport first, operations next, code last. Both inputs are usable, the graph clears the right zoom column and running an operation brings the drawing into view. |
 
 **Review when** the worked example passes in Playwright and the visual
-comparisons have been checked. Merge `graphs` into the fork's `dev` with
-a merge commit and verify #871 ancestry again.
+comparisons have been checked. Follow the [merge and ancestry checks](move-to-upstream.md#1a-graphs)
+when promoting `graphs` into the fork's `dev`.
 
 ## Ship the UI, graph editor and browser debugger together
 

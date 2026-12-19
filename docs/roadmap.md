@@ -65,8 +65,9 @@ result, and come back tomorrow with their streak intact.
 
 The visualiser track, in order:
 
-1. Integrate and test the [graph editor](graphs.md) in the fork before
-   moving to the main repo. Keep the circular layout and straight edges.
+1. **Done in the fork.** The [graph editor](graphs.md) supports editing,
+   playback and snapshot links. [PR #169](https://github.com/gyoumi/structs.sh/pull/169)
+   brought the original circular layout and straight edges into the new UI.
 2. An edge type with weights and direction.
 3. BFS and DFS together, with Rust step logs showing the queue and stack.
 4. Dijkstra, showing how a priority queue orders vertices by distance.

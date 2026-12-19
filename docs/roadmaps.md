@@ -12,22 +12,22 @@ starts, finishes a checkpoint or changes order.
 
 | Workstream | Plan | Status | Next |
 |---|---|---|---|
-| [Graphs](#graphs) | [`graphs.md`](graphs.md) | Editor port from upstream PR #871 | Review the editor on `graphs`, then merge into `dev` |
+| [Graphs](#graphs) | [`graphs.md`](graphs.md) | Editor integrated and tested on `graphs` (#169) | Verify the editor with the debugger on staging |
 | [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec steps 0a to 0e merged | 0f (CRUMBS, #168), then 0g (recordings) |
 | [Hash table v2](#hash-table-v2) | [`hash-table-v2.md`](hash-table-v2.md) | Strategy picker merged into `hash-table-v2` (#157) | 3c (re-insert keys on switch) |
 | [Heap](#heap) | [`heap.md`](heap.md) | v1 merged (#163) | Its follow-ups |
 | [Regression testing](#regression-testing) | This page, and `bombadil-roadmap.md` on `bombadil` | e2e suite in CI. Bombadil's checkpoint 0 on `bombadil` (#160) | Rewrite spec 0f and 0g, screenshot baselines, Bombadil checkpoint 1 |
 | [Debugger tips](#debugger-tips) | To write: `debugger-tips.md` | Not started | Write the plan |
 | [Call stack view](#call-stack-view) | To write: `call-stack.md` | Not started | Write the plan |
-| [Share links](#share-links) | This page | Links open the finished structure | Support graph snapshots in v1. Optional replay comes later |
+| [Share links](#share-links) | This page | Links open the finished structure, including graphs | Optional replay comes later |
 | [Monitoring](#monitoring) | This page | Removed with the GDB debugger | Pyroscope in the game server, Faro in the client |
 | [Dependencies and front-end fixes](#dependencies-and-front-end-fixes) | This page | Not started | Renovate config |
-| [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | Upstream's `dev` is inside the fork's. Snapshot PRs closed | Integrate graphs and security updates, hide CRUMBS (step 1) |
+| [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | Upstream's `dev` is inside the fork's. Snapshot PRs closed | Integrate security updates and hide CRUMBS (step 1) |
 
 ## Order
 
 ```
-Now      Upstream's open work into the fork · Graphs part 1 · Rewrite spec 0f and 0g · Bombadil checkpoint 1 · Renovate config
+Now      Upstream's open work into the fork · Rewrite spec 0f and 0g · Bombadil checkpoint 1 · Renovate config
   │
 Soon     The move to the main repo, through staging to production
   │
@@ -54,18 +54,17 @@ What decides the order:
   they ship better together.
 - **Graphs part 2 waits for part 1.** Dijkstra needs a priority queue that
   keeps a vertex with each distance. The existing Rust heap stores integers.
-- **The move waits for a production-ready fork.** Finish graphs part 1,
-  account for the other upstream work, hide CRUMBS and test the release
-  on staging. New work starts upstream after the move.
+- **The move waits for a production-ready fork.** Account for the remaining
+  upstream work, hide CRUMBS and test the release on staging. New work
+  starts upstream after the move.
 
 ## Graphs
 
-A DevSoc subcom team built a graph visualiser with insert, delete, add edge
-and delete edge on upstream's `graphs-master`. We own both parts. First
-bring the editor into the fork, keep its circular layout and straight
-edges, and add BST animations, theme tokens, share links and tests. Only
-this part blocks the move. Then add weights and direction, ship BFS and
-DFS together, and follow with Dijkstra and CRUMBS puzzles.
+[PR #169](https://github.com/gyoumi/structs.sh/pull/169) integrated the
+DevSoc team's graph editor with the new UI. The [staging walkthrough](graph-staging.md#ship-the-ui-graph-editor-and-browser-debugger-together)
+checks graph editing and sharing alongside the browser debugger.
+After the move, add weights and direction, ship BFS and DFS together,
+then follow with Dijkstra and CRUMBS puzzles.
 
 [`graphs.md`](graphs.md) has the plan.
 
@@ -116,8 +115,8 @@ Steps:
 1. **Finish the rewrite's spec steps** 0f and 0g. They protect `dev` as
    soon as they land.
 2. **Bombadil checkpoint 1**, the visualisers. Its roadmap lists five topics.
-   Add the heap, which merged after it was written. Cover graphs with
-   Playwright during the UI port. Add graph properties after the current
+   Add the heap, which merged after it was written. Playwright covers
+   the graph editor. Add graph properties after the current
    Bombadil work is complete.
 3. **Screenshot baselines.** Playwright's `toHaveScreenshot` on settled
    states (never mid-animation) for each topic, in both themes, on desktop
@@ -302,8 +301,8 @@ too.
 All work since September is in the fork, `gyoumi/structs.sh`. The move pushes
 the fork's `dev` to upstream as a fast-forward, staging first and then
 production, then moves new work, open branches and issues upstream. First,
-rebuild the graph visualiser (upstream #871) in the fork and bring in eight
-security updates. The linked list snapshot PRs (upstream #857 and #860)
+bring in the outstanding security updates and hide CRUMBS in the release
+build. The linked list snapshot PRs (upstream #857 and #860)
 were closed in favour of client-side sharing. Serving the wasm debugger
 in production and removing the GDB server finishes stage 0 of
 [`roadmap.md`](roadmap.md).

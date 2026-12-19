@@ -37,20 +37,11 @@ theme, playback and share links.
 
 ## Branches
 
-- Cut `graphs` from the fork's `dev`. Part 1 PRs target `graphs`.
-- Preserve the original commits at **both** merges. Merge
-  `upstream/graphs-master` into `graphs` with a merge commit. Squashing
-  the import would lose the ancestry even if the final PR used a merge commit.
-  The graph goes to production with the fork after part 1
-  ([`move-to-upstream.md`](move-to-upstream.md), 1a).
-- Continue integration on `graphs`. If `graphs-master` changes, bring in
-  the new commits before finishing part 1.
-- Merge `dev` into `graphs` regularly. The visualiser rewrite and hash table
-  v2 also edit `step_log_wire.rs` and the shared shell.
-- `graphs` merges into `dev` at the end of part 1, with a merge commit so
-  the subcom's commits reach `dev`, and only once it's safe for production.
-  The fork's `dev` goes to production at the move. Pushes to `graphs` don't
-  deploy.
+- [PR #169](https://github.com/gyoumi/structs.sh/pull/169) landed on
+  `graphs` by fast-forward to `e321b4c1`. The import merge `1c77947d`
+  preserves the DevSoc team's original commits.
+- Keep that history when promoting `graphs` to the fork's `dev`. Follow
+  the [ancestry checks](move-to-upstream.md#1a-graphs) before staging.
 - Each part 2 checkpoint gets its own parent branch from `dev`
   (`graphs-weights`, `graphs-traversals`, `graphs-dijkstra`), merged into `dev` when
   the checkpoint is done.
@@ -89,8 +80,7 @@ CI check green, and `Graph.ts` is covered by unit tests.
 the fork's shell, and `pnpm run tsc`, `pnpm run lint` and `pnpm test` pass in
 `client/`.
 
-The import preserves the upstream history. Merge the editor into `graphs`
-with a merge commit so that history reaches the fork.
+The editor passed all 11 checks on the original integration PR.
 
 #### 1a. Merge and register
 
