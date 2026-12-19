@@ -4,6 +4,7 @@ import GraphicalAVL from '@/visualiser-src/avl-tree-visualiser/data-structure/Gr
 import GraphicalSorts from '@/visualiser-src/sorting-visualiser/data-structure/GraphicalSorts';
 import GraphicalHashTable from '@/visualiser-src/hash-table-visualiser/data-structure/GraphicalHashTable';
 import GraphicalHeap from '@/visualiser-src/heap-visualiser/data-structure/GraphicalHeap';
+import GraphicalGraph from '@/visualiser-src/graph-visualiser/data-structure/GraphicalGraph';
 import GraphicalDataStructure from './GraphicalDataStructure';
 import { DataStructure } from './typedefs';
 
@@ -22,6 +23,8 @@ class GraphicalDataStructureFactory {
         return new GraphicalHashTable();
       case DataStructure.HEAPS.toLowerCase():
         return new GraphicalHeap();
+      case DataStructure.GRAPH.toLowerCase():
+        return new GraphicalGraph();
       default:
         throw Error('Invalid Topic Title');
     }

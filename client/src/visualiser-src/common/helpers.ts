@@ -10,33 +10,19 @@ export const getPointerStartEndCoordinates = (
   startCentreX: number,
   startCentreY: number,
   endCentreX: number,
-  endCentreY: number
+  endCentreY: number,
+  withArrow = true
 ): [[number, number], [number, number]] => {
-  const nodeRadius = actualNodeDiameter / 2;
-  const theta: number = Math.atan(
-    Math.abs(startCentreX - endCentreX) / Math.abs(startCentreY - endCentreY)
-  );
-  let startX;
-  let endX;
-  if (startCentreX < endCentreX) {
-    startX = startCentreX + nodeRadius * Math.sin(theta);
-    endX = endCentreX - (nodeRadius + markerLength / 2) * Math.sin(theta);
-  } else {
-    startX = startCentreX - nodeRadius * Math.sin(theta);
-    endX = endCentreX + (nodeRadius + markerLength / 2) * Math.sin(theta);
-  }
-  let startY;
-  let endY;
-  if (startCentreY < endCentreY) {
-    startY = startCentreY + nodeRadius * Math.cos(theta);
-    endY = endCentreY - (nodeRadius + markerLength / 2) * Math.cos(theta);
-  } else {
-    startY = startCentreY - nodeRadius * Math.cos(theta);
-    endY = endCentreY + (nodeRadius + markerLength / 2) * Math.cos(theta);
-  }
+  const radius = actualNodeDiameter / 2;
+  const endOffset = radius + (withArrow ? markerLength / 2 : 0);
+  const dx = endCentreX - startCentreX;
+  const dy = endCentreY - startCentreY;
+  const length = Math.hypot(dx, dy) || 1;
+  const ux = dx / length;
+  const uy = dy / length;
   return [
-    [startX, startY],
-    [endX, endY],
+    [startCentreX + radius * ux, startCentreY + radius * uy],
+    [endCentreX - endOffset * ux, endCentreY - endOffset * uy],
   ];
 };
 

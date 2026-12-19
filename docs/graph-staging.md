@@ -56,16 +56,17 @@ clockwise from the top, with edges 2-5, 5-9, 9-12 and 12-17.
 | Finish and copy the link | A fresh tab immediately shows 2, 9, 12 and 17 with only 9-12 and 12-17. No history plays. |
 | Insert vertex 5 again | It returns without its old edges. Delete edge 17, 12 and check that 9-12 remains. |
 
-## Build in four PRs on the fork
+## Review the editor on the fork
 
-Cut `graphs` from the fork's current `dev`. Run each new test against
-the previous behaviour first and confirm why it fails. Keep unfinished
-work on `graphs` until the release checks below pass.
+The editor PR targets `graphs`. It includes the original merge and the
+UI port so reviewers can exercise the four operations in the new shell.
+Keep the upstream history when merging it. The four sections below
+describe what to check before the editor reaches the fork's `dev`.
 
-Before the import, [run the graph Playwright suite](../e2e/README.md#graph-editor-baseline)
-on #871 at `0f933fa0`. Use the same examples and animation stops throughout
-the port. Keep the UI controls, link encoding and SVG styling in the page
-object so those can change independently of the expected graph.
+The [Playwright scenarios](../e2e/README.md#graph-editor-baseline) started
+on #871 at `0f933fa0`. The new suite keeps the same examples and animation
+stops. The page object handles the UI controls, link encoding and SVG
+styling.
 
 ### 1. Import #871 and make the editor reachable
 
@@ -88,9 +89,8 @@ object so those can change independently of the expected graph.
 - Add the topic and operation names to `e2e/support/topics.ts` and
   `e2e/tests/visualiser-navigation.spec.ts`. Test entry from the picker,
   header and More menu, including switching away during playback.
-- Move `e2e/graphs/graphs.spec.ts` into `e2e/tests/` and remove its separate
-  config. Adapt `GraphPage` to the shared visualiser controls. Run these
-  tests in normal CI from the first PR that exposes Graphs.
+- Run `e2e/tests/graphs.spec.ts` in normal CI and check the worked example
+  against the original UI.
 
 **Review when** the fork's shell can run all four commands from a direct
 link, all previous topics still open, and the import retains #871's history.
@@ -99,9 +99,7 @@ link, all previous topics still open, and the import retains #871's history.
 
 - Use unique field IDs and optional display labels in operation metadata.
   Preserve #871's vertex input behaviour across all three fields.
-  Today `argLabel` defaults
-  both endpoints to "Value", `Keypad` limits only `value` to two digits
-  and `controller/operationArgs.ts` range-checks only `value` or `values`.
+  The original keypad and parser use argument names for numeric limits.
   Keep existing field names, index behaviour and list parsing working.
 - Check typing, pasting, Enter, keypad focus and backspace in the second
   field. Test sparse labels, zero and blank fields against the old UI.

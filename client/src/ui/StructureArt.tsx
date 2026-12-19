@@ -85,6 +85,18 @@ const TreeArt = ({ className }: ArtProps) => (
   </Frame>
 );
 
+const GraphArt = ({ className }: ArtProps) => (
+  <Frame className={className}>
+    <path d="M16 44 48 13 82 30 58 65 16 44M48 13 58 65M82 30 105 57" />
+    <path className={styles.trace} d="M16 44 48 13 82 30 105 57" pathLength={1} />
+    <Node x={16} y={44} highlightDelay={0} />
+    <Node x={48} y={13} highlightDelay={120} />
+    <Node x={82} y={30} highlightDelay={240} />
+    <Node x={58} y={65} />
+    <Node x={105} y={57} highlightDelay={360} />
+  </Frame>
+);
+
 const AvlTreeArt = ({ className }: ArtProps) => (
   <Frame className={className}>
     <path d="M56 18 32 42M56 18l24 24M32 42 20 66M32 42l12 24M80 42l12 24" />
@@ -261,6 +273,7 @@ const artById: Record<string, (props: ArtProps) => JSX.Element> = {
   'sorting-algorithms': SortArt,
   'hash-tables': HashTableArt,
   heaps: HeapArt,
+  graphs: GraphArt,
   crumbs: CrumbsArt,
   debugger: DebuggerArt,
 };

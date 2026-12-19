@@ -4,7 +4,8 @@ export type TopicSlug =
   | 'avl-trees'
   | 'sorting-algorithms'
   | 'hash-tables'
-  | 'heaps';
+  | 'heaps'
+  | 'graphs';
 
 export const topicTitles: Record<TopicSlug, string> = {
   'linked-lists': 'Linked Lists',
@@ -13,6 +14,7 @@ export const topicTitles: Record<TopicSlug, string> = {
   'sorting-algorithms': 'Sorting Algorithms',
   'hash-tables': 'Hash Tables',
   heaps: 'Heaps',
+  graphs: 'Graphs',
 };
 
 /** The label the UI shows for each engine command. */
@@ -44,4 +46,5 @@ export const topicLabels: Partial<Record<TopicSlug, Record<string, string>>> = {
   'sorting-algorithms': { append: 'Add values', delete: 'Remove values' },
   'hash-tables': { insert: 'Insert', delete: 'Delete' },
   heaps: { insert: 'Insert', pop: 'Pop' },
+  graphs: { insert: 'Insert vertex', delete: 'Delete vertex', addEdge: 'Add edge', deleteEdge: 'Delete edge' },
 };

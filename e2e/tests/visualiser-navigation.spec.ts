@@ -16,6 +16,7 @@ const operations: Record<TopicSlug, string[]> = {
   'sorting-algorithms': ['append', 'delete', 'bubble', 'insertion', 'selection', 'merge', 'quick'],
   'hash-tables': ['insert', 'search', 'delete'],
   heaps: ['insert', 'pop'],
+  graphs: ['insert', 'delete', 'addEdge', 'deleteEdge'],
 };
 
 test.describe('visualiser navigation', () => {
@@ -40,6 +41,22 @@ test.describe('visualiser navigation', () => {
       [...operations['avl-trees']].sort(),
     );
   });
+
+  for (const width of [1920, 390]) {
+    test(`opens Graphs from the header at ${width}px and leaves during playback`, async ({ visualiser, page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await visualiser.open('binary-search-trees');
+      await visualiser.switchTopic('graphs');
+      await expect(page, 'Graphs navigation opens the editor').toHaveURL(/\/visualiser\/graphs$/);
+      await visualiser.clear();
+      await visualiser.run('insert', 5);
+      await visualiser.switchTopic('linked-lists');
+      await expect.poll(async () => (await visualiser.operations()).sort(), {
+        message: 'Switching away from Graphs restores list operations',
+      }).toEqual([...operations['linked-lists']].sort());
+      expect(await visualiser.narration(), 'The new topic has no graph operation').toBe('');
+    });
+  }
 
   test('goes back to the landing page', async ({ visualiser, page }) => {
     await visualiser.open('linked-lists');

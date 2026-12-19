@@ -2,7 +2,6 @@ import BSTAnimationProducer from './BSTAnimationProducer';
 import GraphicalBSTNode from '../data-structure/GraphicalBSTNode';
 import { getPointerStartEndCoordinates } from '../../common/helpers';
 import { insertCodeSnippet } from '../util/codeSnippets';
-import { canvasTheme } from '../../common/canvasTheme';
 
 export default class BSTInsertAnimationProducer extends BSTAnimationProducer {
   private nodesPassedCount = 0;
@@ -74,37 +73,6 @@ export default class BSTInsertAnimationProducer extends BSTAnimationProducer {
       rightChildCoordinates[1][0],
       rightChildCoordinates[1][1]
     );
-    node.nodeTarget.cx(node.x).cy(node.y);
-    node.textTarget.cx(node.x).cy(node.y);
-
-    if (highlight) {
-      // If node should be highligted during creation
-      this.addSequenceAnimation(
-        node.nodeTarget.animate(400).attr({
-          opacity: 1,
-          fill: canvasTheme.accent,
-          stroke: canvasTheme.accent,
-        })
-      );
-
-      this.addSequenceAnimation(
-        node.textTarget.animate(400).attr({
-          opacity: 1,
-          fill: canvasTheme.onAccent,
-        })
-      );
-    } else {
-      this.addSequenceAnimation(
-        node.nodeTarget.animate(400).attr({
-          opacity: 1,
-        })
-      );
-
-      this.addSequenceAnimation(
-        node.textTarget.animate(400).attr({
-          opacity: 1,
-        })
-      );
-    }
+    super.createNode(node, highlight);
   }
 }

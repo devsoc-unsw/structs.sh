@@ -19,20 +19,16 @@ Set `E2E_BASE_URL` to target an existing server (for example `E2E_BASE_URL=http:
 
 ## Graph editor baseline
 
-The fork has no Graphs route yet. Run the same editor scenarios against
-[upstream #871](https://github.com/devsoc-unsw/structs.sh/pull/871) before
-porting the controls. Use a separate checkout at `0f933fa0`. In that
-checkout's `client/`, run `npm ci` and `npm start -- --port 3000`. From
-the fork root, with Playwright and Chromium installed, run
+The editor scenarios from [upstream #871](https://github.com/devsoc-unsw/structs.sh/pull/871)
+run with the normal suite. To check Graphs and its navigation alone, run
 
 ```sh
-pnpm exec playwright test -c e2e/graphs
+pnpm exec playwright test -c e2e graphs.spec.ts visualiser-navigation.spec.ts landing.spec.ts
 ```
 
-Set `E2E_BASE_URL` if the old client runs elsewhere. The scenarios cover
-the four edits, invalid input, New, Clear, layout and playback. Once the
-fork exposes Graphs, move the spec into `e2e/tests/` for normal CI, adapt
-`GraphPage` and remove the separate config.
+The scenarios cover all four edits, invalid input, New, Clear, layout,
+playback and shared links. Keep link encoding, controls and SVG details
+in `e2e/support/graph-page.ts` so the examples stay independent of the UI.
 
 ## Known failures
 

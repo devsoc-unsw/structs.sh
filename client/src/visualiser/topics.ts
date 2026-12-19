@@ -1,4 +1,5 @@
 import type { HashSlot } from '@/Services/crumbs/crumbs';
+import { graphShare } from '@/visualiser-src/graph-visualiser/util/shareEncoding';
 import {
   decodeHashTableShare,
   encodeHashTableSlots,
@@ -17,7 +18,8 @@ export type TopicSlug =
   | 'avl-trees'
   | 'sorting-algorithms'
   | 'hash-tables'
-  | 'heaps';
+  | 'heaps'
+  | 'graphs';
 
 export interface Topic {
   slug: TopicSlug;
@@ -199,6 +201,21 @@ export const topics: Topic[] = [
       pop: 'Pop',
       switchToMin: 'Switch to min-heap',
       switchToMax: 'Switch to max-heap',
+    },
+  },
+  {
+    slug: 'graphs',
+    title: 'Graphs',
+    name: 'Graphs',
+    noun: 'graph',
+    description:
+      'Connect pairs of vertices with undirected edges. Add an edge to close a cycle, or remove a vertex and watch its connections disappear.',
+    share: graphShare,
+    operations: {
+      insert: 'Insert vertex',
+      delete: 'Delete vertex',
+      addEdge: 'Add edge',
+      deleteEdge: 'Delete edge',
     },
   },
 ];

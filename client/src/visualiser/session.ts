@@ -84,7 +84,7 @@ export class VisualiserSession {
       applyInitialContent(this.controller, topicTitle, initial, this.getInitialData);
       if (immediate) finishDrawing(this.target);
     });
-    this.resetPlayback({ topicTitle, documentation: this.controller.documentation });
+    this.resetPlayback({ topicTitle });
   }
 
   /**
@@ -133,6 +133,7 @@ export class VisualiserSession {
     const noTimeline = this.snapshot.documentation[command]?.noTimeline ?? false;
     this.update({
       lastRun: { id: this.runCounter, command, args },
+      documentation: this.controller.documentation,
       stepTimes,
       stepCount: stepTimes.length,
       duration: this.controller.duration,
@@ -247,7 +248,7 @@ export class VisualiserSession {
       ...initialSnapshot,
       speed: this.snapshot.speed,
       topicTitle: this.snapshot.topicTitle,
-      documentation: this.snapshot.documentation,
+      documentation: this.controller.documentation,
       layoutVersion: this.snapshot.layoutVersion + 1,
       size: this.controller.data.length,
       ...patch,

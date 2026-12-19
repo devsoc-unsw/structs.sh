@@ -29,49 +29,11 @@ Graphs are steps 1 to 4 of the visualiser track in
 
 ## Where things stand
 
-`graphs-master` branched from upstream before any of this fork's work, at
-`68b98a9e`. It adds about 1,000 lines over 20 files, and is open as
-devsoc-unsw/structs.sh#871 into upstream's `dev`. Most of it is the
-`graph-visualiser/` folder:
-
-| File | What it does |
-|---|---|
-| `data-structure/Graph.ts` | The graph and its rules: no self-loops, no duplicate edges, deleting a vertex deletes its edges. No drawing code |
-| `data-structure/GraphicalGraph.ts` | The four operations. Each asks `Graph` whether it's allowed, then records the animation. Also `data` and `load`, which save the graph as `[vertex count, ...vertices, ...edge pairs]`, and New, which makes a random connected graph |
-| `data-structure/GraphicalGraphNode.ts` | One vertex: a circle and its number |
-| `animation-producer/` | A shared `GraphAnimationProducer` and one producer per operation |
-| `util/util.ts` | `circularPositions` (vertices evenly spaced on a circle whose radius grows with the vertex count) and `getEdgePath` (a line between two vertices, trimmed at both rims) |
-| `util/codeSnippets.ts` | The C code for each operation |
-| `ARCHITECTURE.md` | The team's notes on how the classes connect |
-
-The branch implements the four operations, save and load. Several things
-still need checking before it reaches `dev`.
-
-- **It draws with parts of its own.** `GraphicalGraphNode` draws circles and
-  labels that BST's `GraphicalBSTNode` already draws. `.claude/rules/visualisers.md`
-  doesn't allow that.
-- **Its colours are hex values** (`#EBE8F4`, `#000000`, `#39AF8E`,
-  `#F84F79`) in `util/constants.ts`. `dev`'s lint rejects hex in TypeScript,
-  and the drawing won't follow dark mode.
-- **It borrows the linked list's constants.** `util/constants.ts` re-exports
-  `shapeAttributes`, `textAttributes` and `pathAttributes` from the linked
-  list, so a change there moves the graph.
-- **It has no tests.** Upstream's client has no test runner. The fork has Vitest and
-  Playwright, and every behaviour needs a test (`.claude/rules/testing.md`).
-- **Its save format hasn't met the fork's share links.** The fork puts a
-  structure's data in the URL, and keeps it across theme changes with
-  `snapshotState` and `restoreState`. Nobody has checked the graph's `data`
-  and `load` through them yet.
-- **It registers through files `dev` has replaced.** It adds the topic to
-  `components/Topics/TopicCard.tsx`, which `dev` no longer has. On `dev` a
-  topic appears through the `DataStructure` enum, the factory, the topic
-  registry and the landing page's structure picker.
-- **The C snippets assume consecutive vertex numbers.** The model allows
-  labels such as 5, 6 and 7. For that graph the deletion loop visits 0, 1
-  and 2, missing every actual neighbour.
-- **Its comments explain the code.** `dev`'s CI reports new comments in the
-  visualiser code, and the comment-only edits it makes to the linked list's
-  files can be dropped.
+The editor branch includes [upstream #871](https://github.com/devsoc-unsw/structs.sh/pull/871)
+at `0f933fa0` as a merge parent. The [drawing notes](../client/src/visualiser-src/graph-visualiser/ARCHITECTURE.md)
+describe the port. The graph model, generator and circular layout come
+from the DevSoc team. The fork provides the controls, drawing primitives,
+theme, playback and share links.
 
 ## Branches
 
@@ -101,9 +63,8 @@ still need checking before it reaches `dev`.
   operations driven through `VisualiserController`.
 - **`cargo test`** in `game-server/crumbs/tests/` for every Rust algorithm in
   part 2.
-- **Playwright** against [the original UI](../e2e/README.md#graph-editor-baseline)
-  first. Move the same scenarios into `e2e/tests/graphs.spec.ts` when
-  Graphs lands in the new shell. Keep page objects in `e2e/support/`.
+- **Playwright** in [the normal suite](../e2e/README.md#graph-editor-baseline).
+  Keep the examples from the original UI and the selectors in `e2e/support/`.
 - **Screenshots** next to the BST visualiser at the same speed and theme,
   shown to the user.
 - Write each failing test first and check the reason it fails. Every
@@ -111,8 +72,8 @@ still need checking before it reaches `dev`.
 
 ## Part 1: get it merged
 
-The [graph editor and staging plan](graph-staging.md) splits this work
-into four PRs. It includes the screen layout, a worked example for visual
+The [graph editor and staging plan](graph-staging.md) covers four
+areas of the editor PR. It includes the screen layout, a worked example for visual
 review and the release checks for the new homepage and browser debugger.
 
 ```
@@ -128,7 +89,8 @@ CI check green, and `Graph.ts` is covered by unit tests.
 the fork's shell, and `pnpm run tsc`, `pnpm run lint` and `pnpm test` pass in
 `client/`.
 
-**Status:** not started.
+The import preserves the upstream history. Merge the editor into `graphs`
+with a merge commit so that history reaches the fork.
 
 #### 1a. Merge and register
 
@@ -137,11 +99,11 @@ the fork's shell, and `pnpm run tsc`, `pnpm run lint` and `pnpm test` pass in
   `TopicCard.tsx` (deleted on `dev`), `GraphicalDataStructureFactory.ts`,
   `typedefs.ts`, and the linked list's `LinkedListAnimationProducer.ts` and
   `util/constants.ts`.
-- Keep `TopicCard.tsx` deleted. Register `DataStructure.GRAPHS`, the
+- Keep `TopicCard.tsx` deleted. Register `DataStructure.GRAPH`, the
   factory entry, the slug and operations in `visualiser/topics.ts`, and a
   drawing in the structure picker.
 - Give the two edge inputs distinct accessible labels such as "Vertex A"
-  and "Vertex B". The shared keypad currently labels both "Value". Keep
+  and "Vertex B". Keep
   labels and input limits consistent across the keypad, typing and loading.
 - Update the C snippets to use the actual vertex labels and neighbours.
   Keep the highlighted lines in sync with the operations.
@@ -177,7 +139,8 @@ keeps itself in share links.
 **Done when** the Vitest suite for `GraphicalGraph` passes, and screenshots
 of the graph next to the BST visualiser have been looked at and agreed.
 
-**Status:** not started.
+The port uses the shared drawing and playback code. Check both themes
+against BST before merging.
 
 #### 2a. Drawing and animation
 
@@ -185,8 +148,8 @@ Every drawn element and every motion, and where it comes from:
 
 | Element or motion | Part |
 |---|---|
-| A vertex | `GraphicalBSTNode.from(key)`, sized by `nodeDiameter` and styled by `nodeStyle` and `textStyle` |
-| A vertex appearing | `BSTInsertAnimationProducer.createNode` |
+| A vertex | `GraphicalBSTNode.vertex(key)`, sized by `nodeDiameter` and styled by `nodeStyle` and `textStyle` |
+| A vertex appearing | `BSTAnimationProducer.createNode` |
 | A vertex disappearing | `BSTAnimationProducer.freeNode` |
 | Vertices moving to the new circle after an insert or delete | `BSTAnimationProducer.updateNode` (400 ms) |
 | A vertex highlighted, and unhighlighted | `highlightNode` (500 ms fade) and `unhighlightNode` |
@@ -239,9 +202,8 @@ and check the files are under the size limits.
 **Done when** every behaviour in `e2e/tests/graphs.spec.ts` passes in CI, and
 desktop and `390px` phone screenshots in both themes have been checked.
 
-**Status.** The [Playwright baseline](../e2e/README.md#graph-editor-baseline)
-targets #871. The new shell still needs coverage for its controls, the
-20-vertex insertion limit, share links, themes and phone layout.
+The [Playwright scenarios](../e2e/tests/graphs.spec.ts) now run with the
+other visualisers, including the 20-vertex limit and the phone layout.
 
 #### 3a. e2e spec
 

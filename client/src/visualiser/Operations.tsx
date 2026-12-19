@@ -31,7 +31,12 @@ const Operations = ({ topic }: { topic: Topic }) => {
         onValueChange={(next: string | null) => next && setChosen(next)}
       >
         {commands.map((name) => (
-          <Radio key={name} value={name} className={styles.op}>
+          <Radio
+            key={name}
+            value={name}
+            className={styles.op}
+            disabled={documentation[name].menu === 'disabled'}
+          >
             {operationLabel(topic, name)}
           </Radio>
         ))}

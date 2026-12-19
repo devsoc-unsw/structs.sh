@@ -1,67 +1,26 @@
-# Graph visualiser architecture
+# Graph visualiser
 
-The graph visualiser at a glance: which classes exist and how they connect.
+The editor adapts the DevSoc subcommittee's [graph visualiser](https://github.com/devsoc-unsw/structs.sh/pull/871).
+Graph owns the undirected adjacency lists. GraphicalGraph exposes four operations
+to VisualiserController and keeps one drawing per vertex and one line per
+ordered pair of labels, smaller label first.
 
-```mermaid
-classDiagram
-    direction LR
+## Drawing and playback
 
-    class VisualiserController {
-        <<plays animations>>
-    }
-    class GraphicalDataStructure {
-        <<base class>>
-    }
-    class AnimationProducer {
-        <<base class>>
-    }
-    class GraphicalGraph {
-        <<entry point>>
-        insert()
-        delete()
-        addEdge()
-        deleteEdge()
-    }
-    class Graph {
-        <<data and rules>>
-    }
-    class GraphicalGraphNode {
-        <<one vertex on screen>>
-    }
-    class GraphAnimationProducer {
-        <<records animations>>
-    }
-    class PerOperationProducers {
-        <<one per operation>>
-    }
-    class util {
-        <<layout maths>>
-    }
+GraphicalBSTNode.vertex creates the same circle and label as a tree node.
+GraphicalGraph draws straight lines behind the vertices on the active canvas.
+Both endpoints are trimmed at the rim. Vertex edits place the sorted labels
+clockwise from the top around the origin. Edge edits leave those positions alone.
 
-    GraphicalDataStructure <|-- GraphicalGraph
-    AnimationProducer <|-- GraphAnimationProducer
-    GraphAnimationProducer <|-- PerOperationProducers
+GraphAnimationProducer extends BSTAnimationProducer. It records the target
+bounds before a layout step so Stage can fit the drawing. The circles, labels
+and surviving lines move in the same step. Removed drawings stay in the SVG
+at zero opacity for rewind. The model and drawing maps already represent the
+finished operation, even when playback is paused.
 
-    VisualiserController --> GraphicalGraph : runs an operation
-    GraphicalGraph --> Graph : is this legal?
-    GraphicalGraph *-- GraphicalGraphNode : owns
-    GraphicalGraph --> PerOperationProducers : creates and returns
-    GraphicalGraph --> util : where do vertices go?
-    PerOperationProducers --> VisualiserController : played by
+## Snapshots
 
-    style VisualiserController fill:#eceff4,stroke:#5f6b7a
-    style GraphicalDataStructure fill:#eceff4,stroke:#5f6b7a
-    style AnimationProducer fill:#eceff4,stroke:#5f6b7a
-    style Graph fill:#dff5e6,stroke:#2e7d4f
-    style GraphicalGraphNode fill:#dff5e6,stroke:#2e7d4f
-    style util fill:#dff5e6,stroke:#2e7d4f
-    style GraphicalGraph fill:#dff5e6,stroke:#2e7d4f
-    style GraphAnimationProducer fill:#dff5e6,stroke:#2e7d4f
-    style PerOperationProducers fill:#dff5e6,stroke:#2e7d4f
-```
-
-- Grey: shared code in `common/` and `controller/`. You use it but don't change it.
-- Green: graph visualiser components.
-- Triangle arrows mean "is a kind of", the diamond means "owns", and plain arrows mean "uses".
-
-The per-operation producers are `GraphInsertAnimationProducer`, `GraphDeleteAnimationProducer`, `GraphAddEdgeAnimationProducer`, and `GraphDeleteEdgeAnimationProducer`. Each one just loads its C snippet into the code panel.
+The snapshot starts with the vertex count and the labels, followed by endpoint
+pairs. This preserves isolated vertices. A single zero represents an empty graph.
+The share decoder validates the entire snapshot before GraphicalGraph replaces
+the drawing. Loading and generating a graph draw the final layout immediately.

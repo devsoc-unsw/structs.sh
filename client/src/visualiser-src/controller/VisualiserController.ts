@@ -182,6 +182,8 @@ class VisualiserController {
     const expectedArgs = this.dataStructure.documentation[command].args;
     const errMessage = validateOperationArgs(expectedArgs, args);
     if (errMessage !== '') return errMessage;
+    const invalid = this.dataStructure.validateOperation?.(command, args);
+    if (invalid) return invalid;
 
     this.finish();
     // @ts-ignore

@@ -7,11 +7,12 @@ export interface CodeLine {
 
 export interface OperationUsage {
   args: string[];
+  argLabels?: string[];
   description: string;
   id?: number;
   noTimeline?: boolean;
-  /** Whether the operations menu lists the command; `hidden` keeps out a command only other pages run. Shown when unset. */
-  menu?: 'shown' | 'hidden';
+  /** Shown by default. A disabled command stays visible while unavailable. */
+  menu?: 'shown' | 'disabled' | 'hidden';
 }
 
 export enum DataStructure {
@@ -21,6 +22,7 @@ export enum DataStructure {
   SORTING = 'Sorting Algorithms',
   HASH_TABLES = 'Hash Tables',
   HEAPS = 'Heaps',
+  GRAPH = 'Graphs',
 }
 
 export interface Documentation {

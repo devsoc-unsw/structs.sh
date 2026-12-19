@@ -50,7 +50,7 @@ describe('visualiser', () => {
     const nav = screen.getByRole('navigation', { name: 'Data structures' });
     expect(
       [...nav.querySelectorAll('a')].map((link) => link.getAttribute('href')),
-      '/visualiser/linked-lists: hrefs of the links in the "Data structures" nav, in order (hash tables added in hash table step 3a, heaps last in heap step 3b)'
+      '/visualiser/linked-lists should link every structure in picker order'
     ).toEqual([
       '/visualiser/linked-lists',
       '/visualiser/binary-search-trees',
@@ -58,6 +58,7 @@ describe('visualiser', () => {
       '/visualiser/sorting-algorithms',
       '/visualiser/hash-tables',
       '/visualiser/heaps',
+      '/visualiser/graphs',
     ]);
     expect(screen.getByRole('button', { name: 'Dark mode' })).toBeTruthy();
   });
@@ -122,7 +123,10 @@ describe('visualiser', () => {
   });
 
   test('an unknown structure goes back to the landing page', async () => {
-    await renderVisualiser('/visualiser/graphs');
-    expect(screen.getByText('Landing')).toBeTruthy();
+    await renderVisualiser('/visualiser/unknown-structure');
+    expect(
+      screen.getByText('Landing'),
+      'unregistered slug redirects to the landing page'
+    ).toBeTruthy();
   });
 });

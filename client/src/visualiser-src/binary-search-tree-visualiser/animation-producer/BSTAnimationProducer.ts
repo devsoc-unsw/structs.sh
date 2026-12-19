@@ -1,4 +1,5 @@
 import { Line, Marker } from '@svgdotjs/svg.js';
+import type { NodeDrawing } from '../../common/GenericGraphicalTreeNode';
 import { lineDiffY } from '../../common/settings';
 import { getPointerStartEndCoordinates } from '../../common/helpers';
 import AnimationProducer, { DrawingBounds } from '../../common/AnimationProducer';
@@ -19,7 +20,7 @@ export default class BSTAnimationProducer extends AnimationProducer {
     return this.targetBounds;
   }
 
-  public highlightNode(node: GraphicalBSTNode, colour: string = canvasTheme.accent): void {
+  public highlightNode(node: NodeDrawing, colour: string = canvasTheme.accent): void {
     this.addSequenceAnimation(node.nodeTarget.animate(500).attr({ fill: colour, stroke: colour }));
 
     this.addSequenceAnimation(
@@ -57,15 +58,27 @@ export default class BSTAnimationProducer extends AnimationProducer {
     );
   }
 
-  public highlightLine(lineTarget: Line, arrowTarget: Marker, create: boolean = false): void {
+  public highlightLine(
+    lineTarget: Line,
+    arrowTarget?: Marker,
+    create = false,
+    colour: string = canvasTheme.accent
+  ): void {
     if (lineTarget == null) return;
     const shown = create ? { opacity: 1 } : {};
-    this.addSequenceAnimation(
-      lineTarget.animate(500).attr({ stroke: canvasTheme.accent, ...shown })
-    );
-    this.addSequenceAnimation(
-      arrowTarget.animate(500).attr({ fill: canvasTheme.accent, ...shown })
-    );
+    this.addSequenceAnimation(lineTarget.animate(500).attr({ stroke: colour, ...shown }));
+    if (arrowTarget) {
+      this.addSequenceAnimation(arrowTarget.animate(500).attr({ fill: colour, ...shown }));
+    }
+  }
+
+  public createNode(node: NodeDrawing, highlight = false): void {
+    node.nodeTarget.cx(node.x).cy(node.y);
+    node.textTarget.cx(node.x).cy(node.y);
+    const colour = highlight ? { fill: canvasTheme.accent, stroke: canvasTheme.accent } : {};
+    const text = highlight ? { fill: canvasTheme.onAccent } : {};
+    this.addSequenceAnimation(node.nodeTarget.animate(400).attr({ opacity: 1, ...colour }));
+    this.addSequenceAnimation(node.textTarget.animate(400).attr({ opacity: 1, ...text }));
   }
 
   public updateBST(root: GraphicalBSTNode): void {
@@ -83,7 +96,7 @@ export default class BSTAnimationProducer extends AnimationProducer {
     this.updateNodesRecursive(node.right);
   }
 
-  public updateNode(node: GraphicalBSTNode, newX: number, newY: number): void {
+  public updateNode(node: NodeDrawing, newX: number, newY: number): void {
     this.addSequenceAnimation(node.nodeTarget.animate(400).cx(newX).cy(newY));
 
     this.addSequenceAnimation(node.textTarget.animate(400).cx(newX).cy(newY));
@@ -103,13 +116,18 @@ export default class BSTAnimationProducer extends AnimationProducer {
     const [lx, ly] = BSTAnimationProducer.childCoords(node, 'left');
     const [rx, ry] = BSTAnimationProducer.childCoords(node, 'right');
 
-    this.addSequenceAnimation(
-      node.leftLineTarget.animate(400).plot(getPointerStartEndCoordinates(node.x, node.y, lx, ly))
-    );
+    this.updateLine(node.leftLineTarget, node, { x: lx, y: ly });
+    this.updateLine(node.rightLineTarget, node, { x: rx, y: ry });
+  }
 
-    this.addSequenceAnimation(
-      node.rightLineTarget.animate(400).plot(getPointerStartEndCoordinates(node.x, node.y, rx, ry))
-    );
+  public updateLine(
+    line: Line,
+    from: Pick<NodeDrawing, 'x' | 'y'>,
+    to: Pick<NodeDrawing, 'x' | 'y'>,
+    withArrow = true
+  ): void {
+    const points = getPointerStartEndCoordinates(from.x, from.y, to.x, to.y, withArrow);
+    this.addSequenceAnimation(line.animate(400).plot(points));
   }
 
   /** Target endpoint for a node's left or right edge: its child's position, or a short stub when absent. */
@@ -135,20 +153,8 @@ export default class BSTAnimationProducer extends AnimationProducer {
     this.unhighlightLinesRecursive(node.right);
   }
 
-  public unhighlightLine(lineTarget: Line, arrowTarget: Marker): void {
-    if (lineTarget != null) {
-      this.addSequenceAnimation(
-        lineTarget.animate(500).attr({
-          stroke: canvasTheme.ink,
-        })
-      );
-
-      this.addSequenceAnimation(
-        arrowTarget.animate(500).attr({
-          fill: canvasTheme.ink,
-        })
-      );
-    }
+  public unhighlightLine(lineTarget: Line, arrowTarget?: Marker): void {
+    this.highlightLine(lineTarget, arrowTarget, false, canvasTheme.ink);
   }
 
   public unhighlightNodesRecursive(node: GraphicalBSTNode | null): void {
@@ -171,7 +177,7 @@ export default class BSTAnimationProducer extends AnimationProducer {
     this.unhighlightNodesRecursive(unhighlightRoot);
   }
 
-  public unhighlightNode(node: GraphicalBSTNode): void {
+  public unhighlightNode(node: NodeDrawing): void {
     this.addSequenceAnimation(
       node.nodeTarget.animate(500).attr({
         fill: canvasTheme.nodeFill,
@@ -225,22 +231,27 @@ export default class BSTAnimationProducer extends AnimationProducer {
 
   /** Fades `node` and its own edges out and, when asked, the edge from `parent` to it. */
   public freeNode(
-    node: GraphicalBSTNode,
-    parent: GraphicalBSTNode | null,
-    shouldHideParentPointer: boolean
+    node: NodeDrawing | GraphicalBSTNode,
+    parent: GraphicalBSTNode | null = null,
+    shouldHideParentPointer = false
   ): void {
     if (parent !== null && shouldHideParentPointer) {
       const parentLine = node === parent.left ? parent.leftLineTarget : parent.rightLineTarget;
       this.addSequenceAnimation(parentLine.animate().attr({ opacity: 0 }));
     }
-    [
+    const targets: (NodeDrawing['nodeTarget'] | NodeDrawing['textTarget'] | Line | Marker)[] = [
       node.nodeTarget,
       node.textTarget,
-      node.leftLineTarget,
-      node.leftArrowTarget,
-      node.rightLineTarget,
-      node.rightArrowTarget,
-    ].forEach((target) => this.addSequenceAnimation(target.animate().attr({ opacity: 0 })));
+    ];
+    if ('leftLineTarget' in node) {
+      targets.push(
+        node.leftLineTarget,
+        node.leftArrowTarget,
+        node.rightLineTarget,
+        node.rightArrowTarget
+      );
+    }
+    targets.forEach((target) => this.addSequenceAnimation(target.animate().attr({ opacity: 0 })));
   }
 
   public hideLine(line: Line): void {

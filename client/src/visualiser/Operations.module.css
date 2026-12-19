@@ -14,9 +14,9 @@
     background-color 140ms ease;
 }
 
-.op:active,
+.op:active:not([data-disabled]),
 .key:active:not(:disabled),
-.run:active {
+.run:active:not(:disabled) {
   transform: translate(3px, 3px);
   box-shadow: 0 0 0 var(--shadow);
 }
@@ -63,7 +63,7 @@
   white-space: nowrap;
 }
 
-.op:hover {
+.op:hover:not([data-disabled], [data-checked]) {
   background: var(--surface-hover);
 }
 
@@ -167,6 +167,8 @@
   background: var(--ground);
 }
 
+.op[data-disabled],
+.run:disabled,
 .key:disabled {
   opacity: 0.4;
   cursor: default;
@@ -184,7 +186,7 @@
   font-weight: 800 !important;
 }
 
-.run:hover {
+.run:hover:not(:disabled) {
   background: #e5c79b;
 }
 

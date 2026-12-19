@@ -74,9 +74,7 @@ const StructurePicker = () => {
             <Radio
               key={destination.key}
               value={destination.key}
-              className={`${styles.tile} ${artHostClass} ${
-                destination === crumbsDestination ? styles.lead : ''
-              }`}
+              className={`${styles.tile} ${artHostClass}`}
             >
               <StructureArt id={destination.key} className={styles.tileArt} />
               <span className={styles.tileName}>{destination.name}</span>

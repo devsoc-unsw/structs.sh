@@ -17,6 +17,13 @@ export const treeNodeFontSize = (value: number): string => {
   );
 };
 
+export interface NodeDrawing {
+  nodeTarget: Circle;
+  textTarget: Text;
+  x: number;
+  y: number;
+}
+
 interface SVGData {
   nodeTarget: Circle;
   textTarget: Text;
@@ -127,6 +134,16 @@ export default class GenericGraphicalTreeNode {
     ];
   }
 
+  public static vertex(input: number): NodeDrawing {
+    const canvas = SVG(getCanvasTarget().canvas) as Svg;
+    const nodeTarget = canvas.circle(nodeDiameter).attr(nodeStyle);
+    const textTarget = canvas
+      .text(String(input))
+      .attr(textStyle)
+      .attr('font-size', treeNodeFontSize(input));
+    return { nodeTarget, textTarget, x: 0, y: 0 };
+  }
+
   protected static createData(input: number) {
     const canvas = SVG(getCanvasTarget().canvas) as Svg;
     const leftArrowTarget = canvas
@@ -143,11 +160,7 @@ export default class GenericGraphicalTreeNode {
     leftLineTarget.marker('end', leftArrowTarget);
     const rightLineTarget = canvas.line().attr(lineStyle);
     rightLineTarget.marker('end', rightArrowTarget);
-    const nodeTarget = canvas.circle(nodeDiameter).attr(nodeStyle);
-    const textTarget = canvas
-      .text(String(input))
-      .attr(textStyle)
-      .attr('font-size', treeNodeFontSize(input));
+    const { nodeTarget, textTarget } = this.vertex(input);
     return {
       svgData: {
         nodeTarget,

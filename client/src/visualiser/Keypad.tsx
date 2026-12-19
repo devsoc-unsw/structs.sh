@@ -3,6 +3,7 @@ import { Button } from '@ui-sdk/react/button';
 import { Input } from '@ui-sdk/react/input';
 import { Field, FieldLabel } from '@ui-sdk/react/field';
 import { useOperation } from './useOperation';
+import { useSnapshot } from './useVisualiser';
 import { argLabel, randomValue } from './topics';
 
 export interface KeypadClasses {
@@ -35,6 +36,7 @@ const rangeHint = (max: number) => {
 
 const Keypad = ({ command, runLabel, classes, maxIndex }: KeypadProps) => {
   const { args, values, setValue, error, invalid, onSubmit } = useOperation(command);
+  const usage = useSnapshot((s) => s.documentation[command]);
   const [activeField, setActiveField] = useState(0);
   const target = Math.min(activeField, Math.max(0, args.length - 1));
   const hasArgs = args.length > 0;
@@ -50,7 +52,7 @@ const Keypad = ({ command, runLabel, classes, maxIndex }: KeypadProps) => {
   const placeholderFor = (arg: string) => {
     if (arg === 'values') return '12, 40, 7';
     if (arg === 'index' && maxIndex !== undefined) return rangeHint(maxIndex);
-    return '0–99';
+    return arg === 'value' ? '0–99' : 'e.g. 7';
   };
 
   const backspace = () => setValue(target, (values[target] ?? '').slice(0, -1));
@@ -58,7 +60,7 @@ const Keypad = ({ command, runLabel, classes, maxIndex }: KeypadProps) => {
   const fillRandom = () => {
     args.forEach((arg, i) => {
       if (arg === 'values') setValue(i, randomValuesText());
-      else if (arg === 'value') setValue(i, String(randomValue()));
+      else if (arg !== 'index') setValue(i, String(randomValue()));
     });
   };
 
@@ -68,7 +70,9 @@ const Keypad = ({ command, runLabel, classes, maxIndex }: KeypadProps) => {
         <div className={classes.fields}>
           {args.map((arg, i) => (
             <Field key={arg} className={classes.field} invalid={invalid[i] || undefined}>
-              <FieldLabel className={classes.label}>{argLabel(arg)}</FieldLabel>
+              <FieldLabel className={classes.label}>
+                {usage?.argLabels?.[i] ?? argLabel(arg)}
+              </FieldLabel>
               <Input
                 className={classes.input}
                 value={values[i] ?? ''}
@@ -100,7 +104,7 @@ const Keypad = ({ command, runLabel, classes, maxIndex }: KeypadProps) => {
               className={classes.key}
               data-key="random"
               onClick={fillRandom}
-              disabled={!args.includes('value')}
+              disabled={args.every((arg) => arg === 'index')}
             >
               Random
             </Button>
@@ -119,7 +123,7 @@ const Keypad = ({ command, runLabel, classes, maxIndex }: KeypadProps) => {
         </div>
       )}
 
-      <Button type="submit" className={classes.submit}>
+      <Button type="submit" className={classes.submit} disabled={usage?.menu === 'disabled'}>
         {runLabel}
       </Button>
       <p className={classes.error} role="status" aria-live="polite">
