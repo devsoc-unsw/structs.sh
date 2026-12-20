@@ -3,6 +3,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { AnimatePresence } from 'framer-motion';
 import { Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import Crumbs from '@/crumbs/Crumbs';
+import { crumbsEnabled } from '@/features';
 import FeedbackRedirect from '@/landing/FeedbackRedirect';
 import Landing from '@/landing/Landing';
 import NotFound from '@/landing/NotFound';
@@ -50,7 +51,7 @@ const App = () => {
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/visualiser/:topic/:data?" element={<Visualiser />} />
-            <Route path="/crumbs" element={<Crumbs />} />
+            {crumbsEnabled && <Route path="/crumbs" element={<Crumbs />} />}
             <Route path="/feedback" element={<FeedbackRedirect />} />
             <Route path="/debugger" element={<DevelopmentMode />} />
             <Route path="*" element={<NotFound />} />

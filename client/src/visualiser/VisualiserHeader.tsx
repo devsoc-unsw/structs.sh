@@ -1,6 +1,7 @@
 import { Ref } from 'react';
 import { Link } from 'react-router-dom';
 import logo from '@/assets/img/structs.png';
+import { crumbsEnabled } from '@/features';
 import { CrumbsIcon, PlusIcon, TerminalIcon } from '@/ui/icons';
 import StructureArt from '@/ui/StructureArt';
 import { ThemeMenuItem, ThemeToggle } from '@/ui/theme';
@@ -66,10 +67,12 @@ const VisualiserHeader = ({ topic, variantSlotRef }: VisualiserHeaderProps) => {
         <TerminalIcon size={18} />
         <span className={styles.actionText}>Debugger</span>
       </Link>
-      <Link to="/crumbs" className={styles.crumbs}>
-        <CrumbsIcon size={18} />
-        <span className={styles.actionText}>Crumbs</span>
-      </Link>
+      {crumbsEnabled && (
+        <Link to="/crumbs" className={styles.crumbs}>
+          <CrumbsIcon size={18} />
+          <span className={styles.actionText}>Crumbs</span>
+        </Link>
+      )}
       <Shortcuts triggerClassName={`${styles.iconButton} ${styles.shortcuts}`} />
       {!collapsed && <ThemeToggle className={styles.iconButton} />}
       {wrapped && variantSlot}

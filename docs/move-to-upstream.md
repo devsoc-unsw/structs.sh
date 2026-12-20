@@ -92,7 +92,8 @@ merged into upstream's `dev` as it is.
 
 #### 1b. Security updates
 
-The fork's lockfiles match the eight versions in the table above. After
+[PR #171](https://github.com/gyoumi/structs.sh/pull/171) brought the eight
+versions in the table above into the fork's `dev` at `9209b6c7`. After
 step 4, compare each upstream PR's latest version with the deployed commit
 before closing it. Check the client packages in `pnpm-lock.yaml` because
 the fork replaced npm with pnpm.
@@ -121,18 +122,18 @@ merged into `dev` across many PRs, and the hash table and heap run on the
 same `crumbs` engine, so a branch would mean reverting all of that and
 conflicts every time `dev` moves.
 
-**Recommendation.** Pass a build setting from the Deploy workflow through
-`client/Dockerfile.prod` to the client build. With CRUMBS disabled, omit
-the route in `App.tsx`, both links in `HeroSection.tsx`, the destination
-in `StructurePicker.tsx` and the link in `VisualiserHeader.tsx`. Initialise
-the picker and its fallback from the first visible destination. Keep the
-shared wasm engine in the image.
+Deploy passes `VITE_CRUMBS_ENABLED=false` to `client/Dockerfile.prod`.
+The image also defaults to false when built directly. The landing page
+starts on Linked Lists, the game links disappear and `/crumbs` shows the
+missing page. Hash tables and heaps still use the shared wasm engine.
 
-Run the game tests with CRUMBS enabled. Also test the release build with
-it disabled. A fresh landing page must show a working selection, the
-header must still reach the debugger, and a direct visit to `/crumbs`
-must not open the game. Switch it on for deployment once the infrastructure
-is ready.
+Development and the regular test suite keep the game enabled. The CRUMBS
+Compose stack opts in explicitly. CI also runs the
+[release checks](../e2e/README.md#release-client) against the nginx image.
+
+Once the game infrastructure is ready, set the Deploy build argument to
+`true` and rebuild. Changing an environment variable on a running nginx
+container cannot change the bundled client.
 
 #### 1e. Close the rest
 

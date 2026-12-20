@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import logo from '@/assets/img/structs.png';
+import { crumbsEnabled } from '@/features';
 import { ArrowRightIcon, ChevronDownIcon } from '@/ui/icons';
 import { ThemeToggle } from '@/ui/theme';
 import { DESCRIPTION, GITHUB_URL } from './content';
@@ -16,7 +17,7 @@ const HeroSection = () => (
       </Link>
       <nav aria-label="Main" className={`${styles.nav} ${styles.landingNav}`}>
         <a href="#structures">Visualiser</a>
-        <Link to="/crumbs">Crumbs</Link>
+        {crumbsEnabled && <Link to="/crumbs">Crumbs</Link>}
         <Link to="/debugger">Debugger</Link>
         <a href={GITHUB_URL} target="_blank" rel="noreferrer">
           GitHub
@@ -39,10 +40,12 @@ const HeroSection = () => (
             Open the debugger
             <ArrowRightIcon size={18} />
           </Link>
-          <Link to="/crumbs" className={landing.secondary}>
-            Play today’s crumb
-            <ArrowRightIcon size={18} />
-          </Link>
+          {crumbsEnabled && (
+            <Link to="/crumbs" className={landing.secondary}>
+              Play today’s crumb
+              <ArrowRightIcon size={18} />
+            </Link>
+          )}
         </div>
       </div>
       <div className={styles.heroArt}>

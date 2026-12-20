@@ -36,7 +36,9 @@ COPY --from=instrumenter /app/instrumenter/target/wasm32-unknown-unknown/release
 COPY --from=crumbs /app/game-server/target/wasm32-unknown-unknown/release/crumbs.wasm \
      client/src/Services/crumbs/generated/crumbs.wasm
 
-# This outputs production-ready files to `client/build`
+# Release images hide the game until its server is deployed. The hash
+# table and heap still need the shared engine copied above.
+ARG VITE_CRUMBS_ENABLED=false
 RUN pnpm --dir client run build
 
 # Save gzipped copies of the larger files for nginx's gzip_static, so the

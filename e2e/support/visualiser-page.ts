@@ -43,11 +43,17 @@ export class VisualiserPage {
    * each), or a raw link segment such as 'empty' or a hash table's 's--12xx23--------------'.
    */
   async open(topic: TopicSlug, data?: number[] | string): Promise<void> {
-    this.topic = topic;
     const encoded =
       typeof data === 'string' ? data : (data?.map((value) => String(value).padStart(2, '0')).join('') ?? '');
     const path = `/visualiser/${topic}${encoded ? `/${encoded}` : ''}`;
     await this.page.goto(path);
+    await this.waitForTopic(topic);
+  }
+
+  /** Attach to a visualiser reached through a link, including the landing page picker. */
+  async waitForTopic(topic: TopicSlug): Promise<void> {
+    this.topic = topic;
+    const path = new URL(this.page.url()).pathname;
     await expect(
       this.page.locator('#visualiser-canvas'),
       `${path}: the visualiser drawing (#visualiser-canvas) should be on the page; an unknown topic redirects to /`,

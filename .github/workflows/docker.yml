@@ -51,6 +51,7 @@ jobs:
           push: ${{ env.IS_UPSTREAM == 'true' }}
           platforms: linux/amd64
           file: ${{ matrix.component }}/Dockerfile.prod
+          build-args: VITE_CRUMBS_ENABLED=false
           tags: |
             ghcr.io/devsoc-unsw/${{ env.IMAGE_NAME }}-${{ matrix.component }}:${{ github.sha }}
             ghcr.io/devsoc-unsw/${{ env.IMAGE_NAME }}-${{ matrix.component }}:latest

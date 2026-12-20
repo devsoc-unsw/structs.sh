@@ -61,7 +61,7 @@ jobs:
       # Builds the client for production (type-checking it as `pnpm run
       # build` does) and serves the build, so the tests see what students get.
       - name: Run e2e tests
-        run: pnpm run e2e --shard=${{ matrix.shard }}/3
+        run: pnpm exec playwright test -c e2e/playwright.config.ts --shard=${{ matrix.shard }}/3
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
@@ -70,16 +70,50 @@ jobs:
           path: e2e/playwright-report
           retention-days: 7
 
+  e2e-release:
+    name: e2e-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@22
+          cache: true
+
+      - name: Install browser
+        run: pnpm exec playwright install --only-shell chromium
+
+      - name: Build and serve the release client
+        run: |
+          docker build -f client/Dockerfile.prod -t structs-release .
+          docker run -d -p 127.0.0.1:8080:80 structs-release
+          curl --fail --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/ -o /dev/null
+
+      - name: Test the release without CRUMBS
+        env:
+          E2E_BASE_URL: http://127.0.0.1:8080
+        run: pnpm exec playwright test -c e2e/release.config.ts
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-release
+          path: e2e/playwright-report
+          retention-days: 7
+
   e2e:
     name: e2e
-    needs: e2e-shard
+    needs: [e2e-shard, e2e-release]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Check every shard passed
+      - name: Check every shard and the release image passed
         env:
           RESULT: ${{ needs.e2e-shard.result }}
-        run: test "$RESULT" = success
+          RELEASE: ${{ needs.e2e-release.result }}
+        run: test "$RESULT" = success && test "$RELEASE" = success
 
   # Structs CRUMBS tests against the whole stack in docker-compose.crumbs.yml:
   # Postgres filled with the fixture puzzles, the game server with its clock
