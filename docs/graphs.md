@@ -229,6 +229,11 @@ with the browser debugger.
 
 ## Part 2: extend it
 
+[Adding algorithms and visualisers](adding-algorithms.md) proposes using
+the traversals to try out generated TypeScript bindings and a shared step
+player. It also proposes a separate Rust crate for the implementations.
+The decisions below describe the current plan.
+
 ```
 4. Weights and direction ──► 5. BFS and DFS ──► 6. Dijkstra ──► 7. CRUMBS templates
 ```

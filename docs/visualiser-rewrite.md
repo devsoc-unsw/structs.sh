@@ -532,6 +532,10 @@ Agreed on 13 December 2026:
 
 ### Open before checkpoint 1
 
+[Adding algorithms and visualisers](adding-algorithms.md) proposes trying
+the crate split, generated bindings and named C code markers on the heap
+and graph traversals before porting the older visualisers.
+
 - **The new crate's name**, and the questions that come with it (above).
 - **What a step in the Rust log describes.** Quicksort shows the difference.
   The Rust log today has two kinds of step, `Compare` and `Swap`, which is

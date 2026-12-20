@@ -13,6 +13,7 @@ starts, finishes a checkpoint or changes order.
 | Workstream | Plan | Status | Next |
 |---|---|---|---|
 | [Graphs](#graphs) | [`graphs.md`](graphs.md) | Editor merged into the fork's `dev` (#170) | Verify the editor with the debugger on staging |
+| [Adding algorithms and visualisers](#adding-algorithms-and-visualisers) | [`adding-algorithms.md`](adding-algorithms.md) | Proposed | Try the shared Rust interface on the heap before BFS and DFS |
 | [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec steps 0a to 0e merged | 0f (CRUMBS, #168), then 0g (recordings) |
 | [Hash table v2](#hash-table-v2) | [`hash-table-v2.md`](hash-table-v2.md) | Strategy picker merged into `hash-table-v2` (#157) | 3c (re-insert keys on switch) |
 | [Heap](#heap) | [`heap.md`](heap.md) | v1 merged (#163) | Its follow-ups |
@@ -67,6 +68,14 @@ After the move, add weights and direction, ship BFS and DFS together,
 then follow with Dijkstra and CRUMBS puzzles.
 
 [`graphs.md`](graphs.md) has the plan.
+
+## Adding algorithms and visualisers
+
+The [contributor roadmap](adding-algorithms.md) proposes generating the
+TypeScript interface from Rust and sharing the work of playing a step log.
+Try it on the heap, build BFS and DFS with it, then use Dijkstra to check
+that the animation and a CRUMBS puzzle count the same events. This fits
+with graphs part 2 and can start independently of the staging release.
 
 ## Visualiser rewrite
 
