@@ -103,12 +103,16 @@ function treeOffScreen({ svg, visible, controls }: StepWork<TreeView>): string[]
 
 /** Reads the tree visualiser's drawing (#visualiser-canvas) and steps through a run; tree-view.ts says how the drawing is read. */
 export class TreeDrawing {
-  constructor(private readonly page: Page) {}
+  /** `canvas` is the drawing's `<svg>`: the visualiser's, or a named crumbs stage's such as `#crumbs-bst-canvas`. */
+  constructor(
+    private readonly page: Page,
+    private readonly canvas = '#visualiser-canvas',
+  ) {}
 
   /** The drawing as it is now. */
   async view(): Promise<TreeView> {
-    await this.page.locator('#visualiser-canvas').waitFor({ state: 'attached' });
-    return this.page.evaluate<TreeView>(`(${READ_TREE_SOURCE})(document.querySelector('#visualiser-canvas'), ${JSON.stringify(TREE_ROLES)})`);
+    await this.page.locator(this.canvas).waitFor({ state: 'attached' });
+    return this.page.evaluate<TreeView>(`(${READ_TREE_SOURCE})(document.querySelector(${JSON.stringify(this.canvas)}), ${JSON.stringify(TREE_ROLES)})`);
   }
 
   /**
