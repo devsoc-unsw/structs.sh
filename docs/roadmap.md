@@ -342,8 +342,8 @@ and arm64.
 
 ### Changes for the debugger rewrite
 
-The fork's Deploy workflow already builds and dispatches only the client.
-Remove the QEMU setup step here while the build targets amd64 alone.
+The [Deploy workflow](../.github/workflows/docker.yml) builds the amd64
+client without QEMU. Only the main repo publishes and dispatches the image.
 
 Once the wasm client is live, ask DevSoc's infrastructure team to:
 

@@ -24,7 +24,7 @@ starts, finishes a checkpoint or changes order.
 | [Share links](#share-links) | This page | Links open the finished structure, including graphs | Optional replay comes later |
 | [Monitoring](#monitoring) | This page | Removed with the GDB debugger | Pyroscope in the game server, Faro in the client |
 | [Dependencies and front-end fixes](#dependencies-and-front-end-fixes) | This page | Not started | Renovate config |
-| [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | Release changes merged into the fork and remaining branches reviewed | Check upstream settings and deployment readiness (step 2) |
+| [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | Branches, settings and deployment rules checked | Arrange the rollout window, reviewer and rollback plan (step 2) |
 
 ## Order
 
@@ -325,4 +325,5 @@ were closed in favour of client-side sharing. Serving the wasm debugger
 in production and removing the GDB server finishes stage 0 of
 [`roadmap.md`](roadmap.md).
 
-[`move-to-upstream.md`](move-to-upstream.md) has the plan.
+The [readiness checklist](move-to-upstream.md#2-upstream-is-ready)
+records the settings to copy and the coordination still needed before staging.
