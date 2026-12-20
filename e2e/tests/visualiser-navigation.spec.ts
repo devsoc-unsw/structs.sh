@@ -64,12 +64,16 @@ test.describe('visualiser navigation', () => {
     await expect(page, 'The structs.sh home link in /visualiser/linked-lists should go to /').toHaveURL(/\/$/);
   });
 
-  test('opens the debugger', async ({ visualiser, page }) => {
+  test('opens the debugger', async ({ visualiser, page, debuggerPage }) => {
     await visualiser.open('linked-lists');
     await visualiser.openDebugger();
     await expect(page, 'Clicking Debugger in the /visualiser/linked-lists header should go to /debugger').toHaveURL(
       /\/debugger$/,
     );
+    await expect(
+      debuggerPage.compileButton,
+      'Opening Debugger from the visualiser header should render the Compile button',
+    ).toBeVisible();
   });
 
   test('opens crumbs', async ({ visualiser, page }) => {

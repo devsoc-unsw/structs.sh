@@ -12,7 +12,7 @@ starts, finishes a checkpoint or changes order.
 
 | Workstream | Plan | Status | Next |
 |---|---|---|---|
-| [Graphs](#graphs) | [`graphs.md`](graphs.md) | Editor integrated and tested on `graphs` (#169) | Verify the editor with the debugger on staging |
+| [Graphs](#graphs) | [`graphs.md`](graphs.md) | Editor merged into the fork's `dev` (#170) | Verify the editor with the debugger on staging |
 | [Visualiser rewrite](#visualiser-rewrite) | [`visualiser-rewrite.md`](visualiser-rewrite.md) | Spec steps 0a to 0e merged | 0f (CRUMBS, #168), then 0g (recordings) |
 | [Hash table v2](#hash-table-v2) | [`hash-table-v2.md`](hash-table-v2.md) | Strategy picker merged into `hash-table-v2` (#157) | 3c (re-insert keys on switch) |
 | [Heap](#heap) | [`heap.md`](heap.md) | v1 merged (#163) | Its follow-ups |

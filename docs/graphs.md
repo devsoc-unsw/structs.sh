@@ -40,8 +40,9 @@ theme, playback and share links.
 - [PR #169](https://github.com/gyoumi/structs.sh/pull/169) landed on
   `graphs` by fast-forward to `e321b4c1`. The import merge `1c77947d`
   preserves the DevSoc team's original commits.
-- Keep that history when promoting `graphs` to the fork's `dev`. Follow
-  the [ancestry checks](move-to-upstream.md#1a-graphs) before staging.
+- [PR #170](https://github.com/gyoumi/structs.sh/pull/170) brought that
+  history into the fork's `dev` at `e55099ad`. Repeat the
+  [ancestry checks](move-to-upstream.md#1a-graphs) before staging.
 - Each part 2 checkpoint gets its own parent branch from `dev`
   (`graphs-weights`, `graphs-traversals`, `graphs-dijkstra`), merged into `dev` when
   the checkpoint is done.
@@ -220,10 +221,11 @@ Keep selectors in `e2e/support/` and reuse `VisualiserPage` in the new shell.
 Screenshots next to BST at the same speed and theme, and a 20-vertex graph
 zoomed out, shown to the user.
 
-### Goal: into dev
+### Merged into dev
 
-`graphs` merges into `dev` with every check green, and `roadmap.md` marks
-step 1 of the visualiser track done.
+All 11 checks passed on `e55099ad`. The next check is the
+[staging walkthrough](graph-staging.md#ship-the-ui-graph-editor-and-browser-debugger-together)
+with the browser debugger.
 
 ## Part 2: extend it
 

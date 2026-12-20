@@ -47,9 +47,9 @@ in this plan refer to upstream.
 
 | Upstream PR or branch | What it is | Plan |
 |---|---|---|
-| #871 `graphs-master` | The subcom's graph visualiser | Into the fork first, rebuilt on the fork's parts, then upstream with the move (1a). See [`graphs.md`](graphs.md) |
-| #862 vite 8.1.6, #855 react-router-dom 6.30.6, #820 axios 1.20.0, #823 ws 8.23.0, #825 uuid 11 | Security updates. The fork's lockfile has vite 8.0.16, react-router-dom 6.30.3, axios 1.15.2, ws 8.20.0 and uuid 10.0.0 | Same versions in the fork's `pnpm-lock.yaml` |
-| #864 certifi, #865 urllib3, #866 wcmatch | Security updates to the docs site's Python packages | Same versions in the fork's `docs/uv.lock` |
+| #871 `graphs-master` | The subcom's graph visualiser | In the fork's `dev` (1a). Check it on staging with the debugger |
+| #862 Vite 8.1.7, #855 react-router-dom 6.30.6, #820 axios 1.20.0, #823 ws 8.23.0, #825 uuid 11.1.1 | Client security updates | Matched in the fork's `pnpm-lock.yaml` |
+| #864 certifi 2026.10.18, #865 urllib3 2.8.0, #866 wcmatch 11.2 | Security updates to the docs site's Python packages | Matched in the fork's `docs/uv.lock` |
 | Renovate's radix-ui, pigment-css, eslint and svg.js updates | Minor updates against upstream's `package-lock.json`, which the fork deleted | Left to the fork's Renovate config (see [`roadmaps.md`](roadmaps.md)) |
 | #857, #860 `feat-record-visual-*` | Linked list snapshots with their operation history, stored by a new Node server in Postgres. About 8,900 lines | Closed on 17 December. Keep snapshot links and defer replay (step 1c) |
 | #845 `808-create-notification-hook` | A notification hook for `CreateLink.tsx` and `Saving.tsx` | Neither file exists in the fork. Ask the author to close it |
@@ -76,14 +76,10 @@ merged into upstream's `dev` as it is.
 - [PR #169](https://github.com/gyoumi/structs.sh/pull/169) brought the
   editor into `graphs`. The fork disables merge commits in GitHub's PR
   menu. A fast-forward preserved the original import merge `1c77947d`.
-- Before landing the reviewed PR from `graphs` into the fork's `dev`,
-  fetch both tips and the latest upstream `graphs-master`. Check that
-  the reviewed head contains both `dev` and `graphs-master`. If either
-  has moved ahead, integrate the changes on `graphs` and rerun checks.
-- Preserve the import merge. A fast-forward works when branch rules
-  permit it. Squashing or rebasing loses the original ancestry.
-  After landing, run these checks from the fork. The last command
-  must exit successfully.
+- [PR #170](https://github.com/gyoumi/structs.sh/pull/170) fast-forwarded
+  the fork's `dev` to `e55099ad`. The ancestry check below confirmed that
+  it includes #871 at `0f933fa0`. Run it again before staging in case the
+  upstream branch has changed. The last command must exit successfully.
 
   ```sh
   git fetch origin dev
@@ -96,10 +92,10 @@ merged into upstream's `dev` as it is.
 
 #### 1b. Security updates
 
-Bring the eight updates into the fork's `pnpm-lock.yaml` and `docs/uv.lock`.
-After step 4, check each upstream PR against the deployed commit before
-closing it. The npm lockfile has been replaced, but the Python lockfile
-still exists.
+The fork's lockfiles match the eight versions in the table above. After
+step 4, compare each upstream PR's latest version with the deployed commit
+before closing it. Check the client packages in `pnpm-lock.yaml` because
+the fork replaced npm with pnpm.
 
 #### 1c. Snapshots (#857, #860)
 
