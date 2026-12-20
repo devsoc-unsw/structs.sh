@@ -3,14 +3,14 @@
 The first upstream staging build should let a student open Graphs from the
 new homepage, edit a graph, share it, then open the debugger and step
 through C in the browser. Use the fork's existing UI and debugger for the
-whole release. The graph editor is the missing visualiser.
+whole release.
 
 The fork's `dev` already contains the [UI overhaul](https://github.com/gyoumi/structs.sh/pull/10)
 and the [browser debugger](https://github.com/gyoumi/structs.sh/pull/35).
 The [upstream graph PR](https://github.com/devsoc-unsw/structs.sh/pull/871)
 grew from the older UI. [PR #169](https://github.com/gyoumi/structs.sh/pull/169)
-adapted it to the fork. A direct
-merge of #871 into upstream's `dev` would start the old deployment workflow.
+adapted it to the fork and [PR #170](https://github.com/gyoumi/structs.sh/pull/170)
+merged it into the fork's `dev`.
 
 This is the delivery plan for [graphs part 1](graphs.md#part-1-get-it-merged).
 It ends with the [move through staging](move-to-upstream.md#3-staging).
@@ -69,9 +69,8 @@ styling.
 
 ### 1. Import #871 and make the editor reachable
 
-- Check that the reviewed `graphs` head includes the import merge
-  `1c77947d` and the latest #871 head. Repeat the [ancestry checks](move-to-upstream.md#1a-graphs)
-  after promoting the editor to the fork's `dev`.
+- Check that the release candidate includes the import merge
+  `1c77947d` and the latest #871 head. Follow the [ancestry checks](move-to-upstream.md#1a-graphs).
 - For the six [known conflicts](graphs.md#1a-merge-and-register), keep the
   fork's ignore rules, deleted TopicCard and linked list implementation.
   Add Graphs alongside the existing enum and factory entries. Check the
@@ -175,14 +174,15 @@ the original drawing.
 | 390 x 844 | Stage and transport first, operations next, code last. Both inputs are usable, the graph clears the right zoom column and running an operation brings the drawing into view. |
 
 **Review when** the worked example passes in Playwright and the visual
-comparisons have been checked. Follow the [merge and ancestry checks](move-to-upstream.md#1a-graphs)
-when promoting `graphs` into the fork's `dev`.
+comparisons have been checked. Repeat the [ancestry checks](move-to-upstream.md#1a-graphs)
+before staging.
 
 ## Ship the UI, graph editor and browser debugger together
 
-Prepare the [other upstream work](move-to-upstream.md#1-the-fork-has-everything)
-while the editor is being built. Keep the two repositories separate until
-the combined candidate passes.
+The fork's release image passed the [release checks](../e2e/README.md#release-client)
+in [PR #172](https://github.com/gyoumi/structs.sh/pull/172). Check
+[upstream readiness](move-to-upstream.md#2-upstream-is-ready) and repeat
+the release checks on the candidate selected for staging.
 
 1. **Fork release build.** Build the actual client image with CRUMBS
    hidden. Test the landing page's default selection, hero links, every

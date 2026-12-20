@@ -5,7 +5,8 @@ what comes next, and what it waits on. [`roadmap.md`](roadmap.md) is the
 product plan: the stages from the debugger rewrite to accounts and
 leaderboards. This page is the work list underneath it.
 
-Statuses are as of 18 December 2026. Change this page when a workstream
+The move status was updated on 20 December 2026. Other statuses are from
+18 December. Change this page when a workstream
 starts, finishes a checkpoint or changes order.
 
 ## At a glance
@@ -23,12 +24,12 @@ starts, finishes a checkpoint or changes order.
 | [Share links](#share-links) | This page | Links open the finished structure, including graphs | Optional replay comes later |
 | [Monitoring](#monitoring) | This page | Removed with the GDB debugger | Pyroscope in the game server, Faro in the client |
 | [Dependencies and front-end fixes](#dependencies-and-front-end-fixes) | This page | Not started | Renovate config |
-| [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | Upstream's `dev` is inside the fork's. Snapshot PRs closed | Integrate security updates and hide CRUMBS (step 1) |
+| [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | Release changes merged into the fork and remaining branches reviewed | Check upstream settings and deployment readiness (step 2) |
 
 ## Order
 
 ```
-Now      Upstream's open work into the fork · Rewrite spec 0f and 0g · Bombadil checkpoint 1 · Renovate config
+Now      Upstream preparation · Rewrite spec 0f and 0g · Bombadil checkpoint 1 · Renovate config
   │
 Soon     The move to the main repo, through staging to production
   │
@@ -56,7 +57,7 @@ What decides the order:
 - **Graphs part 2 waits for part 1.** Dijkstra needs a priority queue that
   keeps a vertex with each distance. The existing Rust heap stores integers.
 - **The move waits for a production-ready fork.** Account for the remaining
-  upstream work, hide CRUMBS and test the release on staging. New work
+  upstream work and test the release on staging. New work
   starts upstream after the move.
 
 ## Graphs
@@ -282,6 +283,13 @@ game server's.
    version comment, which `check:workflows` already enforces in CI, so a
    bump changes the SHA and the comment together. Work each PR with the
    `bot-pr` skill.
+
+   Track upstream [#826](https://github.com/devsoc-unsw/structs.sh/pull/826)
+   and [#827](https://github.com/devsoc-unsw/structs.sh/pull/827) here.
+   The fork requests `@pigment-css/react` at `^0.0.29` and
+   `@pigment-css/vite-plugin` at `^0.0.30`. Both updates target
+   `^0.0.31`. Check the debugger in a Windows production build when
+   testing them, including the theme imports in [Vite](../client/vite.config.ts).
 2. **Major upgrades**, one PR each, after the screenshot baselines:
    - zustand 4 to 5. Version 5 drops the default export that
      `onboardingStore.ts` and `toastStateStore.ts` import as `create`.
@@ -307,11 +315,12 @@ too.
 
 ## Moving to the main repo
 
-All work since September is in the fork, `gyoumi/structs.sh`. The move pushes
-the fork's `dev` to upstream as a fast-forward, staging first and then
-production, then moves new work, open branches and issues upstream. First,
-bring in the outstanding security updates and hide CRUMBS in the release
-build. The linked list snapshot PRs (upstream #857 and #860)
+The move pushes the fork's `dev` to upstream as a fast-forward, staging
+first and then production. [PR #171](https://github.com/gyoumi/structs.sh/pull/171)
+integrated the security updates and [PR #172](https://github.com/gyoumi/structs.sh/pull/172)
+hid CRUMBS in the release build. The [branch inventory](move-to-upstream.md#1e-review-the-remaining-work)
+records which PRs the fork supersedes and which work stays on separate
+branches. The linked list snapshot PRs (upstream #857 and #860)
 were closed in favour of client-side sharing. Serving the wasm debugger
 in production and removing the GDB server finishes stage 0 of
 [`roadmap.md`](roadmap.md).
