@@ -15,29 +15,39 @@ server = AsyncServer(async_mode="asgi", cors_allowed_origins="*")
 
 class User:
     async def init(self, src_code: str):
+        self.temp_dir = TemporaryDirectory(prefix="debugger-")
         try:
-            self.temp_dir = TemporaryDirectory(prefix="debugger-")
             self.workspace = self.temp_dir.name
-            f = await tempFile(suffix=".c", delete=False, dir=self.workspace)
-            await f.write(src_code.encode())
-            await f.close()
-            self.src = f.name
+            s = await tempFile(suffix=".c", delete=False, dir=self.workspace)
+            await s.write(src_code.encode())
+            await s.close()
+            self.src = s.name
+
             e = await tempFile(delete=False, dir=self.workspace)
             await e.close()
             self.exe = e.name
+
             await c_compile(self.src, self.exe)
-        except:
-            self.temp_dir.cleanup()
+
+            self.dbg = Debugger()
+            await self.dbg.init(self.exe)
+
+            # Legacy
+            self.seen = set()
+
+        except BaseException:
+            try:
+                if hasattr(self, "dbg"):
+                    await self.dbg.deinit()
+            finally:
+                self.temp_dir.cleanup()
             raise
 
-        self.dbg = Debugger()
-        await self.dbg.init(self.exe)
-
-        self.seen = set()  # legacy
-
     async def deinit(self):
-        await self.dbg.deinit()
-        self.temp_dir.cleanup()
+        try:
+            await self.dbg.deinit()
+        finally:
+            self.temp_dir.cleanup()
 
 user = dict[str, User]()
 
@@ -76,6 +86,9 @@ async def mainDebug(sid: str, code: str) -> None:
         info(f"[{sid}] compile error")
         await server.emit("compileError", e.stderr, to=sid)
         return
+    except BaseException:
+        del user[sid]
+        raise
 
     dbg = user[sid].dbg
 
