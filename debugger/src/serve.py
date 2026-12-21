@@ -2,8 +2,8 @@ import logging
 from asyncio import gather
 from logging import error, info
 
-from aiofiles.os import unlink
 from aiofiles.tempfile import NamedTemporaryFile as tempFile
+from tempfile import TemporaryDirectory
 from socketio import ASGIApp, AsyncServer
 from uvicorn import run
 
@@ -15,19 +15,19 @@ server = AsyncServer(async_mode="asgi", cors_allowed_origins="*")
 
 class User:
     async def init(self, src_code: str):
-        f = await tempFile(suffix=".c", delete=False)
-        await f.write(src_code.encode())
-        await f.close()
-        self.src = f.name
-
-        e = await tempFile(delete=False)
-        await e.close()
-        self.exe = e.name
-
         try:
+            self.temp_dir = TemporaryDirectory(prefix="debugger-")
+            self.workspace = self.temp_dir.name
+            f = await tempFile(suffix=".c", delete=False, dir=self.workspace)
+            await f.write(src_code.encode())
+            await f.close()
+            self.src = f.name
+            e = await tempFile(delete=False, dir=self.workspace)
+            await e.close()
+            self.exe = e.name
             await c_compile(self.src, self.exe)
-        except CompileError:
-            await gather(unlink(self.src), unlink(self.exe))
+        except:
+            self.temp_dir.cleanup()
             raise
 
         self.dbg = Debugger()
@@ -36,8 +36,8 @@ class User:
         self.seen = set()  # legacy
 
     async def deinit(self):
-        await gather(self.dbg.deinit(), unlink(self.src), unlink(self.exe))
-
+        await self.dbg.deinit()
+        self.temp_dir.cleanup()
 
 user = dict[str, User]()
 
