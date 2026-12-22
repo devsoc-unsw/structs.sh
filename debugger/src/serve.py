@@ -15,7 +15,8 @@ server = AsyncServer(async_mode="asgi", cors_allowed_origins="*")
 
 class User:
     async def init(self, src_code: str):
-        self.temp_dir = TemporaryDirectory(prefix="debugger-")
+        # create temporary isolated directory for the session.
+        self.temp_dir = TemporaryDirectory(prefix="debugger-", dir="/var/lib/nsjail-work")
         try:
             self.workspace = self.temp_dir.name
             s = await tempFile(suffix=".c", delete=False, dir=self.workspace)

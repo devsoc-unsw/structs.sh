@@ -1,6 +1,7 @@
 import os
 import logging
 
+from pathlib import Path
 from asyncio import (
     Event,
     Semaphore,
@@ -14,6 +15,7 @@ from contextlib import suppress
 from pathlib import Path
 from termios import ECHO, TCSADRAIN, tcgetattr, tcsetattr
 from typing import Callable, Coroutine, assert_never
+
 
 from . import mi_parser as mi
 from .tributary import Tributary
@@ -42,11 +44,21 @@ class BaseDebugger:
     async def init(self, executable_path: str) -> None:
         self.fd_master, self.fd_slave = os.openpty()
         _disable_echo(self.fd_slave)
+
+        workspace = Path(executable_path).parent
+        jailed_exe = f"/work/{Path(executable_path).name}"
+        nsjail_config = Path(__file__).resolve().parents[2] / "nsjail_gdb.cfg"
+
         self.process = await create_subprocess_exec(
             # "nsjail",
             # "--config",
             # Path(__file__).parent.parent.parent / "nsjail_gdb.cfg",
             # "--",
+            "/usr/local/bin/nsjail",
+            "--config", str(nsjail_config),
+            "--chroot", "/opt/nsjail/rootfs",
+            "--bindmount", f"{workspace}:/work",
+            "--",
             "/usr/bin/gdb",
             "--interpreter=mi4",
             "--quiet",
@@ -54,8 +66,8 @@ class BaseDebugger:
             "-nh",
             "--tty",
             os.ttyname(self.fd_slave),
-            "--args",
-            str(executable_path),
+            "--args", jailed_exe,
+            # str(executable_path),
             # use pipes so Process.stdin and Process.stdout are not None
             # https://docs.python.org/3/library/asyncio-subprocess.html#asyncio.subprocess.Process.stdin
             stdin=PIPE,
@@ -130,7 +142,7 @@ class BaseDebugger:
             #logging.error("RAW GDB LINE: %r", line)
             if line == b"(gdb) ":
                 continue
-            
+
             for resp in mi.MIParser(line).parse():
                 match resp:
                     case mi.Result(token=t, kind=k, results=r):
