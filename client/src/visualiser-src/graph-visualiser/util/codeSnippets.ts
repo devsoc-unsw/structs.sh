@@ -5,12 +5,13 @@ export const insertCodeSnippet = `void GraphInsertVertex(Graph g, Vertex v) {
     g->nV++;
 }`;
 
+// loops to maxV (the size of g->edges), not nV, because vertex numbers can have gaps
 // line 2 = mark the target red
 // line 3 = fade out its incident edges
 // line 5 = fade out the vertex
 // line 7 = relayout what's left
 export const deleteCodeSnippet = `void GraphRemoveVertex(Graph g, Vertex v) {
-    for (Vertex w = 0; w < g->nV; w++) {
+    for (Vertex w = 0; w < g->maxV; w++) {
         GraphRemoveEdge(g, v, w);
     }
     freeAdjList(g->edges[v]);

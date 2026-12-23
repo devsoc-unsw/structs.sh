@@ -180,6 +180,11 @@ class VisualiserController {
     ) {
       return 'Values must be between 0 and 99';
     }
+    // past this, different numbers round to the same vertex
+    const vertexIndex = expectedArgs.indexOf('vertex');
+    if (vertexIndex !== -1 && !Number.isSafeInteger(Number(args[vertexIndex]))) {
+      return 'Vertex number is too large';
+    }
     return '';
   }
 
