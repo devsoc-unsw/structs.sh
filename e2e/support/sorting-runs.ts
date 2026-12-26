@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { SortingDrawing, type SortingStep } from './sorting-drawing';
+import { SortingDrawing } from './sorting-drawing';
 import type { DescribedView } from './sorting-view';
 import { StagePlayback } from './stage-playback';
 import { operationLabels } from './topics';
@@ -89,18 +89,6 @@ export class SortingPage {
         intervals: [100],
       })
       .toEqual({ ...end, values, drawing });
-  }
-
-  /**
-   * From the end of a run, presses Back to the start, waits for `Step 0 of M`, then steps to the end with
-   * `SortingDrawing.stepToTheEnd`. A run that shows "No steps yet" has nothing to step through: [].
-   */
-  async stepFromTheStart(context: string, options: { views?: boolean } = {}): Promise<SortingStep[]> {
-    const at = await this.playback.position(context);
-    if (!at) return [];
-    await this.visualiser.transport.rewindWhereShown(context);
-    await this.playback.expectState({ button: 'Play', step: `Step 0 of ${at.of}` }, `${context}: Back to the start`);
-    return this.drawing.stepToTheEnd(`${context}: Back to the start, then Next step to the end`, options);
   }
 
   /**

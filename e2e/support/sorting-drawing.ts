@@ -80,7 +80,7 @@ function recordSortingStep(view: SortingView, { views }: { views: boolean }): { 
  * on screen. A step works on a bar it lit (any colour but plain, bar or number) or moved within the drawing (a
  * camera pan alone moves nothing), and on every visible pointer.
  */
-function sortingOffScreen({ roles, shapes, before, after, visible }: StepWork<SortingView>): string[] {
+export function sortingOffScreen({ roles, shapes, before, after, visible }: StepWork<SortingView>): string[] {
   const { sortingPaintShows: shows } = window as unknown as InPage;
   const offScreen: string[] = [];
   shapes.forEach((shape, index) => {

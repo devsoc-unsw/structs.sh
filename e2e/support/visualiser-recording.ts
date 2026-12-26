@@ -3,8 +3,8 @@ import { describeGraph, readGraph } from './graph-view';
 import { describeList, type ListView } from './list-notation';
 import { LIST_ROLES, READ_LIST_SOURCE } from './list-view';
 import { LIST_SHAPES } from './list-drawing';
-import { SORTING_SHAPES } from './sorting-drawing';
-import { describeView, READ_VIEW_SOURCE, ROLE_OF, type SortingView } from './sorting-view';
+import { SORTING_SHAPES, sortingOffScreen } from './sorting-drawing';
+import { describeView, paintShows, READ_VIEW_SOURCE, ROLE_OF, type SortingView } from './sorting-view';
 import { stepToTheEnd, type DrawingReader } from './step-loop';
 import { describeTreeView, type TreeView } from './tree-notation';
 import { READ_TREE_SOURCE } from './tree-view';
@@ -63,13 +63,17 @@ function readNarration(): string {
 /** The reader `stepToTheEnd` runs at each step: the topic's drawing and the narration line, kept whole. */
 const recordingReader = (topic: VisualiserTopic): DrawingReader => {
   const { source, roles, shapes } = READERS[topic];
+  const offScreenScript =
+    topic === 'sorting-algorithms'
+      ? [`window.sortingPaintShows = ${paintShows.toString()};`, `window.recordingOffScreen = ${sortingOffScreen.toString()};`]
+      : ['window.recordingOffScreen = () => [];'];
   return {
     script: [
       `window.recordingReadDrawing = ${source};`,
       `window.recordingReadNarration = ${readNarration.toString()};`,
       'window.recordingRead = (svg, roles) => ({ drawing: window.recordingReadDrawing(svg, roles), narration: window.recordingReadNarration() });',
       'window.recordingKeep = (view) => ({ view });',
-      'window.recordingOffScreen = () => [];',
+      ...offScreenScript,
     ].join('\n'),
     read: 'recordingRead',
     record: 'recordingKeep',
@@ -89,6 +93,9 @@ export const caseSegment = (c: VisualiserCase): string => {
   return c.data.length ? c.data.map(v => String(v).padStart(2, '0')).join('') : 'empty';
 };
 
+/** Whether `play` only records the run, or also enforces desktop sorting checks (visible readout and on-screen bounds). */
+export type PlaybackCheckMode = 'record' | 'desktop-sorting';
+
 /** Plays one case and reads it: the visualiser's narration, readout, marked line and drawing. */
 export class VisualiserRecording {
   private readonly visualiser: DetailedVisualiserPage;
@@ -97,9 +104,15 @@ export class VisualiserRecording {
     this.visualiser = new DetailedVisualiserPage(page);
   }
 
-  /** The readout's text, read even where a narrow screen hides it. */
-  private async readout(): Promise<string> {
+  /** The readout's text, read even where a narrow screen hides it unless `mode` requires visibility. */
+  private async readout(context: string, mode: PlaybackCheckMode): Promise<string> {
     const readout = this.visualiser.transport.toolbar.locator('xpath=..').getByText(/^\s*(No steps yet|Step \d+ of \d+)\s*$/);
+    if (mode === 'desktop-sorting') {
+      await expect(
+        readout,
+        `${context}: the playback should show a visible "Step N of M" or "No steps yet" readout (shown on screens wider than 1360px)`,
+      ).toBeVisible();
+    }
     return ((await readout.textContent()) ?? '').trim();
   }
 
@@ -112,12 +125,12 @@ export class VisualiserRecording {
   }
 
   /** What the page shows now, with the play button offered. */
-  private async now(topic: VisualiserTopic, context: string): Promise<ShownStep & { button: string }> {
+  private async now(topic: VisualiserTopic, context: string, mode: PlaybackCheckMode): Promise<ShownStep & { button: string }> {
     const { source, roles, notation } = READERS[topic];
     const view = await this.page.evaluate(`(${source})(document.querySelector('#visualiser-canvas'), ${JSON.stringify(roles)})`);
     return {
       button: (await this.visualiser.transport.playButton())?.name ?? '(no play button)',
-      readout: await this.readout(),
+      readout: await this.readout(context, mode),
       line: await this.line(context),
       narration: await this.visualiser.narration(),
       drawing: notation(view as never),
@@ -129,8 +142,8 @@ export class VisualiserRecording {
    * Play with "No steps yet", with the same reading twice in a row. A new run has started once the narration,
    * readout or play button differs from before Run, so the end of the run before can't pass for it.
    */
-  private async runToTheEnd(topic: VisualiserTopic, operation: VisualiserOperation, context: string): Promise<ShownStep> {
-    const { button: _button, ...before } = await this.now(topic, context);
+  private async runToTheEnd(topic: VisualiserTopic, operation: VisualiserOperation, context: string, mode: PlaybackCheckMode): Promise<ShownStep> {
+    const { button: _button, ...before } = await this.now(topic, context, mode);
     await this.visualiser.run(operation.command, ...operation.args);
     let started = false;
     let previous = '';
@@ -138,7 +151,7 @@ export class VisualiserRecording {
     await expect
       .poll(
         async () => {
-          const { button, ...shown } = await this.now(topic, context);
+          const { button, ...shown } = await this.now(topic, context, mode);
           const playing = `${button} at "${shown.readout}"`;
           started ||= button === 'Pause' || JSON.stringify(shown) !== JSON.stringify(before);
           if (!started) return `not started: still ${playing}, narration "${shown.narration}"`;
@@ -162,19 +175,42 @@ export class VisualiserRecording {
    * then presses Back to the start and Next step to the end with `stepToTheEnd` (step-loop.ts), which checks each
    * step settles, the readout reads `Step N of M` and the code panel marks one line (or none) that holds still.
    */
-  async play(c: VisualiserCase, context: string): Promise<PlayedRun> {
+  async play(c: VisualiserCase, context: string, mode: PlaybackCheckMode = 'record'): Promise<PlayedRun> {
     await this.visualiser.open(c.topic, caseSegment(c));
     await this.visualiser.transport.setSpeed(5);
     let ended: ShownStep | null = null;
-    for (const operation of [...c.before, c.operation]) ended = await this.runToTheEnd(c.topic, operation, context);
+    for (const operation of [...c.before, c.operation]) ended = await this.runToTheEnd(c.topic, operation, context, mode);
     if (!ended) throw new Error(`${context}: the case runs no operation`);
+    if (mode === 'desktop-sorting') {
+      expect(
+        (await this.visualiser.values()).join(' '),
+        `${context}, once Run played to its end: visible integer labels on screen (visualiser.values()) should match the ended drawing left to right`,
+      ).toBe(ended.drawing.top);
+    }
     const total = /^Step \d+ of (\d+)$/.exec(ended.readout)?.[1];
     if (!total) return { ended, steps: [] };
     await this.visualiser.transport.rewindWhereShown(context);
     await expect
-      .poll(async () => `${(await this.visualiser.transport.playButton())?.name} at "${await this.readout()}"`, { message: `${context}: Back to the start should show Step 0, paused` })
+      .poll(async () => `${(await this.visualiser.transport.playButton())?.name} at "${await this.readout(`${context}, Back to the start`, mode)}"`, { message: `${context}: Back to the start should show Step 0, paused` })
       .toBe(`Play at "Step 0 of ${total}"`);
     const stepped = await stepToTheEnd<{ view: { drawing: unknown; narration: string } }>(this.page, `${context}, Back to the start, then Next step to the end`, recordingReader(c.topic), { codePanel: 'either' });
+    if (mode === 'desktop-sorting') {
+      expect(
+        await this.readout(`${context}, after stepping to the end`, mode),
+        `${context}, after stepping to the end: the visible step readout should show Step ${total} of ${total}`,
+      ).toBe(`Step ${total} of ${total}`);
+      expect(
+        (await this.visualiser.values()).join(' '),
+        `${context}, after stepping to the end: visible integer labels on screen (visualiser.values()) should match the ended drawing left to right`,
+      ).toBe(ended.drawing.top);
+      if (c.topic === 'sorting-algorithms') {
+        const offScreen = stepped.flatMap((step) => step.offScreen.map((what) => `step ${step.step}: ${what}`));
+        expect(
+          offScreen.length > 40 ? [...offScreen.slice(0, 40), `... and ${offScreen.length - 40} more`] : offScreen,
+          `${context}, Back to the start, then Next step to the end: after every step, the bars it lit or moved and the pointers should be wholly on screen inside the stage; received each one that wasn't`,
+        ).toEqual([]);
+      }
+    }
     const { notation } = READERS[c.topic];
     const steps = stepped.map(({ step, line, view }) => ({ readout: `Step ${step} of ${total}`, line: line || null, narration: view.narration, drawing: notation(view.drawing as never) }));
     return { ended, steps };

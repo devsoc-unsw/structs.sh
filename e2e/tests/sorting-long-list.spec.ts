@@ -4,16 +4,14 @@ import type { SortingStep } from '../support/sorting-drawing';
 import { describeRun, SORTS, SortingPage, sortingRecording } from '../support/sorting-runs';
 
 /**
- * Each sort on a 30-value list, more than New ever draws, stepped one step at a time from the start to
- * the end. On a desktop the code line after every step is compared with the recording in
- * e2e/fixtures/sorting-runs/every-input.json ("long"), and on a desktop and a phone the bars each step
- * works on (lit, or moved within the drawing) and the pointers must be wholly on screen, inside the stage, after every step.
- * Because a pointer that isn't drawn can't be off screen, the pointers drawn at each step are pinned too: quick
- * sort draws `i` and `j` at every step but the last, and no other sort draws a pointer. And because a bar that
- * isn't drawn isn't checked either, all 30 bars must be drawn after every step, each value once, each with its own
- * number where today's build puts it (centred under the bar, in its place and row) and the height of its value.
- * Which bars each step lights is pinned on short inputs, not here. Read from today's build.
- * A run takes 300 to 1044 steps, so each test has ten minutes.
+ * Each sort on a 30-value list, more than New ever draws:
+ * - On a 1440x900 desktop, interrupting an active long sort with Back to the start pauses at Step 0 (full
+ *   step-by-step desktop coverage of the same 5 runs—code lines, drawings, pointers, bar placement, visible
+ *   readouts, and on-screen bounds—lives in visualiser-parity.spec.ts).
+ * - On a 390x844 phone, stepped one step at a time from the start to the end: the bars each step works on
+ *   (lit, or moved within the drawing) and the pointers must be wholly on screen, inside the stage, after
+ *   every step, and all 30 bars must be drawn with their numbers and heights. A phone run takes 300 to 1044
+ *   steps, so that block has ten minutes per test.
  */
 
 const recording = sortingRecording();
@@ -76,8 +74,6 @@ const pointerMessage = (ctx: string, sort: string) =>
   `${ctx}, Back to the start, then Next step to the end: the pointers drawn after each step, as runs of steps (${sort === 'quick' ? 'i and j at every step but the last, so a pointer that stops being drawn shows here' : 'this sort draws no pointers'})`;
 
 test.describe('sorting a 30-value list', () => {
-  test.describe.configure({ timeout: 600_000 });
-
   test.describe('on a 1440x900 desktop', () => {
     test.use({ viewport: WIDE });
 
@@ -85,27 +81,27 @@ test.describe('sorting a 30-value list', () => {
       const recorded = recording.runs[sort].long;
       const ctx = describeRun(sort, LONG, ' (30 values) at 1440x900, 5×');
 
-      test(`${sort} sort ends sorted in ${recorded.steps} steps, marks the recorded code line after each, draws today's pointers and all 30 bars, and keeps the work on screen`, async ({ page, visualiser }) => {
+      test(`${sort} sort can be interrupted mid-run with Back to the start, pauses at Step 0 of ${recorded.steps}, and steps forward`, async ({ page, visualiser }) => {
         const sorting = new SortingPage(page, visualiser);
         await sorting.open(LONG);
-        await sorting.runSortFromTheStart(sort, recorded.steps, ctx);
-        const steps = await sorting.drawing.stepToTheEnd(`${ctx}, Back to the start, then Next step to the end`, { views: false });
-        expect(
-          steps.map((step) => step.line),
-          `${ctx}, Back to the start, then Next step ${recorded.steps} times: the code line marked after each step (1-based; null is no line)`,
-        ).toEqual(recorded.lines);
-        expect(pointerRuns(steps), pointerMessage(ctx, sort)).toEqual(expectedPointers(sort, recorded.steps));
-        expect(barFaults(steps, LONG), barMessage(ctx)).toEqual([]);
-        expect(
-          offScreenSteps(steps),
-          `${ctx}, Back to the start, then Next step to the end: after every step, the bars it lit or moved and the pointers should be wholly on screen inside the stage; received each one that wasn't`,
-        ).toEqual([]);
-        await sorting.expectEnded(recorded.steps, recorded.end, `${ctx}, stepped to the last step: the values should be in order`);
+        await sorting.runSort(sort, ctx);
+        await expect
+          .poll(async () => (await visualiser.transport.playButton())?.name, {
+            message: `${ctx}, after pressing Run: the long sort should be actively playing (Pause offered) before interrupting with Back to the start`,
+          })
+          .toBe('Pause');
+        await visualiser.transport.rewindWhereShown(`${ctx}, while playing`);
+        await sorting.playback.expectState(
+          { button: 'Play', step: `Step 0 of ${recorded.steps}` },
+          `${ctx}, interrupted mid-run with Back to the start`,
+        );
+        await sorting.playback.stepOnce(`${ctx}, after interrupting mid-run and rewinding to Step 0`);
       });
     }
   });
 
   test.describe('on a 390x844 phone', () => {
+    test.describe.configure({ timeout: 600_000 });
     test.use(PHONE);
 
     for (const sort of SORTS) {

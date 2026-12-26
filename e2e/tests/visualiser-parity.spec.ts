@@ -42,7 +42,11 @@ test.describe('every visualiser case replays as recorded', () => {
       const recording = recordingOf<VisualiserCase, PlayedRun>(c.topic, c.name, ctx);
       expect(played(recording.case), `${ctx}: the recording should play this case as visualiser-cases.ts lists it now (which specs it comes from may change)`).toEqual(played(c));
       test.setTimeout(timeoutFor(recording.played.steps.length));
-      compare(recording.played, await new VisualiserRecording(page).play(c, ctx), ctx);
+      compare(
+        recording.played,
+        await new VisualiserRecording(page).play(c, ctx, c.topic === 'sorting-algorithms' ? 'desktop-sorting' : 'record'),
+        ctx,
+      );
     });
   }
 });

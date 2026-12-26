@@ -80,13 +80,14 @@ const FULL_7 = [50, 30, 20, 40, 70, 60, 80];
 const sorting = casesOf('sorting-algorithms');
 
 /**
- * Every sort on every input of e2e/fixtures/sorting-runs/every-input.json, as sorting-every-input.spec.ts and (the
- * 30-value list) sorting-long-list.spec.ts run them. sorting-values.spec.ts sorts the mixed list with bubble too.
+ * Every sort on every input of e2e/fixtures/sorting-runs/every-input.json, replayed by visualiser-parity.spec.ts
+ * (the 30-value list is also exercised by sorting-long-list.spec.ts, and sorting-values.spec.ts sorts the mixed
+ * list with bubble too).
  */
 const EVERY_INPUT = Object.entries(sortingRecording().inputs).flatMap(([input, values]) =>
   SORTS.map((sort) =>
     sorting(`${sort}-${slug(input)}`, values, op(sort), [
-      'sorting-every-input',
+      'visualiser-parity',
       ...(input === 'long' ? ['sorting-long-list'] : []),
       ...(sort === 'bubble' && input === 'mixed' ? ['sorting-values'] : []),
     ]),
