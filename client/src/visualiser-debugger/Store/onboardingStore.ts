@@ -2,19 +2,11 @@
 import { ACTIONS, EventData, EVENTS, STATUS, Step } from 'react-joyride';
 import create from 'zustand';
 
-function logGroup(type: string, data: any) {
-  console.groupCollapsed(type);
-  console.log(data);
-  console.groupEnd();
-}
-
 const OPEN_ROOT_DIR_STEP = 7;
-
-export const OPEN_FILE_STEP = 9;
-
+const OPEN_FILE_STEP = 9;
 const PRESS_COMPILE_STEP = 11;
 
-const onboardingSteps: Step[] = [
+export const onboardingSteps: Step[] = [
   // step 1
   {
     content:
@@ -176,20 +168,45 @@ const onboardingSteps: Step[] = [
   },
 ];
 
-type WorkspaceState = 'open' | 'closed';
+type Tour = { status: 'idle' } | { status: 'running'; stepIndex: number };
+
+type TourEvent =
+  | { type: 'start' }
+  | { type: 'end' }
+  | { type: 'move'; from: number; direction: 1 | -1 }
+  | { type: 'openRoot' }
+  | { type: 'openFile' }
+  | { type: 'compile' };
+
+export function tourTransition(state: Tour, event: TourEvent): Tour {
+  const move = (from: number, direction = 1): Tour => {
+    if (state.status !== 'running' || state.stepIndex !== from) return state;
+    const stepIndex = Math.max(0, from + direction);
+    return stepIndex < onboardingSteps.length
+      ? { status: 'running', stepIndex }
+      : { status: 'idle' };
+  };
+  switch (event.type) {
+    case 'start':
+      return { status: 'running', stepIndex: 0 };
+    case 'end':
+      return { status: 'idle' };
+    case 'move':
+      return move(event.from, event.direction);
+    case 'openRoot':
+      return move(OPEN_ROOT_DIR_STEP);
+    case 'openFile':
+      return move(OPEN_FILE_STEP);
+    case 'compile':
+      return move(PRESS_COMPILE_STEP);
+    default:
+      return event satisfies never;
+  }
+}
 
 interface State {
-  run: boolean;
-  workspace: WorkspaceState;
-  stepIndex: number;
-  steps: Step[];
-  onboardingCurrFile: string;
-
-  setRun: (value: boolean) => void;
-  setWorkspace: (value: WorkspaceState) => void;
-  setStepIndex: (index: number) => void;
-  setSteps: (steps: Step[]) => void;
-  setOnboardingCurrFile: (file: string) => void;
+  tour: Tour;
+  dispatch: (event: TourEvent) => void;
 }
 
 const initialiseOnboarding = () => {
@@ -206,75 +223,25 @@ const initialiseOnboarding = () => {
 };
 
 export const onboardingStore = create<State>((set) => ({
-  run: initialiseOnboarding(),
-  workspace: 'closed',
-  stepIndex: 0,
-  steps: onboardingSteps,
-  onboardingCurrFile: '',
-
-  // Define actions to update the state
-  setRun: (value) => set({ run: value }),
-  setWorkspace: (value) => set({ workspace: value }),
-  setStepIndex: (index) => set({ stepIndex: index }),
-  setSteps: (steps) => set({ steps }),
-  setOnboardingCurrFile: (file: string) => set({ onboardingCurrFile: file }),
+  tour: initialiseOnboarding() ? { status: 'running', stepIndex: 0 } : { status: 'idle' },
+  dispatch: (event) => set((state) => ({ tour: tourTransition(state.tour, event) })),
 }));
 
-export const handleJoyrideCallback = (data: EventData) => {
-  const { action, index, status, type } = data;
-  if (([STATUS.FINISHED, STATUS.SKIPPED] as string[]).includes(status)) {
-    onboardingStore.getState().setRun(false);
-    onboardingStore.getState().setStepIndex(0);
-  } else if (([EVENTS.STEP_AFTER, EVENTS.TARGET_NOT_FOUND] as string[]).includes(type)) {
-    const nextStepIndex = index + (action === ACTIONS.PREV ? -1 : 1);
-    if (onboardingStore.getState().workspace === 'open' && index === OPEN_ROOT_DIR_STEP) {
-      onboardingStore.getState().setRun(false);
-      onboardingStore.getState().setWorkspace('closed');
-      onboardingStore.getState().setStepIndex(nextStepIndex);
-
-      setTimeout(() => {
-        onboardingStore.getState().setRun(true);
-      }, 400);
-    } else if (index === OPEN_FILE_STEP) {
-      onboardingStore.getState().setRun(false);
-      onboardingStore.getState().setWorkspace('closed');
-      onboardingStore.getState().setStepIndex(nextStepIndex);
-
-      setTimeout(() => {
-        onboardingStore.getState().setRun(true);
-      }, 400);
-    } else if (index === PRESS_COMPILE_STEP) {
-      onboardingStore.getState().setRun(false);
-      onboardingStore.getState().setWorkspace('closed');
-      onboardingStore.getState().setStepIndex(nextStepIndex);
-
-      setTimeout(() => {
-        onboardingStore.getState().setRun(true);
-      }, 400);
-    } else {
-      onboardingStore.getState().setWorkspace('closed');
-      onboardingStore.getState().setStepIndex(nextStepIndex);
-    }
-  }
-  logGroup(type === EVENTS.TOUR_STATUS ? `${type}:${status}` : type, data);
-};
-
-export const handleWorkspaceOpen = () => {
-  const state = onboardingStore.getState();
-  if (state.stepIndex === OPEN_ROOT_DIR_STEP) {
-    state.setRun(false);
-  }
-  state.setWorkspace(state.workspace === 'open' ? 'closed' : 'open');
-  if (state.stepIndex === OPEN_ROOT_DIR_STEP) {
-    state.setStepIndex(8);
+export const handleJoyrideCallback = ({ action, index, status, type }: EventData) => {
+  const { dispatch } = onboardingStore.getState();
+  if (status === STATUS.FINISHED || status === STATUS.SKIPPED) {
+    dispatch({ type: 'end' });
+  } else if (type === EVENTS.STEP_AFTER || type === EVENTS.TARGET_NOT_FOUND) {
+    dispatch({ type: 'move', from: index, direction: action === ACTIONS.PREV ? -1 : 1 });
   }
 };
 
-export const handleCompileClicked = () => {
-  if (onboardingStore.getState().stepIndex === PRESS_COMPILE_STEP) {
-    onboardingStore.getState().setRun(false);
-  }
-  if (onboardingStore.getState().stepIndex === PRESS_COMPILE_STEP) {
-    onboardingStore.getState().setStepIndex(12);
-  }
+/** During this task the root click means open, even if the tree is already expanded. */
+export const advanceRootPrompt = () => {
+  const { tour, dispatch } = onboardingStore.getState();
+  if (tour.status !== 'running' || tour.stepIndex !== OPEN_ROOT_DIR_STEP) return false;
+  dispatch({ type: 'openRoot' });
+  return true;
 };
+
+export const handleCompileClicked = () => onboardingStore.getState().dispatch({ type: 'compile' });

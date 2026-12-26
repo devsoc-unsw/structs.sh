@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@/test/setup';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useDebuggerStore } from '@/Services/debugger/debuggerStore';
 import { useCompilerStatusStore } from '@/Services/debugger/compilerStatusStore';
@@ -140,7 +140,7 @@ const timelinePosition = () => {
 const at = (index: number, fetched: number) => `state ${index} of ${fetched} fetched`;
 
 const renderInSessionAt = (index: number, fetched: number) => {
-  render(<Controls />);
+  render(<Controls showConsole={vi.fn()} />);
   act(() => {
     if (!fake.events) throw new Error('test setup: Controls never gave the debugger its events');
     fake.events.sessionStarted();
@@ -240,7 +240,7 @@ describe('step back (Undo icon)', () => {
 
 describe('play (PlayArrow icon)', () => {
   test('is disabled before a session starts and after it ends', () => {
-    render(<Controls />);
+    render(<Controls showConsole={vi.fn()} />);
     const playDisabled = () => playButtonShowingIconOrSpinner().disabled;
     expect(playDisabled(), 'no session started: Play disabled?').toBe(true);
     act(() => fake.events?.sessionStarted());
@@ -476,7 +476,7 @@ describe('slider and compiler status', () => {
   });
 
   test('"Loading compiler N%" shows while the compiler loads and goes once it is ready', () => {
-    render(<Controls />);
+    render(<Controls showConsole={vi.fn()} />);
     const { setStatus } = useCompilerStatusStore.getState();
     act(() => setStatus({ state: 'loading', done: 42, total: 100 }));
     const status = () => screen.queryByRole('status')?.textContent ?? null;

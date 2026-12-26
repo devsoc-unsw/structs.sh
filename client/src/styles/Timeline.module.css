@@ -64,3 +64,83 @@
 .SliderThumb:active {
   background-color: var(--primary-active);
 }
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.progress {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .timeline {
+    display: grid;
+    box-sizing: border-box;
+    grid-template-columns: auto repeat(3, 48px) minmax(0, 1fr) 48px;
+    gap: 0 8px;
+    padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+  }
+
+  .timeline > button {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+    font-weight: 600;
+  }
+
+  .timeline > button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  .timeline :global(.MuiSlider-root) {
+    width: auto;
+    margin: 0 12px;
+    height: 8px;
+    padding: 18px 0;
+  }
+
+  .timeline :global(.MuiSlider-mark),
+  .timeline :global(.MuiSlider-markLabel) {
+    display: none;
+  }
+
+  .timeline :global(.MuiSlider-root .MuiSlider-thumb) {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+  }
+
+  .progress {
+    display: block;
+    text-align: center;
+    font-size: 0.875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .compilerStatus {
+    order: 1;
+    grid-column: 1 / -1;
+    text-align: center;
+    line-height: 20px;
+  }
+}
+
+@media (max-width: 559px) {
+  .timeline {
+    grid-template-columns: 2fr repeat(3, 1fr);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .timeline :global(.MuiSlider-root) {
+    grid-column: 1 / -2;
+  }
+}

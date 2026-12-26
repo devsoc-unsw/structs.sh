@@ -10,7 +10,7 @@ describe('buildDebuggerEvents', () => {
     addToTimeline: vi.fn(),
     addTypeDeclaration: vi.fn(),
     appendConsoleChunks: vi.fn(),
-    updateCurrFocusedTab: vi.fn(),
+    showConsole: vi.fn(),
     setCompilerStatus: vi.fn(),
   };
   const events = buildDebuggerEvents(handlers);
@@ -82,9 +82,9 @@ describe('buildDebuggerEvents', () => {
       "compileError(['main.c:3: error: oops']): appendConsoleChunks calls"
     ).toHaveBeenCalledWith(['main.c:3: error: oops']);
     expect(
-      handlers.updateCurrFocusedTab,
-      "compileError(...): updateCurrFocusedTab calls ('2' is the console tab)"
-    ).toHaveBeenCalledWith('2');
+      handlers.showConsole,
+      'compileError should reveal diagnostics for main.c'
+    ).toHaveBeenCalledWith();
   });
 
   it('records the compiler’s loading status', () => {

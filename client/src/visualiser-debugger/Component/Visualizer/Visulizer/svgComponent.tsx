@@ -15,7 +15,7 @@ interface SvgComponentProps {
 const ScaleBar = ({ scalePercentage }: { scalePercentage: number }) => (
   <div
     style={{
-      position: 'fixed',
+      position: 'absolute',
       bottom: '10px',
       right: '15px',
       background: 'var(--bg-primary)',
@@ -241,9 +241,8 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
             </IconButton>
           </Tooltip>
         </div>
+        <ScaleBar scalePercentage={scalePercentage} />
       </div>
-
-      <ScaleBar scalePercentage={scalePercentage} />
     </div>
   );
 };

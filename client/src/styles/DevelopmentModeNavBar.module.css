@@ -20,6 +20,9 @@
   padding-right: 15px; /* Add some padding from the right edge */
 }
 
-.test {
-  background-color: red;
+@media (max-width: 860px) {
+  .navItemsContainer {
+    gap: 2px;
+    padding-right: 0;
+  }
 }

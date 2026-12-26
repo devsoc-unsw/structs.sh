@@ -87,6 +87,7 @@ const SliderComponent = ({
 
   return (
     <StyledSlider
+      aria-label="Debugger timeline"
       value={value}
       onChange={loading ? undefined : onChange}
       step={1}

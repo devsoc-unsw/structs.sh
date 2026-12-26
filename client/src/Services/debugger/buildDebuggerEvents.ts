@@ -11,7 +11,7 @@ export type DebuggerEventHandlers = {
   addToTimeline: (state: ProgramState) => void;
   addTypeDeclaration: (type: TypeDeclaration) => void;
   appendConsoleChunks: (chunks: string[]) => void;
-  updateCurrFocusedTab: (tab: string) => void;
+  showConsole: () => void;
   setCompilerStatus: (status: CompilerStatus) => void;
 };
 
@@ -22,7 +22,7 @@ export const buildDebuggerEvents = ({
   addToTimeline,
   addTypeDeclaration,
   appendConsoleChunks,
-  updateCurrFocusedTab,
+  showConsole,
   setCompilerStatus,
 }: DebuggerEventHandlers): DebuggerEvents => ({
   sessionStarted: () => {
@@ -58,6 +58,6 @@ export const buildDebuggerEvents = ({
 
   compileError: (errors: string[]) => {
     appendConsoleChunks([...errors]);
-    updateCurrFocusedTab('2');
+    showConsole();
   },
 });

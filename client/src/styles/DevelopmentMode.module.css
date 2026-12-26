@@ -114,3 +114,131 @@
   display: flex;
   align-items: center;
 }
+
+.paneNav,
+.fileName,
+.saveWarning {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  /* Toast is mounted beside the router, outside the debugger. */
+  body:has(.layout) {
+    --debugger-toast-top: 116px;
+  }
+
+  /* Leave the diagram's lock button reachable while a notification is shown. */
+  body:has(.visualiser[data-inactive='false']) {
+    --debugger-toast-right: 68px;
+  }
+
+  .layout {
+    height: 100dvh;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 48px auto minmax(0, 1fr) auto;
+    overflow: hidden;
+  }
+
+  .nav {
+    padding: 0 12px;
+  }
+
+  .nav button {
+    width: 40px;
+    height: 40px;
+  }
+
+  .paneNav {
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 6px 8px;
+    gap: 4px;
+    border-bottom: var(--border);
+  }
+
+  .paneNav button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 48px;
+    padding: 0;
+    background: transparent;
+    color: var(--slate-11);
+    border: 0;
+    border-radius: var(--rounding);
+    font: 600 0.8125rem/1.2 system-ui, sans-serif;
+    cursor: pointer;
+  }
+
+  .paneNav button[aria-pressed='true'] {
+    color: var(--violet-11);
+    background: var(--violet-4);
+  }
+
+  .paneNav button:focus-visible {
+    outline: 2px solid var(--primary);
+  }
+
+  /* Keep Ace and the diagram sized while hidden so switching panes
+     preserves scroll positions and the live debugging session. */
+  .files,
+  .editor,
+  .inspector,
+  .visualiser {
+    grid-area: 3 / 1;
+    overflow: auto;
+    border: 0;
+  }
+
+  .layout > [data-inactive='true'] {
+    visibility: hidden;
+  }
+
+  .files :global(.root-container) {
+    --file-action-size: 44px;
+    height: 44px;
+    border-bottom: var(--border);
+  }
+
+  .editor {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .fileName,
+  .saveWarning {
+    display: block;
+    padding: 6px 12px;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  .fileName {
+    font-family: monospace;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .saveWarning {
+    background: var(--violet-4);
+    font-weight: 600;
+  }
+
+  .timeline {
+    grid-column: 1;
+    padding: 0;
+    height: auto;
+  }
+}
+
+@media (min-width: 560px) and (max-width: 860px) {
+  .paneNav button {
+    min-height: 44px;
+    flex-direction: row;
+    gap: 8px;
+  }
+}
