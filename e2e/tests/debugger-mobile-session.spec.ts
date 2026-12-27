@@ -36,4 +36,27 @@ test.describe('phone debugger sessions', () => {
     await debuggerPage.startSession();
     await mobile.unlockDuringSessionNotification();
   });
+
+  test('tapping a control under the timeline value label presses that control', async ({ debuggerPage }) => {
+    const mobile = new MobileDebugger(debuggerPage);
+    await debuggerPage.openProgram('counter.c');
+    await debuggerPage.startSession();
+    for (let i = 0; i < 6; i++) await debuggerPage.stepForward();
+    await expect(mobile.timeline, 'six steps of counter.c should load timeline steps 0 to 5').toHaveAttribute('max', '5');
+
+    // Soft, so one run reports every control the label blocks.
+    const back = await mobile.tapUnderTimelineLabel(debuggerPage.stepBackButton, 'Step back', 5);
+    expect(back.jump, `${back.tap}: a slider jump must not land on 4, or it would look like Step back`).not.toBe(4);
+    await expect.soft(mobile.timeline,
+      `${back.tap}: Step back should go from step 5 to 4; step ${back.jump} is where a slider jump lands, so Step back was not pressed`,
+    ).toHaveValue('4');
+
+    await mobile.tapTimelineAt(2 / 5);
+    await expect(mobile.timeline, 'tapping the timeline itself 2/5 of the way along should still jump to step 2 of 5').toHaveValue('2');
+
+    const play = await mobile.tapUnderTimelineLabel(mobile.playButton, 'Play', 3);
+    await expect.poll(async () => Number(await mobile.timeline.getAttribute('max')), {
+      message: `${play.tap}: Play should load more steps, raising the timeline max above 5; an unchanged max means Play was not pressed`,
+    }).toBeGreaterThan(5);
+  });
 });

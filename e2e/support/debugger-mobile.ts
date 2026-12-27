@@ -1,7 +1,7 @@
 import { expect, type Locator } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { DebuggerPage } from './debugger-page';
-import { boxOf, expectNoHorizontalOverflow } from './page-fit';
+import { boxOf, expectNoHorizontalOverflow, showBox } from './page-fit';
 
 const panes = ['Files', 'Code', 'Variables', 'Diagram'] as const;
 type Pane = (typeof panes)[number];
@@ -24,6 +24,62 @@ export class MobileDebugger {
 
   get inspectTab() {
     return this.page.getByRole('tab', { name: 'Inspect', exact: true });
+  }
+
+  get playButton() {
+    return this.page.locator('.Onboarding-playButton');
+  }
+
+  get timeline() {
+    return this.page.getByRole('slider', { name: 'Debugger timeline', exact: true });
+  }
+
+  private get timelineRoot() {
+    return this.page.locator('.MuiSlider-root').filter({ has: this.timeline });
+  }
+
+  async tapTimelineAt(fraction: number) {
+    const { left, top, right, bottom } = await boxOf(this.timelineRoot, 'debugger timeline');
+    await this.page.touchscreen.tap(left + (right - left) * fraction, (top + bottom) / 2);
+  }
+
+  /**
+   * Moves the timeline to `step` with the keyboard, then taps the middle of the area where its open
+   * value label covers `control`. Returns a description of the tap and the step a slider jump there gives.
+   */
+  async tapUnderTimelineLabel(control: Locator, name: string, step: number) {
+    const context = `timeline at step ${step}, value label over ${name}`;
+    await this.timeline.press('Home');
+    // The label opens only on keyboard focus, so refocus in case the timeline was last focused by a tap.
+    await this.timeline.blur();
+    for (let i = 0; i < step; i++) await this.timeline.press('ArrowRight');
+    await expect(this.timeline, `${context}: Home then ArrowRight x${step} should reach the step`).toHaveValue(String(step));
+    const label = this.timelineRoot.locator('.MuiSlider-valueLabel');
+    await expect(label, `${context}: the focused timeline should show its value label`).toHaveClass(/MuiSlider-valueLabelOpen/);
+    await expect.poll(
+      () => this.timelineRoot.evaluate(root => root.getAnimations({ subtree: true }).length),
+      { message: `${context}: the thumb and label should stop moving` },
+    ).toBe(0);
+
+    const labelBox = await boxOf(label, context);
+    const controlBox = await boxOf(control, context);
+    const left = Math.max(labelBox.left, controlBox.left);
+    const right = Math.min(labelBox.right, controlBox.right);
+    const top = Math.max(labelBox.top, controlBox.top);
+    const bottom = Math.min(labelBox.bottom, controlBox.bottom);
+    expect(
+      Math.min(right - left, bottom - top),
+      `${context}: this test needs an overlap of at least 10px each way to tap; ` +
+        `label ${showBox(labelBox)}, ${name} ${showBox(controlBox)}`,
+    ).toBeGreaterThanOrEqual(10);
+
+    const x = (left + right) / 2;
+    const y = (top + bottom) / 2;
+    const track = await boxOf(this.timelineRoot, context);
+    const max = Number(await this.timeline.getAttribute('max'));
+    const jump = Math.round(((x - track.left) / (track.right - track.left)) * max);
+    await this.page.touchscreen.tap(x, y);
+    return { tap: `${context}, tapped at (${Math.round(x)}, ${Math.round(y)})`, jump };
   }
 
   private button(name: Pane) {
@@ -156,7 +212,7 @@ export class MobileDebugger {
 
     const controls = {
       compile: this.debuggerPage.compileButton,
-      play: this.page.locator('.Onboarding-playButton'),
+      play: this.playButton,
       back: this.debuggerPage.stepBackButton,
       forward: this.debuggerPage.stepForwardButton,
     };
