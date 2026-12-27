@@ -21,7 +21,7 @@ const Folder = ({ folder, depth, onOpenFile }: FolderParam) => {
   const expandFolder = () => {
     const keepOpen = depth === 0 && advanceRootPrompt();
     const expand = keepOpen || !isExpanded;
-    if (expand) setFocusDirPath(folder.path);
+    setFocusDirPath(folder.path);
     setExpanded(expand);
   };
 

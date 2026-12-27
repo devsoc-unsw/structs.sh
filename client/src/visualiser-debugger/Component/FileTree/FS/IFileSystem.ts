@@ -147,7 +147,7 @@ void printList(struct node *head) {
     printf("X\\n");
 }`,
           type: 'file',
-          parentPath: '2521_Tut02',
+          parentPath: 'root/2521_Tut02',
         },
         'list_length_recursive.c': {
           name: 'list_length_recursive.c',

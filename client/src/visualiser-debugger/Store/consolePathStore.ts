@@ -54,6 +54,11 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
       return;
     }
 
+    if (newDirName === '__proto__') {
+      appendConsoleChunks(`mkdir: cannot create directory ${newDirName}\n`);
+      return;
+    }
+
     if (!fileSystem.doesDirExists(currWorkingDir)) {
       appendConsoleChunks(`mkdir: ${newDirName}: No such file or directory\n`);
       return;
@@ -98,8 +103,7 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
     }
 
     const newPath = `${currWorkingDir}/${dirPath}`;
-    const getDir = fileSystem.getDirFromPath(newPath);
-    if (getDir && (getDir.type !== 'dir' || getDir.name === '/root')) {
+    if (fileSystem.getFileFromPath(newPath)) {
       appendConsoleChunks(`cd: ${dirPath}: Not a directory\n`);
       return;
     }
@@ -149,6 +153,10 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
       return;
     }
     files.forEach((file) => {
+      if (file === '__proto__') {
+        appendConsoleChunks(`Unable to create file: '__proto__' is not allowed.\n`);
+        return;
+      }
       const newFile: IFileFileNode = {
         name: file,
         path: `${currWorkingDir}/${file}`,
@@ -168,12 +176,11 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
     // Check if file exists
     const fileToBeDeleted = fileSystem.getFileFromPath(filePath);
     if (!fileToBeDeleted) {
-      appendConsoleChunks(`rm: ${fileName}: No such file exists\n`);
-      return;
-    }
-
-    if (fileToBeDeleted.type !== 'file') {
-      appendConsoleChunks(`rm: ${fileName}: is not a file\n`);
+      if (fileSystem.getDirFromPath(filePath)) {
+        appendConsoleChunks(`rm: ${fileName}: is not a file\n`);
+      } else {
+        appendConsoleChunks(`rm: ${fileName}: No such file exists\n`);
+      }
       return;
     }
 

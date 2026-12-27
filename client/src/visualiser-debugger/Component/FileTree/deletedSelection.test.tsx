@@ -187,14 +187,14 @@ describe('the file pane after a Delete', () => {
     expect(stored(), 'then Delete + confirm: stored items').toBe(list(all));
   });
 
-  test('unchanged: an open file wins over a folder picked later for Delete', () => {
+  test('expanding a folder after opening a file selects that folder for Delete', () => {
     showPaneAndEditor(tree);
     clickRows('root', 'work', 'a.c', 'work', 'work');
     deleteAndConfirm();
     expect(
       stored(),
       'opened root/work/a.c, then collapsed and expanded work, Delete + confirm: stored items'
-    ).toBe(list(withoutA));
+    ).toBe('root/keep.c');
   });
 });
 
@@ -258,13 +258,15 @@ describe('the editor when its file is gone', () => {
     }
   );
 
-  test('unchanged: with no file open, typing goes into the root folder', async () => {
+  test('with no file open, the editor is read-only and typing leaves the root folder without data', async () => {
     const editor = showPaneAndEditor(tree);
+    expect(editor.getReadOnly(), 'nothing selected at load: editor readOnly').toBe(true);
     typeInto(editor, 'x');
     await act(endOfTask);
+    expect(editor.getValue(), 'nothing selected at load, typed "x": editor text').toBe('');
     expect(
-      (storedTree() as unknown as { data?: string }).data,
-      'nothing selected at load, typed "x": stored root folder data'
-    ).toBe('x');
+      'data' in storedTree(),
+      'nothing selected at load, typed "x": stored root folder has a "data" property'
+    ).toBe(false);
   });
 });

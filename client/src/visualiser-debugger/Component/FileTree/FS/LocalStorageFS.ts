@@ -1,15 +1,23 @@
 import { IFileDirNode, IFileFileNode, IFileSystem, INITIAL_LOCAL_STORAGE_FS } from './IFileSystem';
 import { useSaveStatusStore } from '../../../Store/saveStatusStore';
 
+const isValidEntryName = (name: string): boolean =>
+  name.length > 0 && !name.includes('/') && name !== '__proto__';
+
 /**
  * Makes every item in the tree reachable by its path. Older versions stored wrong `path` and `parentPath` fields,
- * and allowed names no path can reach: `src/a.c` means a.c in src, and an item with no name means its folder.
+ * saved stray `data` onto folders when no file was open, and allowed names no path can reach: `src/a.c` means a.c
+ * in src, and an item with no name means its folder.
  */
 const repairPaths = (dir: IFileDirNode): void => {
+  if (Object.hasOwn(dir, 'data')) {
+    delete (dir as unknown as Record<string, unknown>).data;
+  }
   Object.entries(dir.children).forEach(([oldName, child]) => {
     let name = oldName.replaceAll('/', '_') || 'unnamed';
+    if (name === '__proto__') name = `_${name}`;
     if (name !== oldName) {
-      while (name in dir.children) name = `_${name}`;
+      while (Object.hasOwn(dir.children, name) || name === '__proto__') name = `_${name}`;
       delete dir.children[oldName];
       dir.children[name] = child;
     }
@@ -42,10 +50,11 @@ export class LocalStorageFS implements IFileSystem {
   }
 
   addFile(file: IFileFileNode): boolean {
+    if (!isValidEntryName(file.name)) return false;
     const dir = this.getDirFromPath(file.parentPath);
     if (!dir) return false;
 
-    if (dir.children[file.name] !== undefined) {
+    if (Object.hasOwn(dir.children, file.name)) {
       return false;
     }
     dir.children[file.name] = file;
@@ -54,11 +63,11 @@ export class LocalStorageFS implements IFileSystem {
   }
 
   addDir(dir: IFileDirNode): boolean {
-    if (!dir.parentPath) return false;
+    if (!dir.parentPath || !isValidEntryName(dir.name)) return false;
     const parentDir = this.getDirFromPath(dir.parentPath);
     if (!parentDir) return false;
 
-    if (parentDir.children[dir.name] !== undefined) {
+    if (Object.hasOwn(parentDir.children, dir.name)) {
       return false;
     }
     parentDir.children[dir.name] = dir;
@@ -69,18 +78,20 @@ export class LocalStorageFS implements IFileSystem {
   deleteFile(file: IFileFileNode | IFileDirNode): void {
     if (!file.parentPath) return;
     const parent = this.getDirFromPath(file.parentPath);
-    if (parent && parent.children[file.name]) {
+    if (parent && Object.hasOwn(parent.children, file.name)) {
       delete parent.children[file.name];
       this.saveChanges();
     }
   }
 
   getFileFromPath(path: string): IFileFileNode | undefined {
-    return this.findNodeByPath(path) as IFileFileNode | undefined;
+    const node = this.findNodeByPath(path);
+    return node?.type === 'file' ? node : undefined;
   }
 
   getDirFromPath(path: string): IFileDirNode | undefined {
-    return this.findNodeByPath(path) as IFileDirNode | undefined;
+    const node = this.findNodeByPath(path);
+    return node?.type === 'dir' ? node : undefined;
   }
 
   getRootDirectory(): IFileDirNode {
@@ -117,36 +128,6 @@ export class LocalStorageFS implements IFileSystem {
   }
 
   doesDirExists(dirPath: string): boolean {
-    if (!dirPath) {
-      return false;
-    }
-
-    const segments = dirPath.split('/').filter((seg) => seg !== '');
-    let currDir: IFileDirNode = this.root;
-
-    if (dirPath === this.root.name) {
-      return true;
-    }
-
-    if (segments[0] === this.root.name) {
-      segments.shift();
-    }
-
-    const isDirValid = segments.every((seg) => {
-      if (currDir.type !== 'dir' || !currDir.children || !currDir.children[seg]) {
-        return false;
-      }
-
-      const child = currDir.children[seg];
-      // Check if the child is a directory
-      if (child.type !== 'dir') {
-        return false;
-      }
-
-      currDir = child;
-      return true;
-    });
-
-    return isDirValid;
+    return Boolean(dirPath) && this.getDirFromPath(dirPath) !== undefined;
   }
 }

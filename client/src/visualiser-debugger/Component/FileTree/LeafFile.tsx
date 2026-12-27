@@ -11,7 +11,7 @@ export interface LeafFileParam {
 }
 
 const LeafFile = ({ file, depth, onOpenFile }: LeafFileParam) => {
-  const { currFocusFilePath, setFocusFilePath, setFocusDirPath } = useUserFsStateStore();
+  const { currFocusFilePath, selectFile } = useUserFsStateStore();
   const isHighlighted = currFocusFilePath === file.path;
 
   const indentStyle = {
@@ -36,8 +36,7 @@ const LeafFile = ({ file, depth, onOpenFile }: LeafFileParam) => {
   };
 
   const handleFileClick = () => {
-    setFocusFilePath(file.path);
-    setFocusDirPath(file.parentPath);
+    selectFile(file.path, file.parentPath);
     onOpenFile?.();
   };
 
