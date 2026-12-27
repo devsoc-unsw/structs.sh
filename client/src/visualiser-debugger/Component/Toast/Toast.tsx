@@ -47,6 +47,8 @@ const Toast: React.FC = () => {
             top: 'var(--debugger-toast-top, 20px)',
             right: 'var(--debugger-toast-right, 20px)',
             zIndex: 1000,
+            // It covers controls for two seconds, so clicks go to what is underneath.
+            pointerEvents: 'none',
           }}
           initial={{ opacity: 0, y: offset }}
           animate={{ opacity: 1, y: 0 }}
@@ -55,7 +57,6 @@ const Toast: React.FC = () => {
         >
           <Alert
             severity={getSeverity(currentMessage.colorTheme)}
-            onClose={clearMessage}
             style={{
               backgroundColor:
                 typeof currentMessage.colorTheme === 'string' &&

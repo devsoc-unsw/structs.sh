@@ -127,7 +127,7 @@
     --debugger-toast-top: 116px;
   }
 
-  /* Leave the diagram's lock button reachable while a notification is shown. */
+  /* Leave the diagram's lock button in view while a notification is shown. */
   body:has(.visualiser[data-inactive='false']) {
     --debugger-toast-right: 68px;
   }

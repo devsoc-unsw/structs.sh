@@ -136,27 +136,43 @@ export class MobileDebugger {
     await this.expectTourStep(1);
   }
 
-  async unlockDuringSessionNotification() {
+  /** Fails unless every control receives a tap at its centre while the notification is on screen. */
+  private async expectTappableDuringSessionNotification(controls: Record<string, Locator>) {
     const notice = this.page.getByText('Debug session started.', { exact: true });
+    await expect(notice, 'compiling should announce the new session').toBeVisible();
+    // Sample everything in one task. A tap alone can retry until the notification disappears.
+    const handles = await Promise.all(Object.values(controls).map(control => control.elementHandle()));
+    const { noticeVisible, receivesTap } = await notice.evaluate((notification, buttons) => ({
+      noticeVisible: notification.checkVisibility({ visibilityProperty: true }),
+      receivesTap: buttons.map(button => {
+        const { x, y, width, height } = button!.getBoundingClientRect();
+        return button!.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      }),
+    }), handles);
+    expect(noticeVisible, 'the session notification should still be visible when checking the controls').toBe(true);
+    const blocked = Object.keys(controls).filter((_, index) => !receivesTap[index]);
+    expect(blocked, 'the session notification should leave the centre of every control tappable').toEqual([]);
+  }
+
+  async unlockDuringSessionNotification() {
     const unlock = this.page.getByRole('button', { name: 'Unlock Visualizer View' });
-    await expect(notice, 'compiling hello.c should announce the new session').toBeVisible();
-    // Sample both in one task. A tap alone can retry until the notification disappears.
-    const { noticeVisible, receivesTap } = await notice.or(unlock).evaluateAll(elements => {
-      const button = elements.find(element => element.matches('button'));
-      const notification = elements.find(element => element !== button);
-      const noticeVisible = notification?.checkVisibility({ visibilityProperty: true }) ?? false;
-      if (!button) return { noticeVisible, receivesTap: false };
-      const { x, y, width, height } = button.getBoundingClientRect();
-      return {
-        noticeVisible,
-        receivesTap: button.contains(document.elementFromPoint(x + width / 2, y + height / 2)),
-      };
-    });
-    expect(noticeVisible, 'the session notification should still be visible when checking the lock').toBe(true);
-    expect(receivesTap, 'the session notification should leave the centre of the Diagram lock tappable').toBe(true);
+    await this.expectTappableDuringSessionNotification({ 'Diagram lock': unlock });
     await unlock.tap();
     await expect(this.page.getByRole('button', { name: 'Lock Visualizer View', exact: true }),
       'tapping the lock should unlock the diagram').toBeVisible();
+  }
+
+  async createFolderDuringSessionNotification() {
+    const toolbarButton = (name: string) => this.panels.Files.getByRole('button', { name, exact: true });
+    const createFolder = toolbarButton('Create new folder');
+    await this.expectTappableDuringSessionNotification({
+      'Create new file': toolbarButton('Create new file'),
+      'Create new folder': createFolder,
+      'Delete this file': toolbarButton('Delete this file'),
+    });
+    await createFolder.tap();
+    await expect(this.page.getByRole('dialog').getByText('Create New Folder'),
+      'tapping Create new folder should open its dialog').toBeVisible();
   }
 
   async expectTourStep(step: number) {

@@ -37,6 +37,14 @@ test.describe('phone debugger sessions', () => {
     await mobile.unlockDuringSessionNotification();
   });
 
+  test('the session start notification leaves the Files toolbar tappable', async ({ debuggerPage }) => {
+    const mobile = new MobileDebugger(debuggerPage);
+    await debuggerPage.openProgram('hello.c');
+    await mobile.select('Files');
+    await debuggerPage.startSession();
+    await mobile.createFolderDuringSessionNotification();
+  });
+
   test('tapping a control under the timeline value label presses that control', async ({ debuggerPage }) => {
     const mobile = new MobileDebugger(debuggerPage);
     await debuggerPage.openProgram('counter.c');
@@ -54,9 +62,14 @@ test.describe('phone debugger sessions', () => {
     await mobile.tapTimelineAt(2 / 5);
     await expect(mobile.timeline, 'tapping the timeline itself 2/5 of the way along should still jump to step 2 of 5').toHaveValue('2');
 
-    const play = await mobile.tapUnderTimelineLabel(mobile.playButton, 'Play', 3);
+    const stepBeforePlay = 3;
+    const play = await mobile.tapUnderTimelineLabel(mobile.playButton, 'Play', stepBeforePlay);
     await expect.poll(async () => Number(await mobile.timeline.getAttribute('max')), {
       message: `${play.tap}: Play should load more steps, raising the timeline max above 5; an unchanged max means Play was not pressed`,
     }).toBeGreaterThan(5);
+    await expect(mobile.playButton, `${play.tap}: Play should return when buffering finishes`).toHaveAccessibleName('Play');
+    await expect(mobile.timeline,
+      `${play.tap}: loading more steps should keep step ${stepBeforePlay} selected`,
+    ).toHaveValue(String(stepBeforePlay));
   });
 });
