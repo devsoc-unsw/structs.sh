@@ -441,7 +441,7 @@ both before fuzzing deeper debugger workflows.
       click, deletion of that file or reload came first (`fileCompiles`).
       Deleting an unrelated folder keeps the compile check active. The compile and
       engine defaults still apply.
-    - On phones the generator defers toolbar taps during session startup (B64).
+    - Phone checks tap the Files toolbar during startup and target timeline button centres after the B64 and B65 fixes.
       It skips digits-only names because of key ordering. `fileCompiles` expects
       nothing of a file named `.` or `..` (B21).
     - Run it as a sixth entry in the `bombadil-debugger` matrix.

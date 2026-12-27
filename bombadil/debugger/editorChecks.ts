@@ -5,10 +5,7 @@ import type { EditorWatch } from './editorWatch.ts';
 /** File name -> content. */
 export type StoredFiles = Record<string, string>;
 
-/**
- * What the last action did, as far as files and view settings go.
- * `themeOrToast` is a theme click that a toast sliding in may have caught.
- */
+/** What the last action did, as far as files and view settings go. */
 export type PageAction =
   | 'none'
   | 'seed'
@@ -16,7 +13,6 @@ export type PageAction =
   | 'type'
   | 'undo'
   | 'theme'
-  | 'themeOrToast'
   | 'tab'
   | 'reload'
   | 'other';
@@ -95,7 +91,6 @@ function isTabKept(before: ViewSettings, after: ViewSettings, action: PageAction
     case 'type':
     case 'undo':
     case 'theme':
-    case 'themeOrToast':
     case 'other':
       return after.tab === before.tab || (after.tab === 'none' && blanked);
     default:
@@ -104,9 +99,8 @@ function isTabKept(before: ViewSettings, after: ViewSettings, action: PageAction
 }
 
 /**
- * Theme changes exactly when the theme button was clicked, unless a toast may
- * have caught the click. The tab changes
- * only by a tab click, by a reload (to Configure), or to 'none' when a
+ * Theme changes exactly when the theme button was clicked.
+ * The tab changes only by a tab click, by a reload (to Configure), or to 'none' when a
  * rejected compile blanked it (`tabBlankedByError`, as seen after the action).
  */
 export function areViewSettingsKept(
@@ -116,6 +110,6 @@ export function areViewSettingsKept(
   tabBlankedByError: boolean,
 ): boolean {
   const changed = after.theme !== before.theme;
-  const themeKept = action === 'themeOrToast' || changed === (action === 'theme');
+  const themeKept = changed === (action === 'theme');
   return themeKept && isTabKept(before, after, action, tabBlankedByError);
 }

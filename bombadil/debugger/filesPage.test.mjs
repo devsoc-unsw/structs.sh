@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { it } from 'node:test';
-import { isNameReady, nameFieldEnd, readRows } from './filesPage.ts';
+import { isNameReady, nameFieldEnd, readDialog, readRows } from './filesPage.ts';
 
 const clientRequire = createRequire(new URL('../../client/package.json', import.meta.url));
 const { JSDOM } = clientRequire('jsdom');
@@ -56,4 +56,22 @@ it('aims at the right end of the name field, on its middle line', (t) => {
   const { input } = nameFieldPage(t);
   input.getBoundingClientRect = () => ({ left: 56, right: 334, top: 420.5, bottom: 467 });
   assert.deepEqual(nameFieldEnd(input), { x: 328, y: 443.75 }, 'a field from x=56 to 334 and y=420.5 to 467');
+});
+
+it('reads the exact title of the active Delete dialog while a previous one fades out', (t) => {
+  const { window } = new JSDOM(`
+    <div role="dialog"><h2>Create New File</h2><button>Create</button></div>
+    <div role="dialog"><h2></h2><button>Cancel</button><button>Delete</button></div>`);
+  t.after(() => window.close());
+  const { document } = window;
+  const heading = document.querySelector('div:last-child h2');
+  for (const title of [
+    'Nothing selected to delete',
+    'Are you sure you want to delete file " pad.c "?',
+    'Are you sure you want to delete folder "work"?',
+    'Unexpected title',
+  ]) {
+    heading.textContent = title;
+    assert.deepEqual(readDialog(document), { status: 'delete', title }, `Delete must expose ${JSON.stringify(title)} unchanged for target checks`);
+  }
 });

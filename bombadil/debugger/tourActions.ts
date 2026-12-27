@@ -23,7 +23,6 @@ import { TOUR_SELECTORS, tourCell } from './tourExtractor.ts';
 type TourTargets = Record<TourButton, ClickTarget[]> & {
   beacon: ClickTarget[];
   restart: ClickTarget[];
-  toastClose: ClickTarget[];
 };
 
 const tourTargets = extract((state): TourTargets => {
@@ -41,7 +40,6 @@ const tourTargets = extract((state): TourTargets => {
     close: button('close'),
     beacon: targetsOf(TOUR_SELECTORS.beacon),
     restart: targetsOf(ONBOARDING_BUTTON),
-    toastClose: targetsOf('.MuiAlert-root button'),
   };
 });
 
@@ -99,20 +97,11 @@ const explore = weighted([
   [1, waitOnce],
 ]);
 
-/**
- * With the tour closed: a little exploring, and restarting the tour. A
- * compile's toast can cover the onboarding button, and does not hide itself
- * while the headless window has no focus, so it is closed first.
- */
-const closedActions = actions(() => {
-  const { restart, toastClose } = tourTargets.current;
-  const restartOrClear =
-    restart.length > 0 ? tourClicks((t) => t.restart) : toastClose.length > 0 ? tourClicks((t) => t.toastClose) : wait;
-  return weighted([
-    [4, restartOrClear],
-    [5, explore],
-  ]).generate();
-});
+/** With the tour closed, explore or restart the tour. */
+const closedActions = weighted([
+  [4, tourClicks((t) => t.restart)],
+  [5, explore],
+]);
 
 /** The tour action generator: seeding first, then whatever the tour shows. */
 export const tourActions: ActionGenerator<ActionTemplate> = actions(() => {

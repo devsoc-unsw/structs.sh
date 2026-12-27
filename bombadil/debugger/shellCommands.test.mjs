@@ -62,15 +62,17 @@ describe('shellCommands', () => {
       }
     }
   });
-  it('keeps cd root in the root navigation group even with a child named root', () => {
-    for (const item of [file('root'), folder('root')]) {
-      for (const cwd of ['root', 'root/work']) {
-        const commands = shellCommands(withChild(T, cwd, item), cwd, null);
-        const groups = Object.keys(commands).filter((kind) => commands[kind].includes('cd root'));
-        assert.deepEqual(groups, ['cdRoot'], `cd root in ${cwd} always jumps to root even beside a ${item.kind} named root`);
+  for (const [name, group] of [['root', 'cdRoot'], ['..', 'cdUp']]) {
+    it(`keeps cd ${name} in the navigation group even with a child named ${name}`, () => {
+      for (const item of [file(name), folder(name)]) {
+        for (const cwd of ['root', 'root/work']) {
+          const commands = shellCommands(withChild(T, cwd, item), cwd, null);
+          const groups = Object.keys(commands).filter((kind) => commands[kind].includes(`cd ${name}`));
+          assert.deepEqual(groups, [group], `cd ${name} in ${cwd} should only navigate even beside a ${item.kind} named ${name}`);
+        }
       }
-    }
-  });
+    });
+  }
   const cases = [
     ['root', 'root/top.c'],
     ['root/work', 'root/work/sub/deep.c'],

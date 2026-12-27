@@ -192,14 +192,6 @@ describe('areViewSettingsKept', () => {
       ...ACTIONS.filter((a) => a !== 'theme').map((action) => [LC, view('dark', 'Configure'), action, false, `${action} changed the theme`]),
     ]) expectResult(name, areViewSettingsKept, [before, after, action, false], expected, why);
   });
-  it('a theme click that a toast may have caught can leave the theme alone, but nothing else changes', () => {
-    for (const [before, after, expected, why] of [
-      [LC, LC, true, 'the toast caught the click'],
-      [LC, view('dark', 'Configure'), true, 'the button got the click before the toast covered it'],
-      [LC, view('dark', 'Inspect'), false, 'the tab must not change'],
-      [LC, view('light', 'none'), false, 'the tab must not go blank'],
-    ]) expectResult(name, areViewSettingsKept, [before, after, 'themeOrToast', false], expected, why);
-  });
   it('a tab click changes the tab but must leave one selected', () => {
     for (const [before, after, expected, why] of [
       [LC, view('light', 'Inspect'), true, 'Configure -> Inspect'],
@@ -235,7 +227,8 @@ describe('areViewSettingsKept', () => {
       ]) expectResult(name, areViewSettingsKept, [before, after, action, blanked], expected, `${action}: ${why}`);
     }
   });
-  it('a theme click during a rejected compile may change the theme and blank the tab together', () => {
+  it('a theme click must toggle the theme even when a rejected compile blanks the tab', () => {
+    expectResult(name, areViewSettingsKept, [LC, view('light', 'none'), 'theme', true], false, 'B5 can blank the tab but cannot excuse an unchanged theme');
     expectResult(name, areViewSettingsKept, [LC, view('dark', 'none'), 'theme', true], true, 'theme clicked and the tab blanked by B5');
   });
 });

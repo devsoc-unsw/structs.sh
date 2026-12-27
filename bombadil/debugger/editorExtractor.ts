@@ -132,14 +132,6 @@ const isThemeClick = (action: Action | null): boolean =>
 export const isOnboardingRestart = (action: Action | null): boolean =>
   clickLabel(action) === ONBOARDING_LABEL;
 
-/** Whether a toast lies over the theme button. It slides in after a compile, possibly between a click being chosen and sent. */
-function isThemeCoveredByToast(doc: Document): boolean {
-  const rect = doc.querySelector('button.darkmodeButton')?.getBoundingClientRect();
-  if (!rect) return false;
-  const hit = doc.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-  return Boolean(hit?.closest('.MuiAlert-root'));
-}
-
 /** What the last action did, as far as files and view settings go. */
 export function pageActionOf(action: Action | null, doc: Document): PageAction {
   if (action === null) return 'none';
@@ -154,7 +146,7 @@ export function pageActionOf(action: Action | null, doc: Document): PageAction {
   if (custom !== null && edits.includes(custom.name)) return 'edit';
   if (custom?.name === CUSTOM_ACTIONS.undo) return 'undo';
   if (isTabClick(action)) return 'tab';
-  if (isThemeClick(action)) return isThemeCoveredByToast(doc) ? 'themeOrToast' : 'theme';
+  if (isThemeClick(action)) return 'theme';
   return 'other';
 }
 
@@ -181,7 +173,6 @@ export function editorEventOf(action: Action | null, doc: Document): EditorEvent
     case 'none':
     case 'seed':
     case 'theme':
-    case 'themeOrToast':
     case 'tab':
     case 'reload':
       return null;

@@ -387,11 +387,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `.speedMenu` (`client/src/visualiser/Transport.module.css`) has no `max-height` (e.g. `var(--available-height)`) or `overflow-y: auto`, and at 373.5px tall plus the 42px trigger and 8px offset it cannot fit inside a 390px-tall viewport on either side.
   - **Temporary gate:** none in `speedMatches`. In `bombadil/crumbs/mouseActions.ts` (`case 'speed'`), if the window is shorter than 420px (landscape phone), the generator turns back to portrait (`390×844`) before opening the Speed menu. Remove that line when fixing B63.
 
-- **B64. The session notification intercepts taps on the phone Files toolbar.**
+- **B64. The session notification intercepts taps on the phone Files toolbar.** (Fixed in #271.)
   - **Found by:** [the phone debugger-files check of #260](https://github.com/gyoumi/structs.sh/actions/runs/52046027812/job/160926240800). The session started on the same step as Create folder. `dialogShown` expected a folder dialog and found none.
   - **Repro:** at 390×844 on `/debugger`, compile a valid program, immediately switch to Files and tap Create folder as “Debug session started.” appears. In Chromium the tap at (304, 145) hits the alert. The same tap after it clears opens Create New Folder.
   - **Root cause:** the alert spans y=116–164 over the toolbar. It can appear after a button passes the hit test and before the tap lands.
-  - **Temporary gate:** `filesActions.ts` defers phone Create file, Create folder and Delete while the file or shell model awaits startup. Once started, the usual hit test skips covered targets. Remove `canClickFileToolbar` when the notification no longer intercepts taps. All dialog checks stay active.
+  - **Fix:** The notification lets taps through and has no close button. The phone regression checks that all three toolbar controls are reachable while the notification is visible, then taps Create folder and verifies its dialog opens. Bombadil can create files and folders and delete entries during startup.
 
 - **B65. The moving timeline label can intercept a click on the debugger controls above it.** (Fixed in #273.)
   - **Found by:** [the phone debugger-timeline job on #269](https://github.com/gyoumi/structs.sh/actions/runs/52108121181/job/161125288043). After dragging to the end of the first 30 steps of `append.c`, clicking Play jumped from index 29 to 18 without loading another step.

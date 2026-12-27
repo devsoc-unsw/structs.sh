@@ -2,29 +2,13 @@
 // program, until its gcc line shows or something overtakes it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canClickFileToolbar, NO_COMPILE, overtakesCompile, transition } from './filesCompile.ts';
+import { NO_COMPILE, overtakesCompile, transition } from './filesCompile.ts';
 import { transition as filesTransition } from './filesWatch.ts';
 import { clickFile, clickFolder, CONFIRMED, DELETE_CLICKED, loaded, onFile, TREE, without } from './filesWatchTestKit.mjs';
 
 const pending = Object.freeze({ status: 'pending', id: 2, name: 'hello.c' });
 const started = Object.freeze({ status: 'started', id: 2, name: 'hello.c' });
 const shown = (...names) => ({ type: 'consoleShown', names });
-
-test('mobile withholds Create file, Create folder and Delete while a new session alert could intercept the click', () => {
-  const overtaken = transition(pending, { type: 'overtaken' });
-  assert.equal(canClickFileToolbar(true, pending.status, 'prompt'), false, 'pending file compile blocks the toolbar even before the shell starts compiling');
-  assert.equal(canClickFileToolbar(true, pending.status, 'compiling'), false, 'mobile blocks toolbar clicks while both compile signals are active');
-  assert.equal(canClickFileToolbar(true, overtaken.status, 'compiling'), false, 'a file click overtook the compile but the shell can still start a session');
-  assert.equal(canClickFileToolbar(true, started.status, 'compiling'), false, 'seeing the gcc line alone does not clear the toolbar while the shell is compiling');
-  assert.equal(canClickFileToolbar(true, started.status, 'running'), true, 'the toolbar is available again once the session starts');
-  assert.equal(canClickFileToolbar(true, NO_COMPILE.status, 'prompt'), true, 'the toolbar remains available at an idle prompt');
-});
-
-test('desktop keeps file toolbar actions available during compilation', () => {
-  assert.equal(canClickFileToolbar(false, pending.status, 'compiling'), true, 'desktop permits toolbar clicks while both compile signals are active');
-  assert.equal(canClickFileToolbar(false, NO_COMPILE.status, 'compiling'), true, 'desktop permits toolbar clicks when only the shell is compiling');
-  assert.equal(canClickFileToolbar(false, pending.status, 'prompt'), true, 'desktop permits toolbar clicks when only the file compile is pending');
-});
 
 test('a Compile click', () => {
   assert.deepEqual(transition(NO_COMPILE, { type: 'clicked', id: 2, name: 'hello.c' }), pending, 'on a valid program: pending');

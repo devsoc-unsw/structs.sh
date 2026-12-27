@@ -39,6 +39,9 @@ describe('shellRan from loaded', () => {
   it('rm of another file: the open file stays open', () => {
     expectNext(loaded({ expanded: EXPANDED, selection: onFile(HELLO) }), shellRan(NO_COUNTER, COUNTER), loaded({ tree: NO_COUNTER, expanded: EXPANDED, selection: onFile(HELLO) }),
       'counter.c is not the open file');
+    const selection = onFolderWithFile('root/lists', HELLO);
+    expectNext(loaded({ expanded: EXPANDED, selection }), shellRan(NO_COUNTER, COUNTER), loaded({ tree: NO_COUNTER, expanded: EXPANDED, selection }),
+      'removing counter.c keeps hello.c open and lists selected for Delete');
     expectNext(loaded({ expanded: EXPANDED, selection: inFolder('root/work') }), shellRan(NO_HELLO, HELLO), loaded({ tree: NO_HELLO, expanded: EXPANDED, selection: inFolder('root/work') }),
       'no file is open');
   });

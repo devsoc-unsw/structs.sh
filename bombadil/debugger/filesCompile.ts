@@ -2,7 +2,6 @@
 // (2c.1), as a pure reducer: it waits for the console's gcc line, until
 // another Compile, file click, deletion of that file or reload overtakes it.
 import type { FilesEvent, Selection } from './filesWatch.ts';
-import type { ShellWatch } from './shellWatch.ts';
 
 export type FileCompile =
   | { status: 'none' }
@@ -24,12 +23,6 @@ export const NO_COMPILE: FileCompile = { status: 'none' };
 /** Deleting an unrelated folder or file leaves the pending compile in scope. */
 export function overtakesCompile(event: FilesEvent, before: Selection, after: Selection): boolean {
   return event.type === 'fileClicked' || (before.status === 'file' && after.status === 'folder');
-}
-
-/** B64: the session alert can cover the phone toolbar between picking a target
- * and tapping it. Opening another file retires the file check before the shell starts. */
-export function canClickFileToolbar(mobile: boolean, compile: FileCompile['status'], shell: ShellWatch['status']): boolean {
-  return !mobile || (compile !== 'pending' && shell !== 'compiling');
 }
 
 function assertNever(value: never): never {

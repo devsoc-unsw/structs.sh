@@ -12,7 +12,6 @@ import type { ActionGenerator } from '@antithesishq/bombadil';
 import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
 import { clickableTargets, clicksOn, panels, showFiles, theme, toClick } from './debuggerActions.ts';
 import { debuggerCell } from './debuggerExtractor.ts';
-import { canClickFileToolbar } from './filesCompile.ts';
 import { doubleConfirm as doubleConfirmAction, fillStorage, freeStorage, seedFiles, typeWithoutFile, writeProgram } from './filesCustom.ts';
 import { filesCell, openValidFile, type FilesModel } from './filesExtractor.ts';
 import { dialogButton, dialogOf, FILES_SELECTORS, isNameReady, nameFieldEnd, readRows, rowLabels } from './filesPage.ts';
@@ -193,8 +192,7 @@ function pageActions(watch: Loaded, model: Seeded): ActionGenerator<ActionTempla
   const twins = twinPaths(watch);
   const openTwins = selection.status === 'file' ? twinsOf(watch, selection.file).filter((path) => twins.includes(path)) : [];
   const pending = model.compile.status === 'pending';
-  const toolbar = canClickFileToolbar(panels.current.mobile, model.compile.status, model.shell.watch.status);
-  const canCreate = toolbar && !tooMany;
+  const canCreate = !tooMany;
   // An untracked link failure would switch to Code under the next Files tap.
   const safeCompile = !panels.current.mobile || openValidFile(watch) !== null;
   const fileOpen = selection.status === 'file';
@@ -210,7 +208,7 @@ function pageActions(watch: Loaded, model: Seeded): ActionGenerator<ActionTempla
     [openTwins.length > 0 && !pending ? 20 : 0, rowClicks((r) => openTwins.includes(r.path))],
     [canCreate ? (full ? 12 : 8) : 0, clicks((t) => t.createFile)],
     [canCreate ? 4 : 0, clicks((t) => t.createFolder)],
-    [toolbar ? (pending ? 1 : deleteWeight(watch, tooMany || full)) : 0, clicks((t) => t.delete)],
+    [pending ? 1 : deleteWeight(watch, tooMany || full), clicks((t) => t.delete)],
     [fileOpen ? (twinTexts(watch).includes(openText(watch)) ? 16 : full ? 8 : 4) : 0, programs(watch)],
     [fileOpen ? 0 : 3, actions(() => [typeWithoutFile()])],
     [safeCompile && fileOpen && !pending && !isCompilerLoading() ? (VALID_TEXTS.includes(openText(watch) ?? '') ? 8 : 2) : 0, compile],
