@@ -178,6 +178,9 @@ importers:
 
   .:
     devDependencies:
+      '@antithesishq/bombadil':
+        specifier: ^0.8.1
+        version: 0.8.1
       '@commitlint/cli':
         specifier: ^20.5.3
         version: 20.5.3(@types/node@26.6.6)(conventional-commits-parser@6.4.0)(typescript@6.0.3)
@@ -469,6 +472,10 @@ importers:
         version: 5.1.0(@types/node@22.19.17)(happy-dom@15.11.7)(jsdom@31.0.1)(vite@8.1.7(@types/node@22.19.17)(esbuild@0.28.2)(jiti@2.6.1)(sass@1.99.0)(yaml@2.9.1))
 
 packages:
+
+  '@antithesishq/bombadil@0.8.1':
+    resolution: {integrity: sha512-Te7Xa2VfQiZI93yY7trWh76xOzUQZRjOGRGxY38c2lHax0Z0blaf+PQO/0yAEUApv9rGSG0SJKv7rtRxsUVXQg==}
+    hasBin: true
 
   '@babel/code-frame@7.29.0':
     resolution: {integrity: sha512-9NhCeYjq9+3uxgdtp20LSiJXJvN0FeCtNGpJxuMFZ1Kv3cWUNb6DOhJwUvcVCzKGR66cw4njwM6hrJLqgOwbcw==}
@@ -6000,6 +6007,8 @@ packages:
         optional: true
 
 snapshots:
+
+  '@antithesishq/bombadil@0.8.1': {}
 
   '@babel/code-frame@7.29.0':
     dependencies:

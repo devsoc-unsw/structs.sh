@@ -259,8 +259,7 @@ highlighted C line at each step.
 The [Playwright scenarios](../e2e/tests/graphs.spec.ts) check rewind,
 scrubbing and sharing during a paused deletion. They also sample motion
 to catch an edge detaching from a moving vertex.
-The [Bombadil checks](https://github.com/gyoumi/structs.sh/blob/156145f5/bombadil/visualiser/graphProperties.ts)
-on the `bombadil` branch cover random edits and settled drawings. The
+The [Bombadil checks](../bombadil/visualiser/graphProperties.ts) cover random edits and settled drawings. The
 recordings pin the exact sequence for a known input.
 
 ### 4. Weights and direction

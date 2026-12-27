@@ -1,0 +1,455 @@
+name: Bombadil
+
+# Property-based exploration of the production client with Bombadil
+# (see bombadil/run.mjs). One job checks the specs and builds the client; the
+# smoke, cross-topic, phone, debugger (compile, tour, stepping, timeline, console, files, shell and configure), crumbs
+# (loading today's crumb, swapping its numbers, running and scoring it, its end and sharing, playing a run back, the theme and About, the slots, Run and Skip by keyboard, the playback toolbar, the slider and Speed by keyboard, keys on a drawing, the header and Share by keyboard, the mouse on a drawing, and swapping, running and scoring it, its end and playing a run back on a phone, against the crumbs fixture API) and per-topic
+# visualiser runs then explore that build in parallel, every night on dev, on
+# demand, and on pull requests into the bombadil branch.
+on:
+  schedule:
+    - cron: '0 17 * * *'
+  workflow_dispatch:
+    inputs:
+      time_limit:
+        description: How long each Bombadil run explores, e.g. 60s, at most 5m; blank for each job's own time
+        type: string
+        default: ''
+  pull_request:
+    branches: [bombadil]
+
+permissions:
+  contents: read
+
+# A new push to a PR cancels the run for the push before it.
+concurrency:
+  group: bombadil-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  bombadil-build:
+    name: bombadil-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@22
+          cache: true
+
+      # Same path and key as e2e.yml and wasm-cache.yml, so the built .wasm
+      # files are shared between them.
+      - name: Restore wasm
+        id: wasm-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            client/src/Services/debugger/wasm/generated/instrumenter.wasm
+            client/src/Services/crumbs/generated/crumbs.wasm
+          key: wasm-${{ hashFiles('instrumenter/**', 'game-server/**', 'rust-toolchain.toml', 'package.json') }}
+
+      - name: Build wasm
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install
+          pnpm run wasm
+
+      - name: Type-check Bombadil specs
+        run: pnpm run bombadil:typecheck
+
+      - name: Lint Bombadil specs
+        run: pnpm run bombadil:lint --max-warnings 0
+
+      - name: Test the Bombadil harness
+        run: pnpm run bombadil:test
+
+      # Built once here; every run below serves this build.
+      - name: Build the client
+        run: pnpm --dir client run build
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bombadil-client-build
+          path: client/build
+          retention-days: 1
+
+  bombadil-smoke:
+    name: bombadil-smoke
+    needs: bombadil-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TIME_LIMIT: ${{ github.event_name == 'pull_request' && '20s' || inputs.time_limit || '60s' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@22
+          cache: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bombadil-client-build
+          path: client/build
+
+      - name: Smoke the landing page
+        run: >-
+          node bombadil/run.mjs --skip-build --no-sandbox
+          --spec bombadil/specs/smoke.ts
+          --path /
+          --time-limit "$TIME_LIMIT"
+          --output bombadil/traces/smoke-landing.bin
+
+      # Starts on linked lists and switches topics through StructureNav mid-run.
+      - name: Explore across visualiser topics
+        run: >-
+          node bombadil/run.mjs --skip-build --no-sandbox
+          --spec bombadil/specs/visualiser-nav.ts
+          --path /visualiser/linked-lists --allow-path "/visualiser/*"
+          --time-limit "$TIME_LIMIT"
+          --output bombadil/traces/visualiser-nav.bin
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: bombadil-traces-smoke
+          path: bombadil/traces
+          retention-days: 7
+
+  # The debugger: compiles real C with clang in a worker, so it runs on its
+  # own. The compile and editor spec, the onboarding tour spec, the stepping
+  # spec, the timeline (Play, buffer and slider) spec, the console spec, the
+  # file manager spec, the console's shell commands spec, the Configure
+  # tab spec, the drawing spec and the drawing's view spec run on both viewports.
+  bombadil-debugger:
+    name: bombadil-debugger (${{ matrix.scenario.spec }}, ${{ matrix.viewport }})
+    needs: bombadil-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        viewport: [desktop, phone]
+        scenario:
+          - spec: debugger
+            what: compile lifecycle and editor edits
+          - spec: debugger-tour
+            what: onboarding tour
+          - spec: debugger-stepping
+            what: stepping forward and back
+          - spec: debugger-timeline
+            what: Play, the buffer and the timeline slider
+          - spec: debugger-console
+            what: console input and recompiling while a program waits
+          - spec: debugger-files
+            what: file manager and full storage
+          - spec: debugger-shell
+            what: console shell commands
+          - spec: debugger-configure
+            what: Configure tab annotations
+          - spec: debugger-drawing
+            what: the drawing at every step
+          - spec: debugger-view
+            what: the drawing's view
+    env:
+      # Longer than the other PR runs: a hung compiler or compile only fails after 30s.
+      TIME_LIMIT: ${{ inputs.time_limit || '60s' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@22
+          cache: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bombadil-client-build
+          path: client/build
+
+      - name: Explore the debugger's ${{ matrix.scenario.what }} on ${{ matrix.viewport }}
+        run: >-
+          node bombadil/run.mjs --skip-build --no-sandbox
+          --viewport "${{ matrix.viewport }}"
+          --spec "bombadil/specs/${{ matrix.scenario.spec }}.ts"
+          --path /debugger --allow-path "/debugger*"
+          --time-limit "$TIME_LIMIT"
+          --output "bombadil/traces/${{ matrix.scenario.spec }}-${{ matrix.viewport }}.bin"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: bombadil-traces-${{ matrix.scenario.spec }}-${{ matrix.viewport }}
+          path: bombadil/traces
+          retention-days: 7
+
+  # /crumbs against the crumbs fixture API (bombadil/fixtureApi.mjs), which
+  # run.mjs --crumbs-api starts and hands to the preview's /api proxy.
+  bombadil-crumbs:
+    name: bombadil-crumbs (${{ matrix.name || matrix.spec }})
+    needs: bombadil-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - spec: crumbs-loading
+            what: loading today's crumb
+          - spec: crumbs-swapping
+            what: swapping its numbers
+          - spec: crumbs-running
+            what: running and scoring it
+          - spec: crumbs-ending
+            what: its end and sharing
+            # Streaks and games coming back over need several games in one run.
+            time_limit: 90s
+          - spec: crumbs-playback
+            what: playing a run back
+            # Most controls from most places, with both kinds of stages, and all eleven speeds need several games in one run.
+            time_limit: 90s
+          - spec: crumbs-header
+            what: the theme and About
+            # Every moment of the game, with both kinds of stages, needs several games in one run.
+            time_limit: 90s
+          - spec: crumbs-keys
+            what: the slots, Run and Skip by keyboard
+            # Every way to use the slots by key, on both kinds of stages, and a run left to end by itself need several games in one run.
+            time_limit: 90s
+          - spec: crumbs-toolbar-keys
+            what: the playback toolbar, the slider and Speed by keyboard
+            # Every button and the slider from every place, on both kinds of stages, and every key on Speed need several games in one run.
+            time_limit: 90s
+          - spec: crumbs-drawing-keys
+            what: keys on a drawing
+            # Every camera key on both kinds of stages, before, during and after a run, needs several games in one run.
+            time_limit: 90s
+          - spec: crumbs-header-keys
+            what: the header and Share by keyboard
+            # The theme in every moment on both kinds of stages, every way out and back, and every turn of the share note need several games in one run.
+            time_limit: 90s
+          - spec: crumbs-drawing-mouse
+            what: the mouse on a drawing
+            # Dragging, wheeling, limits and 5x runs left to end by themselves with a drawing moved on one and two stages need several games in one run.
+            time_limit: 90s
+          - spec: crumbs-running
+            name: crumbs-running-phone
+            what: running and scoring it on a 390x844 phone
+            viewport: phone
+            # Reaching every control by scrolling, Run bringing the drawings into view on both kinds of stages, and every mark of the strip need several games in one run.
+            time_limit: 90s
+          - spec: crumbs-swapping
+            name: crumbs-swapping-phone
+            what: swapping its numbers on a 390x844 phone
+            viewport: phone
+            # Slots in one row and in two need several crumbs in one run.
+            time_limit: 90s
+          - spec: crumbs-ending
+            name: crumbs-ending-phone
+            what: its end and sharing on a 390x844 phone
+            viewport: phone
+            # Streaks and games coming back over need several games in one run.
+            time_limit: 90s
+          - spec: crumbs-playback
+            name: crumbs-playback-phone
+            what: playing a run back on a 390x844 phone
+            viewport: phone
+            # As on the desktop, and scrolling to each control takes time too.
+            time_limit: 120s
+          - spec: crumbs-loading
+            name: crumbs-loading-phone
+            what: loading today's crumb on a 390x844 phone
+            viewport: phone
+            # Every reply and leaving from a scrolled-down page need enough requests in one run.
+            time_limit: 60s
+          - spec: crumbs-header
+            name: crumbs-header-phone
+            what: the theme and About on a 390x844 phone
+            viewport: phone
+            # As on the desktop, and scrolling between the header and the toolbar takes time too.
+            time_limit: 120s
+          - spec: crumbs-drawing-mouse
+            name: crumbs-drawing-mouse-phone
+            what: the mouse on a drawing on a 390x844 phone
+            viewport: phone
+            # Dragging, wheeling, scrolling, turning to 844x390 and 320px and 5x runs need several games in one run.
+            time_limit: 120s
+          - spec: crumbs-templates
+            what: the six array and tree templates
+            # All six templates (3 tries each with click/keyboard swaps, dual-stage sync and settled trees) need 120s.
+            time_limit: 120s
+          - spec: crumbs-templates
+            name: crumbs-templates-phone
+            what: the six array and tree templates on a 390x844 phone
+            viewport: phone
+            # All six templates with scrolling on a phone need 120s.
+            time_limit: 120s
+          - spec: crumbs-index-drift
+            what: linked-list-index-drift and OperationBuilder
+            # Both curated 3-try games (invalid boundary/mid-queue/empty deletes, remove, clear, lower-wins scoring) fit comfortably in 90s.
+            time_limit: 90s
+          - spec: crumbs-index-drift
+            name: crumbs-index-drift-phone
+            what: linked-list-index-drift and OperationBuilder on a 390x844 phone
+            viewport: phone
+            # Same OperationBuilder coverage with phone scrolling and strip checks.
+            time_limit: 90s
+          - spec: crumbs-persistence
+            what: localStorage persistence, cross-tab sync, storage failures and API recovery
+            # All 5 scenarios (mid-game/mid-run reload, StorageEvent, BroadcastChannel, corrupt/quota, 404/503 recovery) cycle in 120s.
+            time_limit: 120s
+          - spec: crumbs-persistence
+            name: crumbs-persistence-phone
+            what: localStorage persistence, cross-tab sync, storage failures and API recovery on a 390x844 phone
+            viewport: phone
+            # Same 5 persistence and recovery scenarios with phone scrolling and strip checks.
+            time_limit: 120s
+    env:
+      TIME_LIMIT: ${{ inputs.time_limit || matrix.time_limit || '60s' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@22
+          cache: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bombadil-client-build
+          path: client/build
+
+      - name: Explore crumbs, ${{ matrix.what }}
+        run: >-
+          node bombadil/run.mjs --skip-build --no-sandbox --crumbs-api
+          --viewport "${{ matrix.viewport || 'desktop' }}"
+          --spec "bombadil/specs/${{ matrix.spec }}.ts"
+          --path /crumbs --allow-path /crumbs --allow-path /
+          --time-limit "$TIME_LIMIT"
+          --output "bombadil/traces/${{ matrix.name || matrix.spec }}.bin"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: bombadil-traces-${{ matrix.name || matrix.spec }}
+          path: bombadil/traces
+          retention-days: 7
+
+  # A 390x844 phone: the header collapses into StructureNav's More menu, and
+  # the stacked workspace scrolls vertically.
+  bombadil-phone:
+    name: bombadil-phone
+    needs: bombadil-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TIME_LIMIT: ${{ github.event_name == 'pull_request' && '20s' || inputs.time_limit || '60s' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@22
+          cache: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bombadil-client-build
+          path: client/build
+
+      - name: Explore visualiser navigation on a phone
+        run: >-
+          node bombadil/run.mjs --skip-build --no-sandbox --viewport phone
+          --spec bombadil/specs/visualiser-nav.ts
+          --path /visualiser/linked-lists --allow-path "/visualiser/*"
+          --time-limit "$TIME_LIMIT"
+          --output bombadil/traces/phone-visualiser-nav.bin
+
+      - name: Explore sorting on a phone
+        run: >-
+          node bombadil/run.mjs --skip-build --no-sandbox --viewport phone
+          --spec bombadil/specs/visualiser-sorting.ts
+          --path /visualiser/sorting-algorithms --allow-path "/visualiser/sorting-algorithms*"
+          --time-limit "$TIME_LIMIT"
+          --output bombadil/traces/phone-visualiser-sorting.bin
+
+      - name: Explore heaps on a phone
+        run: >-
+          node bombadil/run.mjs --skip-build --no-sandbox --viewport phone
+          --spec bombadil/specs/visualiser-heaps.ts
+          --path /visualiser/heaps --allow-path "/visualiser/heaps*"
+          --time-limit "$TIME_LIMIT"
+          --output bombadil/traces/phone-visualiser-heaps.bin
+
+      - name: Explore graphs on a phone
+        run: >-
+          node bombadil/run.mjs --skip-build --no-sandbox --viewport phone
+          --spec bombadil/specs/visualiser-graphs.ts
+          --path /visualiser/graphs --allow-path "/visualiser/graphs*"
+          --time-limit "$TIME_LIMIT"
+          --output bombadil/traces/phone-visualiser-graphs.bin
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: bombadil-traces-phone
+          path: bombadil/traces
+          retention-days: 7
+
+  bombadil-visualiser:
+    name: bombadil-visualiser (${{ matrix.topic }})
+    needs: bombadil-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      # Each topic runs its own domain spec (plus the shared shell properties).
+      matrix:
+        include:
+          - topic: linked-lists
+            spec: bombadil/specs/visualiser-linked-lists.ts
+          - topic: binary-search-trees
+            spec: bombadil/specs/visualiser-bst.ts
+          - topic: avl-trees
+            spec: bombadil/specs/visualiser-avl.ts
+          - topic: sorting-algorithms
+            spec: bombadil/specs/visualiser-sorting.ts
+          - topic: hash-tables
+            spec: bombadil/specs/visualiser-hash-tables.ts
+          - topic: heaps
+            spec: bombadil/specs/visualiser-heaps.ts
+          - topic: graphs
+            spec: bombadil/specs/visualiser-graphs.ts
+    env:
+      TIME_LIMIT: ${{ github.event_name == 'pull_request' && '20s' || inputs.time_limit || '60s' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@22
+          cache: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bombadil-client-build
+          path: client/build
+
+      - name: Explore the ${{ matrix.topic }} visualiser
+        run: >-
+          node bombadil/run.mjs --skip-build --no-sandbox
+          --spec "${{ matrix.spec }}"
+          --path "/visualiser/${{ matrix.topic }}"
+          --allow-path "/visualiser/${{ matrix.topic }}*"
+          --time-limit "$TIME_LIMIT"
+          --output "bombadil/traces/visualiser-${{ matrix.topic }}.bin"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: bombadil-traces-${{ matrix.topic }}
+          path: bombadil/traces
+          retention-days: 7

@@ -1,4 +1,5 @@
-// Lint rules for the e2e suite. The client has its own config in client/.
+// Lint rules for the e2e suite and the Bombadil specs. The client has its own
+// config in client/.
 //
 // These turn the e2e conventions from e2e/README.md and the review checklist
 // into errors, so a broken convention fails CI instead of relying on review.
@@ -10,7 +11,7 @@ import { retiredNames, studentFreeIdentifier } from './scripts/retired-names.mjs
 const pageInternals = ['locator', 'evaluate', '$', '$$', '$eval', '$$eval', 'getByTestId'];
 
 export default tseslint.config(
-  { ignores: ['e2e/playwright-report/**', 'e2e/test-results/**'] },
+  { ignores: ['e2e/playwright-report/**', 'e2e/test-results/**', 'bombadil/traces/**'] },
   {
     files: ['e2e/**/*.ts'],
     extends: [tseslint.configs.base, playwright.configs['flat/recommended']],
@@ -56,6 +57,21 @@ export default tseslint.config(
           message: 'No fixed sleeps in e2e tests. Wait on a visible condition instead.',
         },
       ],
+    },
+  },
+  {
+    // Bombadil specs run in the browser; a dropped promise there hides a failure.
+    files: ['bombadil/**/*.ts'],
+    extends: [tseslint.configs.base],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+      'id-denylist': ['error', ...retiredNames],
+      'id-match': ['error', studentFreeIdentifier, { properties: true, classFields: true }],
     },
   },
 );

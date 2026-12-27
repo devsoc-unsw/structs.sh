@@ -27,3 +27,6 @@ bun.lockb
 
 # Personal Claude Code settings
 .claude/settings.local.json
+
+# Bombadil trace files from local and CI runs
+bombadil/traces/

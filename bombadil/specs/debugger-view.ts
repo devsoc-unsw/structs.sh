@@ -1,0 +1,38 @@
+// Checkpoint 2c.5 spec for the drawing's view (/debugger): the drawing
+// spec's sessions (debugger-drawing.ts: its own tree, generated and known
+// programs, every way of stepping), and now and then a move of the view:
+// unlocking and locking, one wheel event or many over the drawing, and
+// drags from its background or a node. Locked, the view sits at 100% on the
+// drawing's centre and wheel events and drags do nothing; unlocked, it zooms
+// by 1.045 a notch, held to 25% to 400%, pans against each drag and stays
+// put while steps are shown. The drawing must still be the heap at the line
+// shown, hold together and keep its nodes apart. Its values are not checked
+// to fit: browsers measure text wrongly when zoomed far out.
+//
+//   node bombadil/run.mjs --spec bombadil/specs/debugger-view.ts \
+//     --path /debugger --allow-path "/debugger*"
+export {
+  noHttpErrorCodes,
+  noUncaughtExceptions,
+  noUnhandledPromiseRejections,
+  noConsoleErrors,
+  noInvalidSvgGeometry,
+  noHorizontalOverflow,
+} from '../shared/defaults.ts';
+
+export { viewActions } from '../debugger/viewActions.ts';
+
+export {
+  debuggerLoads,
+  compilerFinishesLoading,
+  debuggerControlsConsistent,
+  compileOutcomeExpected,
+  noEngineFailure,
+  tourDismissed,
+} from '../debugger/debuggerProperties.ts';
+
+export { inspectorTabSelected, viewSettingsKept } from '../debugger/editorProperties.ts';
+
+export { drawingMatches, nextNodeShown, drawingHoldsTogether, nodesApart } from '../debugger/drawingProperties.ts';
+
+export { viewReadable, viewReachable, viewMatches, viewControlsAgree } from '../debugger/viewProperties.ts';

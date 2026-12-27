@@ -27,12 +27,17 @@
     "report:comments": "node scripts/report-new-comments.mjs",
     "test:scripts": "node --test scripts/*.test.mjs",
     "e2e:lint": "eslint e2e",
+    "bombadil:typecheck": "tsc -p bombadil",
+    "bombadil:lint": "eslint bombadil",
+    "bombadil:test": "node --test \"bombadil/**/*.test.mjs\"",
+    "bombadil:smoke": "pnpm --dir client run build && node bombadil/run.mjs --skip-build --path / --time-limit 20s --output bombadil/traces/smoke-landing.bin && node bombadil/run.mjs --skip-build --path /visualiser/linked-lists --allow-path \"/visualiser/linked-lists*\" --time-limit 20s --output bombadil/traces/smoke-linked-lists.bin",
     "knip": "knip --include files,unlisted,unresolved,binaries"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@antithesishq/bombadil": "^0.8.1",
     "@commitlint/cli": "^20.5.3",
     "@commitlint/config-conventional": "^20.5.3",
     "@playwright/test": "^1.65.0",
