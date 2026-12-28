@@ -151,10 +151,8 @@ export function treesDifference(expected: readonly string[], graph: DrawnGraph):
   return show(sorted) === show(drawn.trees) ? null : `expected ${show(sorted)}, drawn ${show(drawn.trees)}`;
 }
 
-/** Pairs of nodes drawn less than a circle's width apart; none while a node has two edges coming in (B40). */
+/** Pairs of nodes drawn less than a circle's width apart. */
 export function overlaps(graph: DrawnGraph): string[] {
-  const targets = graph.edges.map((edge) => EDGE_ID.exec(edge.id)?.[2] ?? edge.id);
-  if (targets.some((to, i) => targets.indexOf(to) !== i)) return [];
   const { nodes } = graph;
   return nodes.flatMap((a, i) =>
     nodes.slice(i + 1).flatMap((b) => {

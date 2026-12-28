@@ -208,10 +208,9 @@ describe('overlaps', () => {
     expectOverlaps(graphOf([['5', 100, 100], ['6', 199, 100]]), ['5 6 99'], '5 and 6 are 99 apart');
     expectOverlaps(graphOf([['1', 100, 100], ['2', 130, 140], ['3', 100, 180]]), ['1 2 50', '2 3 50', '1 3 80'], 'three nodes, each pair close');
   });
-  it('B40: none while a node has two edges coming in', () => {
+  it('also while several nodes point at one', () => {
     const crowded = changed((g) => { g.nodes.push(dn('9', 130, 740)); });
-    expectOverlaps(crowded, [], '30 has edges from 1 and 2, so the page stacks nodes on each other (B40); 9 is 50 from 7');
-    expectOverlaps(changed((g) => { g.edges.splice(1, 1); }, crowded), ['7 9 50'], 'without the edge 2->30 no node has two coming in');
+    expectOverlaps(crowded, ['7 9 50'], '30 has edges from 1 and 2, and 9 is 50 from 7');
   });
 });
 

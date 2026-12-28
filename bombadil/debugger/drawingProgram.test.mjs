@@ -124,54 +124,26 @@ describe('the rules, at every line of every seed', () => {
       });
     }
   });
-  it('4c. no malloc after a free while two nodes point at one', () => {
-    for (const seed of RULE_SEEDS) {
-      const { read, run } = programOf(seed);
-      read.statements.forEach(({ line, op }, k) => {
-        if (op.alloc !== 'malloc' || !run.states[k].freed) return;
-        for (const field of read.fields) {
-          const targets = arrows(kitHeap(run.states[k]), field).map(([, to]) => to);
-          const doubled = targets.filter((to, i) => targets.indexOf(to) !== i);
-          assert.deepEqual(doubled, [], `${at(seed, line)}rule 4c: a leftover ${field} may point at a live node too, which would break rule 5 (B40); two nodes already point at ${show(doubled)}`);
-        }
-      });
-    }
-  });
-  it('5. per field at most two nodes point at one node, and only one node is pointed at by two', () => {
-    for (const seed of RULE_SEEDS) {
-      const program = programOf(seed);
-      program.run.states.forEach((world, k) => {
-        const heap = kitHeap(world);
-        for (const field of program.read.fields) {
-          const counts = new Map();
-          for (const [, to] of arrows(heap, field)) counts.set(to, (counts.get(to) ?? 0) + 1);
-          const many = [...counts].filter(([, count]) => count >= 2);
-          const ok = many.length <= 1 && many.every(([, count]) => count === 2);
-          assert.ok(ok, `${at(seed, lineOfState(program, k))}rule 5: along ${field}, nodes pointed at by more than one (node, count) should be at most one, by two (B40); got ${show(many)}; heap ${show(heap)}`);
-        }
-      });
-    }
-  });
-  it('6. at most 6 live nodes, and 16 to 34 statements', () => {
+  it('5. at most 6 live nodes, and 16 to 34 statements', () => {
     for (const seed of RULE_SEEDS) {
       const program = programOf(seed);
       const count = program.read.statements.length;
-      assert.ok(count >= 16 && count <= 34, `drawingSource(${seed}) rule 6: main should have 16 to 34 statements before the return; got ${count}\n${program.text}`);
+      assert.ok(count >= 16 && count <= 34, `drawingSource(${seed}) rule 5: main should have 16 to 34 statements before the return; got ${count}\n${program.text}`);
       program.run.states.forEach((world, k) => {
-        assert.ok(world.nodes.length <= 6, `${at(seed, lineOfState(program, k))}rule 6: at most 6 nodes should be live; got ${world.nodes.length}`);
+        assert.ok(world.nodes.length <= 6, `${at(seed, lineOfState(program, k))}rule 5: at most 6 nodes should be live; got ${world.nodes.length}`);
       });
     }
   });
-  it('7. nothing NULL, freed or undeclared is dereferenced, freed or copied; a variable is declared once', () => {
+  it('6. nothing NULL, freed or undeclared is dereferenced, freed or copied; a variable is declared once', () => {
     for (const seed of RULE_SEEDS) {
       const program = programOf(seed);
       program.run.faults.forEach((fault, k) => {
         const { line } = program.read.statements[k];
-        assert.equal(fault, null, `${at(seed, line)}rule 7: this statement ${fault}`);
+        assert.equal(fault, null, `${at(seed, line)}rule 6: this statement ${fault}`);
       });
     }
   });
-  it('8. every statement changes something, except a first x->f = NULL on a node', () => {
+  it('7. every statement changes something, except a first x->f = NULL on a node', () => {
     for (const seed of RULE_SEEDS) {
       const program = programOf(seed);
       program.read.statements.forEach(({ line, op }, k) => {
@@ -179,13 +151,13 @@ describe('the rules, at every line of every seed', () => {
         if (comparable(before) !== comparable(program.run.states[k + 1])) return;
         const node = op.kind === 'linkNull' ? before.nodes.find((n) => n.id === before.vars.find((v) => v.name === op.x)?.at) : null;
         const first = node && !node.set.includes(op.field);
-        assert.ok(first, `${at(seed, line)}rule 8: this statement leaves the heap and every variable as they were${op.kind === 'linkNull' ? `, and ${op.field} of node #${node?.id} was set before` : ''}`);
+        assert.ok(first, `${at(seed, line)}rule 7: this statement leaves the heap and every variable as they were${op.kind === 'linkNull' ? `, and ${op.field} of node #${node?.id} was set before` : ''}`);
       });
     }
   });
 });
 
-describe('coverage over seeds 0 to 199: each kind of program is at least 30%', () => {
+describe('coverage over seeds 0 to 199: how common each kind of program is', () => {
   /** What one program does at some line (for a tree, along either field). */
   function traits(seed) {
     const program = programOf(seed);
@@ -196,7 +168,7 @@ describe('coverage over seeds 0 to 199: each kind of program is at least 30%', (
       allocatesAfterAFree: firstFree >= 0 && kinds.slice(firstFree).some((op) => op.alloc),
       pointsAtAFreedNode: program.run.states.some((world) => danglingIn(world).length > 0),
       mallocsAfterAFree: firstFree >= 0 && kinds.slice(firstFree).some((op) => op.alloc === 'malloc'),
-      chainOf3: false, threeGroups: false, twoOnOneNode: false, twoVariablesOnOneNode: false, nodeWithoutVariable: false,
+      chainOf3: false, threeGroups: false, twoOnOneNode: false, threeOnOneNode: false, twoOnEachOfTwoNodes: false, twoVariablesOnOneNode: false, nodeWithoutVariable: false,
     };
     for (const world of program.run.states) {
       const heap = kitHeap(world);
@@ -209,18 +181,23 @@ describe('coverage over seeds 0 to 199: each kind of program is at least 30%', (
         const length = (id) => (next.has(id) ? 1 + length(next.get(id)) : 1);
         found.chainOf3 ||= heap.nodes.some((n) => length(n.id) >= 3);
         found.threeGroups ||= heap.nodes.length - pairs.length >= 3;
-        found.twoOnOneNode ||= new Set(pairs.map(([, to]) => to)).size < pairs.length;
+        const onEach = [...new Set(pairs.map(([, to]) => to))].map((id) => pairs.filter(([, to]) => to === id).length);
+        found.twoOnOneNode ||= onEach.some((count) => count >= 2);
+        found.threeOnOneNode ||= onEach.some((count) => count >= 3);
+        found.twoOnEachOfTwoNodes ||= onEach.filter((count) => count >= 2).length >= 2;
       }
     }
     return found;
   }
-  it('each trait is found in at least 60 of the 200 programs', () => {
+  // Two nodes on each of two others needs 5 or 6 of the at most 6 nodes.
+  const LEAST = { twoOnEachOfTwoNodes: 20 };
+  it('each trait is found in at least 60 of the 200 programs, two nodes on each of two others in at least 20', () => {
     const counts = {};
     for (const seed of COVERAGE_SEEDS) {
       for (const [trait, has] of Object.entries(traits(seed))) counts[trait] = (counts[trait] ?? 0) + (has ? 1 : 0);
     }
-    const low = Object.entries(counts).filter(([, count]) => count < 60);
-    assert.deepEqual(low, [], `each of these should hold at some line in at least 30% (60) of seeds 0..199 (groups: nodes whose field points at no live node; chains and shares along one field): counts ${show(counts)}`);
+    const low = Object.entries(counts).filter(([trait, count]) => count < (LEAST[trait] ?? 60));
+    assert.deepEqual(low, [], `each of these should hold at some line in at least 60 (twoOnEachOfTwoNodes: 20) of seeds 0..199 (groups: nodes whose field points at no live node; chains and shares along one field): counts ${show(counts)}`);
   });
 });
 

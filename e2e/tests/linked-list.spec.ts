@@ -132,4 +132,24 @@ test.describe('linked list visualisation', () => {
       .soft(debuggerPage.consoleErrors(), 'freed_next.c stepped to line 28: errors the page logged or threw')
       .toEqual([]);
   });
+
+  // Line numbers refer to e2e/programs/shared_next.c. What the user saw:
+  // circles over each other once several nodes pointed at the same one.
+  test('nodes sharing a next are drawn clear of each other and of other lists', async ({ debuggerPage }) => {
+    await debuggerPage.openProgram('shared_next.c');
+    await debuggerPage.startSession();
+    const steps: [line: number, nodes: string[], what: string][] = [
+      [20, ['1', '2', '5', '8', '9'], '1 and 2 -> 5, beside 8 -> 9'],
+      [21, ['1', '2', '3', '5', '8', '9'], '1, 2 and 3 -> 5, beside 8 -> 9'],
+      [23, ['1', '2', '3', '4', '5', '6', '8', '9'], '4 and 6 -> 2, then 1, 2 and 3 -> 5, beside 8 -> 9'],
+    ];
+    for (const [line, nodes, what] of steps) {
+      await debuggerPage.stepUntilLine(line);
+      const drawn = await debuggerPage.settledCircles();
+      expect(drawn.nodes, `shared_next.c line ${line} (${what}): nodes drawn`).toEqual(nodes);
+      expect
+        .soft(drawn.touching, `shared_next.c line ${line} (${what}): nodes drawn on each other`)
+        .toEqual([]);
+    }
+  });
 });

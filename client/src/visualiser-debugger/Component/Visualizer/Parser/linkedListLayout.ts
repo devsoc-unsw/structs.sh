@@ -5,6 +5,9 @@ import { UnionFind } from './util/unionFind';
 export type Position = { x: number; y: number };
 
 const LINKED_LIST_GAP = 200;
+/** Room for a node and up to three names under it. */
+const ROW_GAP = 300;
+const FIRST_ROW = 50;
 
 function buildRootedTree(
   linkedList: LinkedListNode[]
@@ -24,54 +27,40 @@ function buildRootedTree(
   return [root, prevNodeMap];
 }
 
-function assignPositionsRecursion(
-  currNode: LinkedListNode,
-  prevNodeMap: Map<Addr, LinkedListNode[]>,
-  posCache: Map<Addr, Position>,
-  x: number,
-  yRange: [number, number]
-): Position {
-  const prevNodes = prevNodeMap.get(currNode.uid);
-  if (!prevNodes) {
-    const currNodePosition = { x, y: (yRange[0] + 100) / 2 };
-    posCache.set(currNode.uid, currNodePosition);
-    return currNodePosition;
-  }
-
-  const yRangePerNode = (yRange[1] - yRange[0]) / prevNodes.length;
-  let currY = yRange[0];
-  const positions: Position[] = [];
-  prevNodes.forEach((prevNode) => {
-    positions.push(
-      assignPositionsRecursion(prevNode, prevNodeMap, posCache, x - LINKED_LIST_GAP, [
-        currY,
-        currY + yRangePerNode,
-      ])
-    );
-    currY += yRangePerNode;
-  });
-
-  const y = positions.reduce((a, b) => a + b.y, 0) / positions.length;
-  const currNodePosition = { x, y };
-  posCache.set(currNode.uid, currNodePosition);
-  return currNodePosition;
-}
-
+/**
+ * Places a node and all that lead to it, and returns the y of their last row.
+ * Each node nothing points at gets a row of its own, from `firstRow` down; any
+ * other is level with the middle of the nodes pointing at it. So no two nodes
+ * in a column are less than a row apart.
+ */
 function assignPositions(
   currNode: LinkedListNode,
   prevNodeMap: Map<Addr, LinkedListNode[]>,
-  horizontalDepth: number,
-  initialYRange: [number, number]
-): Map<Addr, Position> {
-  const posCache: Map<Addr, Position> = new Map();
-  assignPositionsRecursion(
-    currNode,
-    prevNodeMap,
-    posCache,
-    horizontalDepth * LINKED_LIST_GAP,
-    initialYRange
-  );
-  return posCache;
+  positions: Map<Addr, Position>,
+  x: number,
+  firstRow: number
+): number {
+  const prevNodes = prevNodeMap.get(currNode.uid);
+  if (!prevNodes) {
+    positions.set(currNode.uid, { x, y: firstRow });
+    return firstRow;
+  }
+
+  let lastRow = firstRow - ROW_GAP;
+  let sumOfYs = 0;
+  prevNodes.forEach((prevNode) => {
+    lastRow = assignPositions(
+      prevNode,
+      prevNodeMap,
+      positions,
+      x - LINKED_LIST_GAP,
+      lastRow + ROW_GAP
+    );
+    sumOfYs += positions.get(prevNode.uid)!.y;
+  });
+
+  positions.set(currNode.uid, { x, y: sumOfYs / prevNodes.length });
+  return lastRow;
 }
 
 function findMaxDepth(linkedList: LinkedListNode[]): number {
@@ -141,11 +130,11 @@ function endListsAtUndrawnNodes(nodesByUid: Map<Addr, LinkedListNode>): Map<Addr
   return ended;
 }
 
-/** Where each node is drawn, each group in its own band. */
+/** Where each node is drawn, each group in rows of its own. */
 export function layOutLinkedLists(nodesByUid: Map<Addr, LinkedListNode>): Map<Addr, Position> {
-  const nodesPosition: Map<Addr, Position> = new Map();
+  const positions: Map<Addr, Position> = new Map();
   const endedByUid = endListsAtUndrawnNodes(nodesByUid);
-  let idx = 0;
+  let firstRow = FIRST_ROW;
 
   groupLinkedLists([...endedByUid.values()], endedByUid).forEach((linkedListGroupNodes) => {
     if (linkedListGroupNodes.length === 0) {
@@ -153,18 +142,9 @@ export function layOutLinkedLists(nodesByUid: Map<Addr, LinkedListNode>): Map<Ad
     }
 
     const [rootedTree, prevNodeMap] = buildRootedTree(linkedListGroupNodes);
-    const maxDepth = findMaxDepth(linkedListGroupNodes);
-    const positions = assignPositions(rootedTree, prevNodeMap, maxDepth, [
-      600 * idx,
-      900 + 600 * idx,
-    ]);
-
-    positions.forEach((pos, uid) => {
-      nodesPosition.set(uid, pos);
-    });
-
-    idx += 1;
+    const x = findMaxDepth(linkedListGroupNodes) * LINKED_LIST_GAP;
+    firstRow = assignPositions(rootedTree, prevNodeMap, positions, x, firstRow) + ROW_GAP;
   });
 
-  return nodesPosition;
+  return positions;
 }

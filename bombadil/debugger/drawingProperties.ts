@@ -10,7 +10,7 @@
 // (drawingExtractor.ts counts how often each was met or cancelled, for the
 // trace). Gates for client bugs: B41 in the generated programs' values
 // (drawingProgram.ts) and in what malloc left in their nodes (leftoversIn),
-// B40 in drawingGraph.ts's overlaps, B42 in configPage.ts's seenGroups.
+// B42 in configPage.ts's seenGroups.
 import { always, eventually } from '@antithesishq/bombadil';
 import { drawingCell } from './drawingExtractor.ts';
 
@@ -39,7 +39,7 @@ export const drawingHoldsTogether = always(() => {
   return eventually(() => model().subject !== subject || model().unsettled === null).within(4, 'seconds');
 });
 
-/** No two nodes are drawn less than a circle apart within 4s, unless the subject changes (B40 gated). */
+/** No two nodes are drawn less than a circle apart within 4s, unless the subject changes. */
 export const nodesApart = always(() => {
   const { overlaps, subject } = model();
   if (overlaps.length === 0) return true;
