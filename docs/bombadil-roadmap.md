@@ -624,7 +624,8 @@ both before fuzzing deeper debugger workflows.
       has been compared, after a pan until the view has kept still for 300ms
       (at most 6s).
     - A pure model (`bombadil/debugger/viewWatch.ts`) holds the view: absent,
-      locked, unlocked (box, scale and whether it panned since the last step)
+      locked, unlocking (waiting for moving nodes to settle so their centre
+      can be measured), unlocked (box, scale and whether it panned since the last step)
       or panning (the box before the drag, the scale and the drag). It says
       what the page must show: locked, 100% on the mean place of the drawn
       nodes, `2*max(pane,500)` on each side; unlocked, the box and
@@ -652,7 +653,14 @@ both before fuzzing deeper debugger workflows.
       engine defaults still apply.
     - Drags must leave the drawing text unselected (`drawingTextUnselected`).
     - Locking after a pan must restore the full centred view. The generator
-      can unlock during a glide. B49 still limits each run to one viewport.
+      can unlock during a glide. The expected centre comes from the settled
+      nodes once their centre has held steady for 300ms, even if the
+      previous step was still visible at unlock time. The original 4s
+      deadline still applies.
+      It changes the viewport while locked and
+      unlocked, alternating between 1280×800 and 1900×1300 on desktop and
+      between 390×844 and 390×720 on phones. When the pane changes size,
+      the view must keep its centre and zoom and use the new dimensions.
       Playwright checks for passive listener errors in Chromium (B44). The
       model still expects B48, and B50 is not checked.
     - Run it as a tenth entry in the `bombadil-debugger` matrix.

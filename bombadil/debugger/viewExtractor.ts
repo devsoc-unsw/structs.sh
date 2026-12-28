@@ -17,10 +17,10 @@ import { drawingSubject } from './drawingExtractor.ts';
 import { readTrees } from './drawingGraph.ts';
 import { readDrawnGraph } from './drawingPage.ts';
 import { clickLabel, CUSTOM_ACTIONS, customActionOf } from './editorExtractor.ts';
-import { controlsDifference, lockButton, percentLabel, readView, VIEW_LABELS, viewSvg } from './viewPage.ts';
+import { controlsDifference, lockButton, percentLabel, readView, VIEW_LABELS, viewSvg, type ReadView } from './viewPage.ts';
 import {
-  centredBox, MAX_SCALE, MIN_SCALE, NO_VIEW, viewDifference, viewTransition,
-  type Box, type Point, type SeenView, type ViewEvent, type ViewWatch,
+  centredBox, identicalBox, MAX_SCALE, MIN_SCALE, NO_VIEW, observeHome, REST_MS, viewDifference, viewTransition,
+  type Box, type HomeSample, type Point, type SeenView, type ViewEvent, type ViewWatch,
 } from './viewWatch.ts';
 
 type Rect = { left: number; top: number; right: number; bottom: number };
@@ -35,6 +35,7 @@ export type ViewModel = {
   difference: string | null;
   /** What differs between the lock icon, the button's label and the cursor, or null. */
   controls: string | null;
+  viewport: { width: number; height: number };
   svg: Rect | null;
   lock: ClickTarget | null;
   /** Uncovered points on the drawing where a drag or wheel event can start. */
@@ -51,8 +52,6 @@ export type ViewModel = {
 
 /** The generator waits for the check at most this long; the property gives up sooner. */
 const MAX_WAIT_MS = 6000;
-/** A pan is at rest once the view has matched and kept still this long. */
-const REST_MS = 300;
 /** Drag starts keep this far from the svg's edges. */
 const MARGIN = 12;
 const MAX_DRAG_STARTS = 12;
@@ -62,16 +61,16 @@ export const isFarZoom = (scale: number): boolean => scale >= 140 || scale <= 50
 
 /** After a pan: when it began, and the box last seen and since when. */
 type Settling = { status: 'idle' } | { status: 'panning'; began: number; box: Box | null; since: number };
-/** Where a pointer could land in the state before: the svg, and the lock button and percent label over or below it. */
-type Places = { svg: Rect; covered: Rect[] };
+/** The state before: the pane's size, and where a pointer could land: the svg, and the lock button and percent label over or below it. */
+type Places = { pane: ReadView['pane']; svg: Rect; covered: Rect[] };
 
 let watch: ViewWatch = NO_VIEW;
+let homeSample: HomeSample = { status: 'moving' };
 let version = 0;
 let check: Check = NO_CHECK;
 let settling: Settling = { status: 'idle' };
 let lastDrawn: string | null = null;
 let before: Places | null = null;
-let seenBefore: Box | null = null;
 
 const rectOf = (el: Element): Rect => {
   const { left, top, right, bottom } = el.getBoundingClientRect();
@@ -81,8 +80,6 @@ const inside = (rect: Rect, p: Point, slack: number): boolean =>
   p.x >= rect.left - slack && p.x <= rect.right + slack && p.y >= rect.top - slack && p.y <= rect.bottom + slack;
 /** Whether a pointer at p lands on the svg, not on the button or label. */
 const onSvg = (places: Places, p: Point): boolean => inside(places.svg, p, 1) && !places.covered.some((rect) => inside(rect, p, 0));
-
-const sameBox = (a: Box | null, b: Box): boolean => a !== null && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 
 /** Moves the watch on; true when it changed. */
 function apply(event: ViewEvent): boolean {
@@ -97,8 +94,7 @@ function actionEvents(action: Action | null, places: Places, home: Box | null): 
   const label = clickLabel(action);
   if (label === VIEW_LABELS.locked || label === VIEW_LABELS.unlocked) {
     if (watch.status === 'locked') {
-      const box = home ?? seenBefore;
-      return box ? { events: [{ type: 'unlocked', box }], words: ['unlocked'] } : { events: [], words: [] };
+      return { events: [{ type: 'unlocked', box: home }], words: ['unlocked'] };
     }
     const afterPan = watch.status === 'panning' || (watch.status === 'unlocked' && watch.panned);
     return { events: [{ type: 'locked' }], words: afterPan ? ['locked', 'lockedAfterPan'] : ['locked'] };
@@ -151,13 +147,24 @@ function nextModel(state: State): ViewModel {
   const svg = viewSvg(doc);
   const graph = readDrawnGraph(doc);
   const home = view && readTrees(graph).status === 'settled' ? centredBox(graph.nodes, view.pane) : null;
+  const drawn = drawingSubject();
+  homeSample = observeHome(drawn === lastDrawn ? homeSample : { status: 'moving' }, home, now);
+  const stableHome = homeSample.status === 'stable' ? homeSample.box : null;
   const did: string[] = [];
   const bump = (changed: boolean) => {
     if (changed) version += 1;
   };
   bump(apply(view ? { type: 'seen' } : { type: 'gone' }));
+  // During a glide the last frame may still show the previous step's centre.
+  // Use the settled nodes for the target, never the observed viewBox.
+  if (watch.status === 'unlocking' && stableHome) apply({ type: 'unlocked', box: stableHome });
   if (view && before) {
-    const { events, words } = actionEvents(state.lastAction, before, home);
+    const { pane } = before;
+    if (view.pane.width !== pane.width || view.pane.height !== pane.height) {
+      bump(apply({ type: 'resized', pane: view.pane }));
+      did.push(watch.status === 'locked' ? 'resizeLocked' : 'resizeUnlocked');
+    }
+    const { events, words } = actionEvents(state.lastAction, before, stableHome);
     did.push(...words);
     for (const event of events) bump(apply(event));
     if (watch.status === 'unlocked' && words.some((word) => word === 'zoomIn' || word === 'zoomOut')) {
@@ -165,7 +172,6 @@ function nextModel(state: State): ViewModel {
       if (watch.scale === MIN_SCALE) did.push('zoomMin');
     }
   }
-  const drawn = drawingSubject();
   if (drawn !== lastDrawn) {
     if (watch.status === 'unlocked' || watch.status === 'panning') did.push('steppedUnlocked');
     bump(apply({ type: 'stepped' }));
@@ -174,7 +180,7 @@ function nextModel(state: State): ViewModel {
   const difference = view && viewDifference(watch, view, home);
   if (watch.status === 'panning' && settling.status === 'idle') settling = { status: 'panning', began: now, box: null, since: now };
   if (settling.status === 'panning' && view) {
-    if (!sameBox(settling.box, view.box)) settling = { ...settling, box: view.box, since: now };
+    if (!identicalBox(settling.box, view.box)) settling = { ...settling, box: view.box, since: now };
     else if (difference === null && now - settling.since >= REST_MS) apply({ type: 'rested', box: view.box });
   }
   if (watch.status !== 'panning') settling = { status: 'idle' };
@@ -187,8 +193,7 @@ function nextModel(state: State): ViewModel {
   const svgRect = svg && rectOf(svg);
   const button = svg && lockButton(svg);
   const label = svg && percentLabel(svg);
-  before = svgRect ? { svg: svgRect, covered: [button, label].flatMap((el) => (el ? [rectOf(el)] : [])) } : null;
-  seenBefore = view?.box ?? null;
+  before = view && svgRect ? { pane: view.pane, svg: svgRect, covered: [button, label].flatMap((el) => (el ? [rectOf(el)] : [])) } : null;
   const checkOpen = check.status === 'open' && now - check.since < MAX_WAIT_MS;
   const panOpen = settling.status === 'panning' && now - settling.began < MAX_WAIT_MS;
   return {
@@ -198,6 +203,7 @@ function nextModel(state: State): ViewModel {
     subject,
     difference,
     controls: view && controlsDifference(view),
+    viewport: { width: state.window.innerWidth, height: state.window.innerHeight },
     svg: svgRect,
     lock: button ? clickTarget(doc, state.window, button) : null,
     dragStarts: svg && svgRect ? dragStartsOf(doc, svg, svgRect) : [],

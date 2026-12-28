@@ -1,5 +1,5 @@
 import { PanInfo, motion } from 'framer-motion';
-import React, { useEffect, useRef, useState, useReducer } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useReducer } from 'react';
 import Tooltip from '@mui/material/Tooltip';
 import IconButton from '@mui/material/IconButton';
 import LockIcon from '@mui/icons-material/Lock';
@@ -37,18 +37,24 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
 
   const { darkMode } = useTheme();
 
-  const [viewBoxWidth, setViewBoxWidth] = useState(1600); // Default width
-  const [viewBoxHeight, setViewBoxHeight] = useState(800); // Default height
-  useEffect(() => {
-    if (svgRef.current) {
-      const { width, height } = svgRef.current.getBoundingClientRect();
-      setViewBoxWidth(width);
-      setViewBoxHeight(height);
-    }
+  const [pane, setPane] = useState({ width: 1600, height: 800 });
+  const measurePane = useCallback(() => {
+    if (!svgRef.current) return;
+    const { width, height } = svgRef.current.getBoundingClientRect();
+    setPane((last) => (last.width === width && last.height === height ? last : { width, height }));
   }, []);
+  useEffect(() => {
+    // The SVG fills this content box. Observe the HTML pane so rapid layout
+    // changes during startup are independent of the animated SVG geometry.
+    const container = svgRef.current?.parentElement;
+    if (!container) return undefined;
+    const observer = new ResizeObserver(measurePane);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [measurePane]);
 
-  const width = (Math.max(viewBoxWidth, 500) * 2) / (scalePercentage / 100);
-  const height = (Math.max(viewBoxHeight, 500) * 2) / (scalePercentage / 100);
+  const width = (Math.max(pane.width, 500) * 2) / (scalePercentage / 100);
+  const height = (Math.max(pane.height, 500) * 2) / (scalePercentage / 100);
   const viewBox = [centerCoord.x - width / 2, centerCoord.y - height / 2, width, height].join(' ');
 
   const isSvgInteractive = (event: MouseEvent | TouchEvent | PointerEvent) => {
@@ -128,6 +134,9 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
           width="100%"
           animate={{ viewBox, cursor: isLocked ? 'not-allowed' : 'grab' }}
           transition={{ viewBox: { duration: isLocked ? 1.25 : 0 }, cursor: { duration: 0 } }}
+          // An observer callback can be lost when the page is paused and captured,
+          // as Bombadil does. Without this the drawing would keep the old size.
+          onAnimationComplete={measurePane}
           drag
           dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
           dragMomentum={false}

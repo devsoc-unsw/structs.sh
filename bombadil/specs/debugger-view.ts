@@ -5,7 +5,8 @@
 // drags from anywhere on the drawing. Locked, the view sits at 100% on the
 // drawing's centre and wheel events and drags do nothing; unlocked, it zooms
 // by 1.045 per vertical notch (25% to 400%), ignores sideways scrolls,
-// pans against each drag and stays put while steps are shown. The drawing
+// pans against each drag and stays put while steps are shown. Resizing
+// the pane must preserve the centre and zoom in either mode. The drawing
 // must still be the heap at the line shown, hold together and keep its nodes
 // apart. Value fit is not checked because browsers mismeasure text at low zoom.
 //

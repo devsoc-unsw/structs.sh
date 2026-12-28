@@ -1,14 +1,86 @@
+import { MobileDebugger } from '../support/debugger-mobile';
 import type { DebuggerPage } from '../support/debugger-page';
-import { dragDrawing, drawingView, lockDrawing, unlockDrawing, wheelDrawing, zoomDrawingIn } from '../support/debugger-pan';
+import {
+  dragDrawing, drawingLockButton, drawingSize, drawingView, lockDrawing, shrinkDrawingPane, unlockDrawing, wheelDrawing, zoomDrawingIn,
+} from '../support/debugger-pan';
 import { expect, test } from '../support/test';
 
-async function openList(debuggerPage: DebuggerPage) {
+async function openList(debuggerPage: DebuggerPage, mobile?: MobileDebugger) {
   await debuggerPage.openProgram('linked_list.c');
+  await mobile?.select('Diagram');
   await debuggerPage.startSession();
   await debuggerPage.stepUntilLine(19);
   expect(await debuggerPage.settledPointerLabels(1500), 'linked_list.c line 19 should show list pointing at 2')
     .toEqual([{ name: 'list', node: '2' }]);
 }
+
+async function expectResizedDrawing(debuggerPage: DebuggerPage, viewport: { width: number; height: number }, scale: number) {
+  const before = await drawingView(debuggerPage);
+  const context = `linked_list.c line 19 at ${scale}%, resizing to ${viewport.width}x${viewport.height}`;
+  await debuggerPage.page.setViewportSize(viewport);
+  const pane = await drawingSize(debuggerPage);
+  const width = 2 * Math.max(500, pane.width) * 100 / scale;
+  const height = 2 * Math.max(500, pane.height) * 100 / scale;
+  expect(height, `${context} should grow the drawing beyond its previous viewBox height`).toBeGreaterThan(before.height);
+  await expect.poll(() => drawingView(debuggerPage), {
+    message: `${context} should fit the ${pane.width}x${pane.height} SVG while keeping the view centre and zoom`,
+  }).toEqual({
+    x: expect.closeTo(before.x + (before.width - width) / 2),
+    y: expect.closeTo(before.y + (before.height - height) / 2),
+    width: expect.closeTo(width),
+    height: expect.closeTo(height),
+    zoom: `${Math.round(scale)}%`,
+  });
+}
+
+test.describe('desktop debugger drawing resize', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('a locked view stays centred on the list at 100%', async ({ debuggerPage }) => {
+    await openList(debuggerPage);
+    await expectResizedDrawing(debuggerPage, { width: 1900, height: 1300 }, 100);
+    await expect(drawingLockButton(debuggerPage, 'Unlock'), 'enlarging the desktop should keep the list locked').toBeVisible();
+  });
+
+  test('an unlocked view keeps the panned centre and exact zoom', async ({ debuggerPage }) => {
+    await openList(debuggerPage);
+    await unlockDrawing(debuggerPage);
+    const { pan } = await dragDrawing(debuggerPage, 'background', 80);
+    expect(pan, 'dragging 80px right should move the view away from the locked centre before resizing').toBeGreaterThan(10);
+    await zoomDrawingIn(debuggerPage);
+    await expectResizedDrawing(debuggerPage, { width: 1900, height: 1300 }, 100 * 1.045);
+    await expect(drawingLockButton(debuggerPage, 'Lock'), 'enlarging the desktop should keep the panned list unlocked').toBeVisible();
+  });
+});
+
+test.describe('phone debugger drawing resize', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test('a taller Diagram pane keeps the locked list centred at 100%', async ({ debuggerPage }) => {
+    await openList(debuggerPage, new MobileDebugger(debuggerPage));
+    await expectResizedDrawing(debuggerPage, { width: 390, height: 944 }, 100);
+    await expect(drawingLockButton(debuggerPage, 'Unlock'), 'a taller phone should keep the list locked').toBeVisible();
+  });
+
+  test('the Diagram pane shrinks without a window resize and keeps the locked list centred', async ({ debuggerPage }) => {
+    await openList(debuggerPage, new MobileDebugger(debuggerPage));
+    const original = await drawingSize(debuggerPage);
+    const before = await drawingView(debuggerPage);
+    const context = 'linked_list.c line 19 at 390x844, shrinking only the Diagram pane by 20px';
+    await shrinkDrawingPane(debuggerPage, 20);
+    const pane = await drawingSize(debuggerPage);
+    expect(pane, `${context} should shorten the SVG without changing its width`)
+      .toEqual({ width: original.width, height: original.height - 20 });
+    await expect.poll(() => drawingView(debuggerPage), {
+      message: `${context} should fit the ${pane.height}px SVG at 100% and preserve the view centre`,
+    }).toEqual({
+      ...before,
+      y: expect.closeTo(before.y + before.height / 2 - pane.height),
+      height: expect.closeTo(2 * pane.height),
+      zoom: '100%',
+    });
+  });
+});
 
 test.describe('debugger drawing pan', () => {
   test.beforeEach(async ({ debuggerPage }) => {

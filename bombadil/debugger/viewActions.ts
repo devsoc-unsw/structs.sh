@@ -12,7 +12,7 @@
 // (`untried`). While the view is not yet compared it only waits.
 import { actions, weighted, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
-import { toClick } from './debuggerActions.ts';
+import { panels, toClick } from './debuggerActions.ts';
 import { configTargets } from './configTargets.ts';
 import { sessionCell } from './debuggerExtractor.ts';
 import { drawingActions } from './drawingActions.ts';
@@ -49,6 +49,14 @@ const scrolls = actions(() =>
 );
 
 const sideways = actions(() => [scrollSideways(-100), scrollSideways(100)]);
+/** Exercise both sides of the pane's 500px minimum without changing layouts. */
+const resize = actions((): ActionTemplate[] => {
+  const { width, height } = viewCell.current.viewport;
+  const next = panels.current.mobile
+    ? { width, height: height >= 844 ? 720 : 844 }
+    : width >= 1600 ? { width: 1280, height: 800 } : { width: 1900, height: 1300 };
+  return [{ SetViewport: next }];
+});
 const zooms = (...notches: number[]) => actions(() => notches.map((n) => zoomBy(n)));
 const smallZooms = zooms(3, -3);
 const middleZooms = zooms(12, -12);
@@ -82,6 +90,7 @@ function lockedMoves(canToggle: boolean, canStart: boolean): ActionGenerator<Act
     [canStart ? untried(2, 'wheelLocked') : 0, scrolls],
     [untried(2, 'wheelLocked'), smallZooms],
     [canStart ? untried(3, 'dragLocked') : 0, drags],
+    [untried(1, 'resizeLocked'), resize],
   ]);
 }
 
@@ -103,6 +112,7 @@ function unlockedMoves(canToggle: boolean, canStart: boolean, panned: boolean, f
     [canToggle ? lock : 0, toggle],
     [canStart ? untried(3, 'zoomIn', 'zoomOut') : 0, scrolls],
     [untried(1, 'wheelSideways'), sideways],
+    [untried(1, 'resizeUnlocked'), resize],
     [1, smallZooms],
     [1, middleZooms],
     [untried(2, 'zoomMax'), zooms(40)],
@@ -138,6 +148,7 @@ export const viewActions: ActionGenerator<ActionTemplate> = actions(() => {
     case 'unlocked':
       return unlockedMoves(canToggle, canStart, watch.panned, isFarZoom(watch.scale)).generate();
     case 'absent':
+    case 'unlocking':
     case 'panning':
       return tree;
     default:

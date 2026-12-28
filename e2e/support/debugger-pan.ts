@@ -29,15 +29,19 @@ async function positions(debuggerPage: DebuggerPage) {
   });
 }
 
-export async function unlockDrawing({ page }: DebuggerPage) {
-  await page.getByRole('button', { name: 'Unlock Visualizer View', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Lock Visualizer View', exact: true }),
+export function drawingLockButton({ page }: DebuggerPage, action: 'Lock' | 'Unlock') {
+  return page.getByRole('button', { name: `${action} Visualizer View`, exact: true });
+}
+
+export async function unlockDrawing(debuggerPage: DebuggerPage) {
+  await drawingLockButton(debuggerPage, 'Unlock').click();
+  await expect(drawingLockButton(debuggerPage, 'Lock'),
     'after unlocking the debugger drawing, the control should offer to lock it').toBeVisible();
 }
 
-export async function lockDrawing({ page }: DebuggerPage) {
-  await page.getByRole('button', { name: 'Lock Visualizer View', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Unlock Visualizer View', exact: true }),
+export async function lockDrawing(debuggerPage: DebuggerPage) {
+  await drawingLockButton(debuggerPage, 'Lock').click();
+  await expect(drawingLockButton(debuggerPage, 'Unlock'),
     'after locking the debugger drawing, the control should offer to unlock it').toBeVisible();
 }
 
@@ -64,6 +68,19 @@ export async function wheelDrawing({ page, visualiser }: DebuggerPage, deltaX: n
   } finally {
     await observer.dispose();
   }
+}
+
+export async function shrinkDrawingPane({ visualiser }: DebuggerPage, pixels: number) {
+  await visualiser.evaluate((pane, amount) => {
+    pane.style.height = `calc(100% - ${amount}px)`;
+  }, pixels);
+}
+
+export async function drawingSize({ visualiser }: DebuggerPage) {
+  return visualiser.locator('svg:has(circle)').evaluate((svg) => {
+    const { width, height } = svg.getBoundingClientRect();
+    return { width, height };
+  });
 }
 
 export async function drawingView({ visualiser }: DebuggerPage) {
