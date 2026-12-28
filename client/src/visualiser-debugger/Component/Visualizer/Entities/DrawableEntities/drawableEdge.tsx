@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
-import { DrawableComponentBase, EdgeProp, MotionCoord } from './drawable';
+import { DrawableComponentBase, EdgeProp } from './drawable';
+import { edgeRoute, roundedPath } from './edgeRoute';
 import HoverContent from '../../Util/hoverDebugger';
 
 const animations = {
@@ -37,55 +38,50 @@ const ArrowMarker = ({ id, color }: { id: string; color: string }) => (
   </motion.marker>
 );
 
-function calculateCoordinates(from: MotionCoord, to: MotionCoord, offsetDistance = 80) {
-  const deltaX = to.x.val - from.x.val;
-  const deltaY = to.y.val - from.y.val;
-  const angle = Math.atan2(deltaY, deltaX);
-
-  // Coordinates for the starting point
-  const x1 = from.x.val + Math.cos(angle) * offsetDistance * 0.8;
-  const y1 = from.y.val + Math.sin(angle) * offsetDistance * 0.8;
-
-  // Coordinates for the end point
-  const x2 = to.x.val - Math.cos(angle) * offsetDistance;
-  const y2 = to.y.val - Math.sin(angle) * offsetDistance;
-
-  return { x1, y1, x2, y2 };
-}
+/** How round the corners of an arrow going back are. */
+const CORNER_RADIUS = 25;
 
 type DrawableEdgeComponent = DrawableComponentBase<EdgeProp>;
 const Edge: DrawableEdgeComponent = ({ entity: edge, from, to }: EdgeProp, ref) => {
   const markerId = `arrow-${edge.uid}`;
-  const [coords, setCoords] = useState(calculateCoordinates(from, to));
-
-  useEffect(() => {
-    const res = calculateCoordinates(from, to);
-    setCoords(res);
-  }, [from.x.val, from.y.val, to.x.val, to.y.val, from, to]);
+  const { kind, points } = edgeRoute(
+    { x: from.x.val, y: from.y.val },
+    { x: to.x.val, y: to.y.val }
+  );
+  const start = points[0];
+  const end = points[points.length - 1];
 
   return (
     <motion.g
       ref={ref}
-      x={coords.x1}
-      y={coords.y1}
-      initial={animations.enter.initialPosition(coords.x1, coords.y1)}
+      x={start.x}
+      y={start.y}
+      initial={animations.enter.initialPosition(start.x, start.y)}
       exit={animations.exit}
-      animate={animations.animate.positionChange(coords.x1, coords.y1)}
+      animate={animations.animate.positionChange(start.x, start.y)}
     >
       <defs>
         <ArrowMarker id={markerId} color="#DE3163" />
       </defs>
-      <motion.line
-        x1={0}
-        y1={0}
-        x2={coords.x2 - coords.x1}
-        y2={coords.y2 - coords.y1}
-        opacity={1}
-        transition={{ type: 'spring', bounce: 0.025, duration: 1 }}
-        stroke="#DE3163"
-        strokeWidth={6}
-        markerEnd={`url(#${markerId})`}
-      />
+      {kind === 'straight' ? (
+        <line
+          x1={0}
+          y1={0}
+          x2={end.x - start.x}
+          y2={end.y - start.y}
+          stroke="#DE3163"
+          strokeWidth={6}
+          markerEnd={`url(#${markerId})`}
+        />
+      ) : (
+        <path
+          d={roundedPath(points, CORNER_RADIUS)}
+          fill="none"
+          stroke="#DE3163"
+          strokeWidth={6}
+          markerEnd={`url(#${markerId})`}
+        />
+      )}
       <HoverContent isVisible={false} obj={{ ...edge, toPos: to, fromPos: from }} size={75} />
     </motion.g>
   );

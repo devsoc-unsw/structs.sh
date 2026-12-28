@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { circlesOf } from './drawingLayoutKit.mjs';
 import { around, danglingIn, expectCall, kitHeap, load, readProgram, runProgram, show } from './drawingTestKit.mjs';
 
 const { DRAWING_SEEDS, drawingSource, isDrawingSource } = await load('./drawingProgram.ts');
@@ -70,25 +71,7 @@ describe('the rules, at every line of every seed', () => {
       }
     }
   });
-  it('2. following one field never goes round in a circle', () => {
-    for (const seed of RULE_SEEDS) {
-      const program = programOf(seed);
-      program.run.states.forEach((world, k) => {
-        const heap = kitHeap(world);
-        for (const field of program.read.fields) {
-          const next = new Map(arrows(heap, field));
-          for (const start of next.keys()) {
-            const seen = new Set();
-            for (let id = start; next.has(id); id = next.get(id)) {
-              assert.ok(!seen.has(id), `${at(seed, lineOfState(program, k))}rule 2: following ${field} from node #${start} should end, but node #${id} comes round again; heap ${show(heap)}`);
-              seen.add(id);
-            }
-          }
-        }
-      });
-    }
-  });
-  it('3. the variables on a freed node are set to NULL on the next lines', () => {
+  it('2. the variables on a freed node are set to NULL on the next lines', () => {
     for (const seed of RULE_SEEDS) {
       const program = programOf(seed);
       const { statements } = program.read;
@@ -99,51 +82,51 @@ describe('the rules, at every line of every seed', () => {
         const names = before.vars.filter((v) => v.at === freed).map((v) => v.name).sort();
         const next = statements.slice(k + 1, k + 1 + names.length);
         const nulled = next.filter((s) => s.op.kind === 'null').map((s) => s.op.x).sort();
-        assert.deepEqual(nulled, names, `${at(seed, line)}rule 3: the ${names.length} lines right after free should set ${show(names)}, every variable on node #${freed}, to NULL, before anything else; they are ${show(next.map((s) => s.code))}`);
+        assert.deepEqual(nulled, names, `${at(seed, line)}rule 2: the ${names.length} lines right after free should set ${show(names)}, every variable on node #${freed}, to NULL, before anything else; they are ${show(next.map((s) => s.code))}`);
       });
     }
   });
-  it('4a. nothing is allocated while a live node points at a freed one', () => {
+  it('3a. nothing is allocated while a live node points at a freed one', () => {
     for (const seed of RULE_SEEDS) {
       const { read, run } = programOf(seed);
       read.statements.forEach(({ line, op }, k) => {
         if (!op.alloc) return;
         const dangling = danglingIn(run.states[k]).map((n) => n.id);
-        assert.deepEqual(dangling, [], `${at(seed, line)}rule 4a: the new node may take the freed one's address, so nodes ${show(dangling)} could point at it, which the text can't tell`);
+        assert.deepEqual(dangling, [], `${at(seed, line)}rule 3a: the new node may take the freed one's address, so nodes ${show(dangling)} could point at it, which the text can't tell`);
       });
     }
   });
-  it('4b. the value and every field of a malloc after a free are set on the next lines', () => {
+  it('3b. the value and every field of a malloc after a free are set on the next lines', () => {
     for (const seed of RULE_SEEDS) {
       const { read, run } = programOf(seed);
       read.statements.forEach(({ line, op }, k) => {
         if (op.alloc !== 'malloc' || !run.states[k].freed) return;
         const next = read.statements.slice(k + 1, k + 2 + read.fields.length);
         const set = next.filter((s) => s.op.x === op.x).map((s) => (s.op.kind === 'value' ? 'value' : s.op.field));
-        assert.deepEqual(set, ['value', ...read.fields], `${at(seed, line)}rule 4b: this malloc may hand out freed memory with leftovers nobody can foretell, so the next lines should set ${op.x}'s value and then ${show(read.fields)}; they are ${show(next.map((s) => s.code))}`);
+        assert.deepEqual(set, ['value', ...read.fields], `${at(seed, line)}rule 3b: this malloc may hand out freed memory with leftovers nobody can foretell, so the next lines should set ${op.x}'s value and then ${show(read.fields)}; they are ${show(next.map((s) => s.code))}`);
       });
     }
   });
-  it('5. at most 6 live nodes, and 16 to 34 statements', () => {
+  it('4. at most 6 live nodes, and 16 to 34 statements', () => {
     for (const seed of RULE_SEEDS) {
       const program = programOf(seed);
       const count = program.read.statements.length;
-      assert.ok(count >= 16 && count <= 34, `drawingSource(${seed}) rule 5: main should have 16 to 34 statements before the return; got ${count}\n${program.text}`);
+      assert.ok(count >= 16 && count <= 34, `drawingSource(${seed}) rule 4: main should have 16 to 34 statements before the return; got ${count}\n${program.text}`);
       program.run.states.forEach((world, k) => {
-        assert.ok(world.nodes.length <= 6, `${at(seed, lineOfState(program, k))}rule 5: at most 6 nodes should be live; got ${world.nodes.length}`);
+        assert.ok(world.nodes.length <= 6, `${at(seed, lineOfState(program, k))}rule 4: at most 6 nodes should be live; got ${world.nodes.length}`);
       });
     }
   });
-  it('6. nothing NULL, freed or undeclared is dereferenced, freed or copied; a variable is declared once', () => {
+  it('5. nothing NULL, freed or undeclared is dereferenced, freed or copied; a variable is declared once', () => {
     for (const seed of RULE_SEEDS) {
       const program = programOf(seed);
       program.run.faults.forEach((fault, k) => {
         const { line } = program.read.statements[k];
-        assert.equal(fault, null, `${at(seed, line)}rule 6: this statement ${fault}`);
+        assert.equal(fault, null, `${at(seed, line)}rule 5: this statement ${fault}`);
       });
     }
   });
-  it('7. every statement changes something, except a first x->f = NULL on a node', () => {
+  it('6. every statement changes something, except a first x->f = NULL on a node', () => {
     for (const seed of RULE_SEEDS) {
       const program = programOf(seed);
       program.read.statements.forEach(({ line, op }, k) => {
@@ -151,7 +134,7 @@ describe('the rules, at every line of every seed', () => {
         if (comparable(before) !== comparable(program.run.states[k + 1])) return;
         const node = op.kind === 'linkNull' ? before.nodes.find((n) => n.id === before.vars.find((v) => v.name === op.x)?.at) : null;
         const first = node && !node.set.includes(op.field);
-        assert.ok(first, `${at(seed, line)}rule 7: this statement leaves the heap and every variable as they were${op.kind === 'linkNull' ? `, and ${op.field} of node #${node?.id} was set before` : ''}`);
+        assert.ok(first, `${at(seed, line)}rule 6: this statement leaves the heap and every variable as they were${op.kind === 'linkNull' ? `, and ${op.field} of node #${node?.id} was set before` : ''}`);
       });
     }
   });
@@ -172,7 +155,7 @@ describe('coverage over seeds 0 to 199: how common each kind of program is', () 
       allocatesAfterAFree: firstFree >= 0 && kinds.slice(firstFree).some((op) => op.alloc),
       pointsAtAFreedNode: program.run.states.some((world) => danglingIn(world).length > 0),
       mallocsAfterAFree: firstFree >= 0 && kinds.slice(firstFree).some((op) => op.alloc === 'malloc'),
-      chainOf3: false, threeGroups: false, twoOnOneNode: false, threeOnOneNode: false, twoOnEachOfTwoNodes: false, twoVariablesOnOneNode: false, nodeWithoutVariable: false,
+      chainOf3: false, threeGroups: false, twoOnOneNode: false, threeOnOneNode: false, twoOnEachOfTwoNodes: false, circle: false, circleOfThree: false, circleWithATail: false, nodeOnItself: false, twoVariablesOnOneNode: false, nodeWithoutVariable: false,
     };
     for (const world of program.run.states) {
       const heap = kitHeap(world);
@@ -182,8 +165,15 @@ describe('coverage over seeds 0 to 199: how common each kind of program is', () 
       for (const field of program.read.fields) {
         const pairs = arrows(heap, field);
         const next = new Map(pairs);
-        const length = (id) => (next.has(id) ? 1 + length(next.get(id)) : 1);
+        const circles = circlesOf(heap, field);
+        const round = new Set(circles.flat());
+        // A circle ends no chain, so only what leads to one counts.
+        const length = (id) => (next.has(id) && !round.has(id) ? 1 + length(next.get(id)) : 1);
         found.chainOf3 ||= heap.nodes.some((n) => length(n.id) >= 3);
+        found.circle ||= circles.some((ids) => ids.length >= 2);
+        found.circleOfThree ||= circles.some((ids) => ids.length >= 3);
+        found.circleWithATail ||= circles.some((ids) => ids.length >= 2 && pairs.some(([id, to]) => ids.includes(to) && !round.has(id)));
+        found.nodeOnItself ||= circles.some((ids) => ids.length === 1);
         found.threeGroups ||= heap.nodes.length - pairs.length >= 3;
         const onEach = [...new Set(pairs.map(([, to]) => to))].map((id) => pairs.filter(([, to]) => to === id).length);
         found.twoOnOneNode ||= onEach.some((count) => count >= 2);
@@ -194,14 +184,15 @@ describe('coverage over seeds 0 to 199: how common each kind of program is', () 
     return found;
   }
   // Two nodes on each of two others needs 5 or 6 of the at most 6 nodes.
-  const LEAST = { twoOnEachOfTwoNodes: 20 };
-  it('each trait is found in at least 60 of the 200 programs, two nodes on each of two others in at least 20', () => {
+  // A node pointing at itself is rare in real lists, so it may be rare here.
+  const LEAST = { twoOnEachOfTwoNodes: 20, circleOfThree: 30, nodeOnItself: 20 };
+  it('each trait is found in at least 60 of the 200 programs, or as many as LEAST says', () => {
     const counts = {};
     for (const seed of COVERAGE_SEEDS) {
       for (const [trait, has] of Object.entries(traits(seed))) counts[trait] = (counts[trait] ?? 0) + (has ? 1 : 0);
     }
     const low = Object.entries(counts).filter(([trait, count]) => count < (LEAST[trait] ?? 60));
-    assert.deepEqual(low, [], `each of these should hold at some line in at least 60 (twoOnEachOfTwoNodes: 20) of seeds 0..199 (groups: nodes whose field points at no live node; chains and shares along one field): counts ${show(counts)}`);
+    assert.deepEqual(low, [], `each of these should hold at some line in at least 60 (or ${show(LEAST)}) of seeds 0..199 (groups: nodes whose field points at no live node; chains and shares along one field): counts ${show(counts)}`);
   });
 });
 

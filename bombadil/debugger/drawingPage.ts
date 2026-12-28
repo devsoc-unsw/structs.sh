@@ -18,12 +18,23 @@ function widthOf(text: Element | null): number {
   }
 }
 
+/** Where a g's line or path ends from where it starts, and how high a path goes from there; null when it has neither. */
+function shapeOf(g: SVGGElement): { dx: number; dy: number; top: number | null } | null {
+  const line = g.querySelector(':scope > line');
+  if (line) return { dx: numberOf(line, 'x2') - numberOf(line, 'x1'), dy: numberOf(line, 'y2') - numberOf(line, 'y1'), top: null };
+  const path = g.querySelector<SVGPathElement>(':scope > path');
+  if (!path) return null;
+  const start = path.getPointAtLength(0);
+  const end = path.getPointAtLength(path.getTotalLength());
+  return { dx: end.x - start.x, dy: end.y - start.y, top: path.getBBox().y - start.y };
+}
+
 /** Whether a g is see-through or not at full size, as while it comes in or goes out. */
 const isFaded = (g: SVGGElement): boolean => opacityOf(g) < 0.99 || g.style.transform.includes('scale');
 
 /**
  * The drawing: nodes (a g with a circle and a text), edges (a g with a
- * line and a marker named after the two addresses, but no text) and labels
+ * line or path and a marker named after the two addresses, but no text) and labels
  * (a g with a line and one text per name, each but the last ending in a
  * comma), each at its g's place, and which of them are faded.
  * Fully see-through ones are not drawn (B42).
@@ -47,10 +58,10 @@ export function readDrawnGraph(doc: Document): DrawnGraph {
     });
   const edges = groups.flatMap((g) => {
     const id = EDGE_MARKER.exec(g.querySelector('marker')?.id ?? '')?.[1];
-    const line = g.querySelector(':scope > line');
-    if (!id || !line || g.querySelector(':scope > text')) return [];
+    const shape = shapeOf(g);
+    if (!id || !shape || g.querySelector(':scope > text')) return [];
     noteFaded(g, `edge ${id}`);
-    return [{ id, ...translateOf(g), dx: numberOf(line, 'x2') - numberOf(line, 'x1'), dy: numberOf(line, 'y2') - numberOf(line, 'y1') }];
+    return [{ id, ...translateOf(g), ...shape }];
   });
   const labels = groups
     .filter((g) => g.querySelector(':scope > line') && g.querySelector(':scope > text'))

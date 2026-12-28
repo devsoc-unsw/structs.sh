@@ -1,4 +1,5 @@
 import { Addr } from '../../../Types/programState';
+import { openCircles } from './linkedListCircles';
 import { LinkedListNode } from './linkedListHeap';
 import { UnionFind } from './util/unionFind';
 
@@ -8,9 +9,16 @@ const LINKED_LIST_GAP = 200;
 /** Room for a node and up to three names under it. */
 const ROW_GAP = 300;
 const FIRST_ROW = 50;
+/** More room above a circular list, for the arrow back to its first node. */
+const ARROW_BACK_GAP = 100;
 
+/**
+ * The list's last node, and the nodes pointing at each node. One on a circle
+ * comes first, so the circle runs along the top and nothing is above it.
+ */
 function buildRootedTree(
-  linkedList: LinkedListNode[]
+  linkedList: LinkedListNode[],
+  onCircle: Set<Addr>
 ): [LinkedListNode, Map<Addr, LinkedListNode[]>] {
   const root = linkedList.findLast((node) => node.next === '0x0');
   if (!root) throw new Error('This list has no node with a NULL next, so it has no end');
@@ -21,7 +29,8 @@ function buildRootedTree(
     if (!prevNodeMap.has(node.next)) {
       prevNodeMap.set(node.next, []);
     }
-    prevNodeMap.get(node.next)!.push(node);
+    if (onCircle.has(node.uid)) prevNodeMap.get(node.next)!.unshift(node);
+    else prevNodeMap.get(node.next)!.push(node);
   });
 
   return [root, prevNodeMap];
@@ -133,16 +142,17 @@ function endListsAtUndrawnNodes(nodesByUid: Map<Addr, LinkedListNode>): Map<Addr
 /** Where each node is drawn, each group in rows of its own. */
 export function layOutLinkedLists(nodesByUid: Map<Addr, LinkedListNode>): Map<Addr, Position> {
   const positions: Map<Addr, Position> = new Map();
-  const endedByUid = endListsAtUndrawnNodes(nodesByUid);
+  const { opened, onCircle } = openCircles(endListsAtUndrawnNodes(nodesByUid));
   let firstRow = FIRST_ROW;
 
-  groupLinkedLists([...endedByUid.values()], endedByUid).forEach((linkedListGroupNodes) => {
+  groupLinkedLists([...opened.values()], opened).forEach((linkedListGroupNodes) => {
     if (linkedListGroupNodes.length === 0) {
       return;
     }
 
-    const [rootedTree, prevNodeMap] = buildRootedTree(linkedListGroupNodes);
+    const [rootedTree, prevNodeMap] = buildRootedTree(linkedListGroupNodes, onCircle);
     const x = findMaxDepth(linkedListGroupNodes) * LINKED_LIST_GAP;
+    if (firstRow > FIRST_ROW && onCircle.has(rootedTree.uid)) firstRow += ARROW_BACK_GAP;
     firstRow = assignPositions(rootedTree, prevNodeMap, positions, x, firstRow) + ROW_GAP;
   });
 

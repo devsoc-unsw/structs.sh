@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataStructureType, UserAnnotation } from '../../../Types/annotationType';
-import { ProgramState } from '../../../Types/programState';
+import { Addr, ProgramState } from '../../../Types/programState';
 import { LinkedListParser } from './linkedListParser';
 import gdbState from './fixtures/gdb-linked-list-state.json';
 import reverseLine24 from './fixtures/wasm-delete-reverse-line24.json';
@@ -275,5 +275,21 @@ describe('LinkedListParser with nodes whose next is not on the heap', () => {
       `${where}: pointer labels; gone still holds the address malloc handed out again`
     ).toEqual(['gone, again -> 65716', 'list -> 1', 'other -> 8', 'rest -> 3']);
     expect(overlapping(graph), `${where}: nodes drawn on top of each other`).toEqual([]);
+  });
+
+  it('draws a list whose last node points back to the first', () => {
+    const where = 'linked_list.c line 20 with node 3 pointing back to node 1';
+    const circular = structuredClone(state);
+    const uidOfValue = (value: string) =>
+      Object.keys(circular.heap).find((uid) => {
+        const { value: fields } = circular.heap[uid as Addr] as { value: Record<string, any> };
+        return String(fields.value.value) === value;
+      }) as Addr;
+    const last = circular.heap[uidOfValue('3')] as { value: Record<string, any> };
+    last.value.next.value = uidOfValue('1');
+    const graph = draw(circular, ['list'], where);
+    expect(labels(graph), `${where}: labels of the nodes drawn`).toEqual(['1', '2', '3']);
+    expect(links(graph).sort(), `${where}: edges drawn`).toEqual(['1 -> 2', '2 -> 3', '3 -> 1']);
+    expect(pointers(graph), `${where}: pointer labels`).toEqual(['list -> 1']);
   });
 });

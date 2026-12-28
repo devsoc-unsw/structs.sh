@@ -7,10 +7,8 @@
 // their edges are sheared (u = (0.8, +-0.6)) and the unit vector matters.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import {
-  addressOf, around, deepFreeze, dn, edgeBetween, expectCall, expectProblem, heapOf, hn, kitHeap, kitTrees, labelUnder, layOut, load,
-  readProgram, runProgram, show,
-} from './drawingTestKit.mjs';
+import { addressOf, dn, edgeBack, edgeBetween, heapOf, hn, kitTrees, labelUnder, layOut } from './drawingLayoutKit.mjs';
+import { around, deepFreeze, expectCall, expectProblem, kitHeap, load, readProgram, runProgram, show } from './drawingTestKit.mjs';
 
 const { cutValues, expectedTrees, overlaps, readTrees, treesDifference } = await load('./drawingGraph.ts');
 const { drawingSource } = await load('./drawingProgram.ts');
@@ -65,6 +63,12 @@ describe('expectedTrees', () => {
   it('the nodes pointing at one node are sorted by their whole text', () => {
     const heap = heapOf([hn(1, 100, next(3)), hn(2, 20, next(3)), hn(3, 5, next(null))], [['x', 2]]);
     expected(heap, 'next', ['5(100 20<-x)'], '"100" sorts before "20<-x"');
+  });
+  it('a circle, from whichever node gives the smallest string', () => {
+    expected(heapOf([hn(1, 3, next(2)), hn(2, 1, next(3)), hn(3, 2, next(1))], [['list', 1]]), 'next', ['[1 2 3<-list]'], '3 -> 1 -> 2 -> 3');
+    expected(heapOf([hn(1, 7, next(1))], [['a', 1]]), 'next', ['[7<-a]'], '7 points at itself');
+    expected(heapOf([hn(1, 1, next(2)), hn(2, 2, next(3)), hn(3, 3, next(2)), hn(4, 4, next(3)), hn(5, 5, next(null))]), 'next', ['5', '[2(1) 3(4)]'], '1 leads to 2 and 4 to 3 of the circle 2 -> 3 -> 2, and 5 alone');
+    expected(heapOf([hn(1, 1, next(2)), hn(2, 1, next(3)), hn(3, 2, next(1))]), 'next', ['[1 1 2]'], 'two nodes with the same value');
   });
   it('a tree, along either field', () => {
     const tree = heapOf([hn(1, 10, lr(2, 3)), hn(2, 5, lr(null, null)), hn(3, 20, lr(null, 2))], [['r', 1]]);
@@ -122,11 +126,11 @@ describe('readTrees: unsettled, one break at a time', () => {
     settled(edge((e) => { e.x += 1; e.dx -= 1; }), SHARED_TREES, 'edge 1->30 starts 1 right of 1 + 64u: within 2px');
     unsettled(edge((e) => { e.dx += 3.5; }), 'edge 1->30 ends 3.5 right of 30 - 80u');
     settled(edge((e) => { e.dx -= 1; }), SHARED_TREES, 'edge 1->30 ends 1 left of 30 - 80u: within 2px');
-    const level = { id: SHARED.edges[0].id, x: 164, y: 100, dx: 220 - 164, dy: 150 };
+    const level = { id: SHARED.edges[0].id, x: 164, y: 100, dx: 220 - 164, dy: 150, top: null };
     unsettled(changed((g) => { g.edges[0] = level; }), 'edge 1->30 drawn as if u were (1, 0): it starts at (164, 100) and ends at (220, 250), not at 1 + 64u = (151.2, 138.4) and 30 - 80u = (236, 202)');
   });
   it('an edge at no node', () => {
-    unsettled(changed((g) => { g.edges.push({ id: '0x10fe0-0x10fc0', x: 1000, y: 1000, dx: 56, dy: 0 }); }), 'an extra edge far from every node');
+    unsettled(changed((g) => { g.edges.push({ id: '0x10fe0-0x10fc0', x: 1000, y: 1000, dx: 56, dy: 0, top: null }); }), 'an extra edge far from every node');
   });
   it('the node an edge ends at is not 200 right of the one it starts at', () => {
     settled(graphOf([['1', 100, 100], ['2', 300, 100]], [[0, 1]]), ['2(1)'], '2 is 200 right of 1');
@@ -162,9 +166,38 @@ describe('readTrees: unsettled, one break at a time', () => {
     unsettled(changed((g) => { g.nodes.push(dn('9', 100, 700)); }), 'a node 9 exactly on 7');
     settled(changed((g) => { g.nodes.push(dn('9', 102.5, 700)); }), ['0(30<-b(1<-a 2))', '7<-c,d', '9'], 'a node 9 2.5 right of 7 is another place (overlaps reports it, not readTrees)');
   });
-  it('edges forming a circle', () => {
-    // With every edge 200 to the right a circle also breaks that rule; any reason will do.
-    unsettled(graphOf([['1', 100, 100], ['2', 300, 100]], [[0, 1], [1, 0]]), '1 -> 2 -> 1');
+  const LOOP = heapOf([hn(1, 1, next(2)), hn(2, 2, next(3)), hn(3, 3, next(1)), hn(4, 4, next(2))], [['a', 1]]);
+  it('a circle settles with one edge going back, whichever node it starts at', () => {
+    settled(layOut(LOOP, 'next').graph, ['[1<-a 2(4) 3]'], '1 -> 2 -> 3 -> 1 with 4 on 2, drawn from 1');
+    const from2 = graphOf([['2', 100, 100], ['3', 300, 100], ['1', 500, 100]], [[0, 1], [1, 2]]);
+    from2.edges.push(edgeBack({ x: 500, y: 100 }, { x: 100, y: 100 }, `${addressOf(3)}-${addressOf(1)}`));
+    settled(from2, ['[1 2 3]'], '1 -> 2 -> 3 -> 1, drawn from 2');
+    settled(layOut(heapOf([hn(1, 7, next(1))]), 'next').graph, ['[7]'], '7 points at itself');
+  });
+  it('a circle without an edge going back, or with one at the wrong place', () => {
+    unsettled(graphOf([['1', 100, 100], ['2', 300, 100]], [[0, 1], [1, 0]]), '1 -> 2 -> 1, the second edge straight back through the list');
+    for (const [axis, by] of [['x', 2.5], ['y', 2.5], ['dx', 2.5], ['dy', -2.5], ['top', 2.5]]) {
+      const graph = layOut(LOOP, 'next').graph;
+      graph.edges[2][axis] += by;
+      unsettled(graph, `the edge back has its ${axis} ${by} off`);
+    }
+  });
+  it('a line where an edge must go over the list, or a path where it must go straight', () => {
+    const line = layOut(LOOP, 'next').graph;
+    line.edges[2].top = null;
+    unsettled(line, 'the edge back from 3 to 1 is a straight line between the same ends, across 2');
+    const path = layOut(LOOP, 'next').graph;
+    path.edges[0].top = -30;
+    unsettled(path, 'the edge from 1 to 2 is a path');
+  });
+  it('an edge going back that closes no circle, or two in one circle', () => {
+    const at = [{ x: 100, y: 100 }, { x: 300, y: 100 }];
+    const lone = graphOf([['1', 300, 100], ['2', 100, 100]]);
+    lone.edges.push(edgeBack(at[1], at[0], `${addressOf(1)}-${addressOf(2)}`));
+    unsettled(lone, '1 -> 2, though 2 has no next: it belongs right of 1');
+    const twice = graphOf([['1', 100, 100], ['2', 100, 500]]);
+    twice.edges.push(edgeBack({ x: 100, y: 100 }, { x: 100, y: 500 }, `${addressOf(1)}-${addressOf(2)}`), edgeBack({ x: 100, y: 500 }, { x: 100, y: 100 }, `${addressOf(2)}-${addressOf(1)}`));
+    unsettled(twice, '1 -> 2 -> 1 with both edges going back');
   });
 });
 

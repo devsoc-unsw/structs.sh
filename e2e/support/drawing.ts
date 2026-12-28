@@ -98,6 +98,15 @@ export class Drawing {
     return { nodes: circles.map(({ text }) => text).sort(), touching, cutOff, onHover: circles.flatMap(({ title }) => title ?? []).sort() };
   }
 
+  /** How many fully visible arrows go back over a list, as a circular list's last one does, once the drawing has stopped changing. */
+  async settledArrowsBack(stableMs = 500, timeoutMs = 10_000): Promise<number> {
+    const read = () =>
+      this.visualiser
+        .locator('svg g:has(> path[marker-end])')
+        .evaluateAll((arrows) => arrows.map((arrow) => Number(getComputedStyle(arrow).opacity)));
+    return (await this.settled(read, stableMs, timeoutMs, 'fading', '')).filter((opacity) => opacity === 1).length;
+  }
+
   /**
    * Reads `read` every `stableMs` until two reads in a row match, and returns
    * that read. Both start unread, so settling takes two real reads.

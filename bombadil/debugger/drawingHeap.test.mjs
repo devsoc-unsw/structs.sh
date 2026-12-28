@@ -8,8 +8,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  around, expectCall, handWritten, heapOf, hn, isKnown, kitHeap, LIST_FIELDS, load, readProgram, runProgram, show, TREE_FIELDS,
+  around, expectCall, handWritten, isKnown, kitHeap, LIST_FIELDS, load, readProgram, runProgram, show, TREE_FIELDS,
 } from './drawingTestKit.mjs';
+import { heapOf, hn } from './drawingLayoutKit.mjs';
 
 const { heapAt } = await load('./drawingHeap.ts');
 const { drawingSource } = await load('./drawingProgram.ts');

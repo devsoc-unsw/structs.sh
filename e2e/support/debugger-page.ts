@@ -401,6 +401,11 @@ export class DebuggerPage {
     return this.drawing.settledCircles(stableMs, timeoutMs);
   }
 
+  /** How many arrows go back over a list once the drawing has stopped changing (see Drawing). */
+  async settledArrowsBack(stableMs = 500, timeoutMs = 10_000): Promise<number> {
+    return this.drawing.settledArrowsBack(stableMs, timeoutMs);
+  }
+
   /**
    * Errors the page logged with console.error, and exceptions it didn't
    * catch, since it was opened, each with the step it came after, as

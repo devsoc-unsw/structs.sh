@@ -1,7 +1,7 @@
 // Random straight-line C programs for the drawing spec (2c.4): they build,
 // relink and free a list (even seeds) or a tree (odd seeds) of struct node.
-// Every program keeps to the rules the page can draw: values are ints, no
-// field is followed in a circle (B37), at most 6 live nodes.
+// Every program keeps to the rules the page can draw: values are ints, at most
+// 6 live nodes. Following a field may go round in a circle.
 // Live nodes may point at a freed one, but nothing is allocated meanwhile, as
 // the new node may take its address; and a malloc after a free may hold
 // leftovers, so all its fields are set at once. Pure, so it is unit tested in
@@ -18,7 +18,7 @@ const MIN_STATEMENTS = 16;
 const MAX_STATEMENTS = 34;
 /** Weights that make a program soon have several linked nodes, as a drawing without edges checks little. */
 const EARLY_VARS = 4;
-const WEIGHTS = { allocateEarly: 14, allocate: 4, link: 8, share: 32, relink: 2, unlink: 1, mend: 8, mendNull: 2, copy: 0.5, drop: 0.5, reuse: 1, free: 0.6, freePointed: 1, firstValue: 6, value: 4 } as const;
+const WEIGHTS = { allocateEarly: 14, allocate: 4, link: 8, share: 32, relink: 2, unlink: 1, mend: 8, mendNull: 2, circle: 2, itself: 0.12, copy: 0.5, drop: 0.5, reuse: 1, free: 0.6, freePointed: 1, firstValue: 6, value: 4 } as const;
 /** How likely calloc is after a free, for a malloc of 1. */
 const CALLOC_SHARE = 0.25;
 const MALLOC = 'malloc(sizeof(struct node))';
@@ -78,13 +78,14 @@ const dangles = (b: Build, node: Node, field: string): boolean => {
 const pointingAt = (b: Build, id: number, field: string): number[] =>
   Array.from(b.nodes.entries()).filter(([, node]) => node.links[field] === id).map(([at]) => at);
 
-/** Whether `from->field = to` changes the field and keeps it free of circles. */
-function canLink(b: Build, from: number, field: string, to: number): boolean {
-  if (b.nodes.get(from)?.links[field] === to) return false;
-  for (let at: number | null = to; at !== null; at = b.nodes.get(at)?.links[field] ?? null) {
-    if (at === from) return false;
+/** Whether `from->field = to` closes a circle: following the field from `to` leads to `from`. */
+function closesCircle(b: Build, from: number, field: string, to: number): boolean {
+  const seen = new Set<number>();
+  for (let at: number | null = to; at !== null && !seen.has(at); at = b.nodes.get(at)?.links[field] ?? null) {
+    if (at === from) return true;
+    seen.add(at);
   }
-  return true;
+  return false;
 }
 
 function allocate(b: Build): number {
@@ -134,7 +135,7 @@ function addAllocations(b: Build, x: string, target: string, weight: number, add
     node.value = valueOf(b, null);
     b.lines.push(`${x}->value = ${node.value};`);
     for (const field of b.fields) {
-      const others = live(b).filter((y) => canLink(b, b.allocated, field, liveOf(b, y) as number));
+      const others = live(b).filter((y) => liveOf(b, y) !== b.allocated);
       const to = others.length > 0 ? pickOf(b, others) : null;
       node.links[field] = to === null ? null : liveOf(b, to);
       node.set.add(field);
@@ -155,8 +156,8 @@ function addNodeMoves(b: Build, x: string, at: number, add: Add): void {
     if (node.links[field] !== null || !node.set.has(field)) add(mend ? WEIGHTS.mendNull : WEIGHTS.unlink, `${x}->${field} = NULL;`, () => ((node.links[field] = null), setField()));
     for (const y of live(b)) {
       const to = liveOf(b, y) as number;
-      const weight = mend ? WEIGHTS.mend : node.links[field] !== null ? WEIGHTS.relink : pointingAt(b, to, field).length > 0 ? WEIGHTS.share : WEIGHTS.link;
-      if (canLink(b, at, field, to)) add(weight, `${x}->${field} = ${y};`, () => ((node.links[field] = to), setField()));
+      const weight = to === at ? WEIGHTS.itself : closesCircle(b, at, field, to) ? WEIGHTS.circle : mend ? WEIGHTS.mend : node.links[field] !== null ? WEIGHTS.relink : pointingAt(b, to, field).length > 0 ? WEIGHTS.share : WEIGHTS.link;
+      if (node.links[field] !== to) add(weight, `${x}->${field} = ${y};`, () => ((node.links[field] = to), setField()));
     }
   }
   const holders = Array.from(b.vars.keys()).filter((name) => liveOf(b, name) === at);

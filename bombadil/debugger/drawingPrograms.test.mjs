@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { around, expectCall, isKnown, kitHeap, kitTrees, load, readProgram, runProgram, show } from './drawingTestKit.mjs';
+import { kitTrees } from './drawingLayoutKit.mjs';
+import { around, expectCall, isKnown, kitHeap, load, readProgram, runProgram, show } from './drawingTestKit.mjs';
 
 const { DRAWING_FILE, KNOWN_PROGRAMS, treesAt } = await load('./drawingPrograms.ts');
 const { drawingSource } = await load('./drawingProgram.ts');

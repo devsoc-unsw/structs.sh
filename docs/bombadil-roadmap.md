@@ -555,8 +555,9 @@ both before fuzzing deeper debugger workflows.
       and the page takes the pointer again (`menusClose`). The compile and
       engine defaults still apply.
     - Gates: B29 (`configDrawing.ts`), B32 (`configExtractor.ts`), and B30
-      and B31 in the generator (`configActions.ts`). B35 to B37 need
-      programs the spec does not have; the model expects B38. B42 in `configPage.ts` (`seenGroups`, added in 2c.4).
+      and B31 in the generator (`configActions.ts`). B35 and B36 need programs
+      the spec does not have; the model expects B38. B42 in `configPage.ts`
+      (`seenGroups`, added in 2c.4).
     - Run it as an eighth entry in the `bombadil-debugger` matrix.
   - **2c.4. The drawing at every step. (Done in #204.)**
     - A new spec (`bombadil/specs/debugger-drawing.ts`) skips the tour, writes
@@ -565,7 +566,7 @@ both before fuzzing deeper debugger workflows.
       folder. It writes a random straight-line C program into `drawing.c`
       (`drawingProgram.ts`: a seed from 0 to 9999; a list for an even seed, a
       tree for an odd one; 16 to 34 statements that allocate, set values,
-      link, relink, copy, NULL and free nodes), compiles it and makes the
+      link, also in a circle, relink, copy, NULL and free nodes), compiles it and makes the
       first step with a normal click. For a tree it sets Next Node to `right`
       (always in the run's first tree, then about half of the time) while the
       latest step is step 0 (B32). Then it steps on in every way the page
@@ -583,9 +584,10 @@ both before fuzzing deeper debugger workflows.
     - Pure models: `drawingHeap.ts` (the heap just before a line, from the C
       text alone: a tiny interpreter of the generated statements),
       `drawingGraph.ts` (the heap and the drawing written as trees, one string
-      per end node, read only once the drawing is in the client's layout:
-      edges 64 from one node and 80 before the next, 200 to its right, labels
-      90 below, all fully visible) and `drawingPrograms.ts` (the trees at a
+      per end node or circle, read only once the drawing is in the client's
+      layout: edges 64 from one node and 80 before the next, 200 to its right,
+      or for one edge of each circle back over the list, labels 90 below, all
+      fully visible) and `drawingPrograms.ts` (the trees at a
       line, for a generated program from its heap, for a known one from a
       table written by hand). `drawingPage.ts` reads the svg and Next Node's
       field, and `drawingExtractor.ts` counts in the trace how often each
