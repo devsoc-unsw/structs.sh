@@ -43,6 +43,8 @@ cd instrumenter
 cargo test                                   # tests/ uses programs compiled by clang
 # Where the calls land is tested by running programs:
 # client/src/Services/debugger/wasm/recording.*.test.ts
+# That programs still print and end the same is tested with random ones, next to them:
+# instrumentedPrograms.test.ts, where RANDOM_PROGRAMS=5000 tries that many new ones
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 ```
