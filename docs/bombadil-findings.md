@@ -237,11 +237,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `isStackVariableLabelled` (`annotationType.ts`) looks the setting up by name, not by frame.
   - **Temporary gate:** none. `configWatch.ts` expects it. When fixing B38, key stack settings by frame there too.
 
-- **B39. One node pointing at freed memory freezes the whole drawing.**
+- **B39. One node pointing at freed memory freezes the whole drawing.** (Fixed in #283.)
   - **Found by:** `2c.4` probes on `/debugger`; with the gate removed (a node freed while another still points at it), `noConsoleErrors` fails in a live `debugger-drawing` run (`This list has no node with a NULL next, so it has no end`), and with that property left out `drawingMatches` fails (expected `161`, `?`, `?<-d`, drawn `?`, `?<-d(161)`).
   - **Repro:** `free(b)` while `a->next` still is `b`, or `malloc` handing out freed memory before its next field is set: the console logs `This list has no node with a NULL next, so it has no end`, and no node, edge or label of any list changes until the pointer is set again.
   - **Root cause:** `linkedListLayout.ts` `buildRootedTree` throws for a group with no NULL next, and `parseState` then returns nothing for the whole step. Same message as B37, but this needs no circle and is common in delete and queue code.
-  - **Temporary gate:** `bombadil/debugger/drawingProgram.ts`: generated programs never leave a pointer to freed memory in a live node (`free` only of a node nothing points at), and use only calloc after their first free. Allow both when fixing B39.
+  - **Fix:** #283 ends a list at a node whose next is no drawn node, whether it points at a freed node or is what malloc left there. Generated programs now free nodes that others still point at, and use malloc after a free. While a live node points at a freed one they allocate nothing, as the new node may take its address, and they set every field of a malloc after a free at once, as nobody can foretell its leftovers (and use calloc instead while two nodes point at one, as a leftover may be a third, B40): the drawing is not compared until they are set, though it must still raise no error.
 
 - **B40. Nodes are drawn on top of each other when several point at the same one.**
   - **Found by:** `2c.4` probes on `/debugger`; with only the `overlaps` check removed, `nodesApart` fails in one of two 60s `debugger-drawing` runs (`9 and 284 are 75 apart`, with `436` and `9` both pointing at `731` and `284` alone below).
@@ -253,11 +253,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Found by:** `2c.4` probes on `/debugger`; with the gate removed (values up to 999999), `valuesFit` fails at once in a live `debugger-drawing` run (`929968` and `430759` wider than their circles).
   - **Repro:** draw a node holding 999999: it shows as 9999 in the light theme. The text is white and wider than the black circle, so its ends vanish.
   - **Root cause:** `drawableNode.tsx` draws text of 38px in a circle of r 50 whatever its length (`1000` is 102 wide, the circle 100).
-  - **Temporary gate:** `bombadil/debugger/drawingProgram.ts` (`valueOf`): generated values are -99 to 999. Allow longer values when fixing B41.
+  - **Temporary gate:** `bombadil/debugger/drawingProgram.ts` (`valueOf`): generated values are -99 to 999, and `drawingPrograms.ts` (`leftoversIn`): longer numbers that malloc left in a node may be cut off. Allow longer values and drop `leftoversIn` when fixing B41.
 
 - **B42. Parts of the drawing that left can stay in the page for good, fully see-through.**
   - **Found by:** `2c.4`, one 60s `debugger-drawing` run (`bst.c`: a hurry of quick steps near the end, then the slider dragged to step 0).
-  - **Repro:** it depends on timing, and can happen at any step, not only step 0. A program with more nodes shows it best: write `drawingSource(7521)` (`bombadil/debugger/drawingProgram.ts`) into a file, compile it, step to the end, press the left arrow on the slider and at once drag it from about 40% to step 0. Generated programs did it in 7 of 80 tries. With `bst.c` (its last steps, left arrow, then a drag to step 0 in three moves 10ms apart) one script did it in 13 of 78 tries and another in none of 173. The nodes, arrows and labels are then still in the page seconds later, all at opacity 0 (nodes at scale 0.7). Nothing shows on screen.
+  - **Repro:** it depends on timing, and can happen at any step, not only step 0. A program with more nodes shows it best: write `drawingSource(7521)` (`bombadil/debugger/drawingProgram.ts` as of #276: #283 changed the programs) into a file, compile it, step to the end, press the left arrow on the slider and at once drag it from about 40% to step 0. Generated programs did it in 7 of 80 tries. With `bst.c` (its last steps, left arrow, then a drag to step 0 in three moves 10ms apart) one script did it in 13 of 78 tries and another in none of 173. The nodes, arrows and labels are then still in the page seconds later, all at opacity 0 (nodes at scale 0.7). Nothing shows on screen.
   - **Root cause:** not traced further than `AnimatePresence` in `linkedListVisualizer.tsx`: it keeps every leaving part until all have finished leaving, and one whose animation was cut short seems never to finish.
   - **Temporary gate:** `bombadil/debugger/configPage.ts` (`seenGroups`): the drawing is read without its fully see-through parts, as a user sees it. Count them again when fixing B42.
 

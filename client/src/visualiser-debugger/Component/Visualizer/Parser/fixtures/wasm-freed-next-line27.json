@@ -1,0 +1,93 @@
+{
+  "location": {
+    "fileName": "freed_next.c",
+    "lineText": "    again->value = 5;",
+    "lineNumber": 27,
+    "function": "main"
+  },
+  "variables": {
+    "list": {
+      "addr": "0xfff8",
+      "typeName": "struct node *",
+      "value": "0x102a0"
+    },
+    "gone": {
+      "addr": "0xfff4",
+      "typeName": "struct node *",
+      "value": "0x10290"
+    },
+    "other": {
+      "addr": "0xfff0",
+      "typeName": "struct node *",
+      "value": "0x102b0"
+    },
+    "rest": {
+      "addr": "0xffec",
+      "typeName": "struct node *",
+      "value": "0x10280"
+    },
+    "again": {
+      "addr": "0xffe8",
+      "typeName": "struct node *",
+      "value": "0x10290"
+    }
+  },
+  "heap": {
+    "0x10290": {
+      "addr": "0x10290",
+      "typeName": "struct node",
+      "value": {
+        "value": {
+          "typeName": "int",
+          "value": 65716
+        },
+        "next": {
+          "typeName": "struct node *",
+          "value": "0x100b4"
+        }
+      }
+    },
+    "0x10280": {
+      "addr": "0x10280",
+      "typeName": "struct node",
+      "value": {
+        "value": {
+          "typeName": "int",
+          "value": 3
+        },
+        "next": {
+          "typeName": "struct node *",
+          "value": "0x0"
+        }
+      }
+    },
+    "0x102b0": {
+      "addr": "0x102b0",
+      "typeName": "struct node",
+      "value": {
+        "value": {
+          "typeName": "int",
+          "value": 8
+        },
+        "next": {
+          "typeName": "struct node *",
+          "value": "0x0"
+        }
+      }
+    },
+    "0x102a0": {
+      "addr": "0x102a0",
+      "typeName": "struct node",
+      "value": {
+        "value": {
+          "typeName": "int",
+          "value": 1
+        },
+        "next": {
+          "typeName": "struct node *",
+          "value": "0x10280"
+        }
+      }
+    }
+  }
+}

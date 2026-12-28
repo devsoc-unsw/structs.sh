@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataStructureType, UserAnnotation } from '../../../Types/annotationType';
 import { ProgramState } from '../../../Types/programState';
 import { LinkedListParser } from './linkedListParser';
 import gdbState from './fixtures/gdb-linked-list-state.json';
 import reverseLine24 from './fixtures/wasm-delete-reverse-line24.json';
 import deleteFirstLine18 from './fixtures/wasm-delete-first-line18.json';
+import freedNextLine24 from './fixtures/wasm-freed-next-line24.json';
+import freedNextLine27 from './fixtures/wasm-freed-next-line27.json';
 
 // Recorded from the GDB debugger, stopped at line 20 of
 // e2e/programs/linked_list.c, after the list 1 -> 2 -> 3 has been built.
@@ -204,5 +206,74 @@ describe('LinkedListParser with pointers that point at no drawn node', () => {
         `${where}: pointer labels drawn; head points at the freed node, so only rest is drawn`
       ).toEqual(['rest -> node 2']);
     });
+  });
+});
+
+// Nodes whose next is neither NULL nor a node on the heap. The user saw the
+// whole drawing stop changing until the pointer was set again, with "This list
+// has no node with a NULL next, so it has no end" in the console.
+//
+// Recorded from the wasm debugger on e2e/programs/freed_next.c, in the same
+// way as the two states above:
+// - wasm-freed-next-line24.json: stopped on line 24. Line 22 freed node 2
+//   (0x10290) while nodes 1 and 7 both pointed at it, and line 23 set the 7 to
+//   8. Node 3, which node 2 pointed at, is still on the heap.
+// - wasm-freed-next-line27.json: stopped on line 27, just after malloc on line
+//   26 handed out node 2's memory again. Its fields still hold what the
+//   allocator left there: value 65716, next 0x100b4, which is no node.
+describe('LinkedListParser with nodes whose next is not on the heap', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const draw = (input: unknown, names: string[], where: string) => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const stackAnnotation = Object.fromEntries(
+      names.map((name) => [name, { typeName: 'struct node *' }])
+    );
+    const graph = new LinkedListParser().parseState(input as ProgramState, {
+      typeAnnotation: annotation.typeAnnotation,
+      stackAnnotation,
+    });
+    expect(errors.mock.calls.flat(), `${where}: errors logged while drawing`).toEqual([]);
+    return drawing(graph, where);
+  };
+  const labelOf = (graph: Drawing, uid: string) =>
+    graph.nodes.find((node) => node.uid === uid)?.label ?? `no drawn node (${uid})`;
+  const labels = (graph: Drawing) => graph.nodes.map((node) => node.label).sort();
+  const links = (graph: Drawing) =>
+    graph.edges.map((e) => `${labelOf(graph, e.fromNodeUid)} -> ${labelOf(graph, e.toNodeUid)}`);
+  const pointers = (graph: Drawing) =>
+    graph.pointers.map((p) => `${p.label} -> ${labelOf(graph, p.attachedUid)}`).sort();
+  /** Pairs of nodes drawn less than a node's width (100) apart. */
+  const overlapping = (graph: Drawing) =>
+    graph.nodes.flatMap((a, i) =>
+      graph.nodes
+        .slice(i + 1)
+        .filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < 100)
+        .map((b) => `${a.label} at (${a.x}, ${a.y}) and ${b.label} at (${b.x}, ${b.y})`)
+    );
+
+  it('draws every live node when two of them still point at a freed one', () => {
+    const where = 'freed_next.c line 24 (nodes 1 and 8 -> freed node 2, node 3 alone)';
+    const graph = draw(freedNextLine24, ['list', 'gone', 'other', 'rest'], where);
+    expect(labels(graph), `${where}: labels of the nodes drawn`).toEqual(['1', '3', '8']);
+    expect(links(graph), `${where}: edges drawn; none, as freed node 2 is not drawn`).toEqual([]);
+    expect(pointers(graph), `${where}: pointer labels; gone points at the freed node`).toEqual([
+      'list -> 1',
+      'other -> 8',
+      'rest -> 3',
+    ]);
+    expect(overlapping(graph), `${where}: nodes drawn on top of each other`).toEqual([]);
+  });
+
+  it('draws a node malloc made from freed memory before its next is set', () => {
+    const where = 'freed_next.c line 27 (1 -> 3, node 8, new node with leftover next 0x100b4)';
+    const graph = draw(freedNextLine27, ['list', 'gone', 'other', 'rest', 'again'], where);
+    expect(labels(graph), `${where}: labels of the nodes drawn`).toEqual(['1', '3', '65716', '8']);
+    expect(links(graph), `${where}: edges drawn`).toEqual(['1 -> 3']);
+    expect(
+      pointers(graph),
+      `${where}: pointer labels; gone still holds the address malloc handed out again`
+    ).toEqual(['gone, again -> 65716', 'list -> 1', 'other -> 8', 'rest -> 3']);
+    expect(overlapping(graph), `${where}: nodes drawn on top of each other`).toEqual([]);
   });
 });

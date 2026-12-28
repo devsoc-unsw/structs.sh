@@ -8,12 +8,12 @@ export type Heap = { nodes: readonly HeapNode[]; pointers: readonly { name: stri
 
 const NAME = '[a-z]';
 const SIZE = 'sizeof\\(struct node\\)';
-const ALLOC = `(?:malloc\\(${SIZE}\\)|calloc\\(1, ${SIZE}\\))`;
+const ALLOC = `(malloc\\(${SIZE}\\)|calloc\\(1, ${SIZE}\\))`;
 
 /** The statements, each as a pattern of one whole trimmed line. */
 const STATEMENTS = {
   declare: new RegExp(`^struct node \\*(${NAME}) = ${ALLOC};$`),
-  calloc: new RegExp(`^(${NAME}) = calloc\\(1, ${SIZE}\\);$`),
+  allocate: new RegExp(`^(${NAME}) = ${ALLOC};$`),
   value: new RegExp(`^(${NAME})->value = (-?\\d+);$`),
   linkNull: new RegExp(`^(${NAME})->([a-z]+) = NULL;$`),
   link: new RegExp(`^(${NAME})->([a-z]+) = (${NAME});$`),
@@ -22,7 +22,13 @@ const STATEMENTS = {
   free: new RegExp(`^free\\((${NAME})\\);$`),
 } as const;
 
-type Node = { id: number; value: number | null; links: Record<string, number | null> };
+type Node = {
+  id: number;
+  value: number | null;
+  links: Record<string, number | null>;
+  /** What malloc may have left in it and no statement has set since: `value` and pointer fields. */
+  leftovers: Set<string>;
+};
 
 /** The interpreter's state: variables in the order declared, and every node ever allocated. */
 type Machine = {
@@ -58,41 +64,51 @@ function liveNodeOf(m: Machine, name: string): Node | null {
   return m.nodes.get(at) ?? null;
 }
 
-function allocate(m: Machine): number {
+const liveNodes = (m: Machine): Node[] => Array.from(m.nodes.values()).filter((node) => !m.freed.has(node.id));
+
+/**
+ * Points `name` at a new node; false while something points at a freed one,
+ * as the new node may take its address. The heap is zeroed until the first
+ * free, but after it only calloc's memory is.
+ */
+function allocate(m: Machine, name: string, call: string): boolean {
+  const held = [...liveNodes(m).flatMap((node) => Object.values(node.links)), ...Array.from(m.vars.entries()).flatMap(([v, at]) => (v === name ? [] : [at]))];
+  if (held.some((at) => at !== null && m.freed.has(at))) return false;
   m.allocated += 1;
-  m.nodes.set(m.allocated, { id: m.allocated, value: null, links: Object.fromEntries(m.fields.map((f) => [f, null])) });
-  return m.allocated;
+  const leftovers = new Set(m.freed.size > 0 && call.startsWith('malloc') ? ['value', ...m.fields] : []);
+  m.nodes.set(m.allocated, { id: m.allocated, value: null, links: Object.fromEntries(m.fields.map((f) => [f, null])), leftovers });
+  m.vars.set(name, m.allocated);
+  return true;
 }
 
 /** Runs one statement; false when it is not one of the statements, or would dereference, free or copy what it may not. */
 function run(m: Machine, text: string): boolean {
   let match: RegExpExecArray | null;
   if ((match = STATEMENTS.declare.exec(text))) {
-    if (m.vars.has(match[1])) return false;
-    m.vars.set(match[1], allocate(m));
-    return true;
+    return !m.vars.has(match[1]) && allocate(m, match[1], match[2]);
   }
-  if ((match = STATEMENTS.calloc.exec(text))) {
-    if (!m.vars.has(match[1])) return false;
-    m.vars.set(match[1], allocate(m));
-    return true;
+  if ((match = STATEMENTS.allocate.exec(text))) {
+    return m.vars.has(match[1]) && allocate(m, match[1], match[2]);
   }
   if ((match = STATEMENTS.value.exec(text))) {
     const node = liveNodeOf(m, match[1]);
     if (!node || !m.hasValue) return false;
     node.value = Number(match[2]);
+    node.leftovers.delete('value');
     return true;
   }
   if ((match = STATEMENTS.linkNull.exec(text))) {
     const node = liveNodeOf(m, match[1]);
     if (!node || !m.fields.includes(match[2])) return false;
     node.links[match[2]] = null;
+    node.leftovers.delete(match[2]);
     return true;
   }
   if ((match = STATEMENTS.link.exec(text))) {
     const node = liveNodeOf(m, match[1]);
     if (!node || !m.fields.includes(match[2]) || !m.vars.has(match[3])) return false;
     node.links[match[2]] = m.vars.get(match[3]) ?? null;
+    node.leftovers.delete(match[2]);
     return true;
   }
   if ((match = STATEMENTS.setNull.exec(text))) {
@@ -120,8 +136,9 @@ function run(m: Machine, text: string): boolean {
 /**
  * The heap just before 1-based `line` runs, or null when that is not a
  * statement line of main (the return counts as one) or a statement before it
- * is not one this interpreter knows. Nodes are live ones by id; pointers the
- * variables on a live node, in the order declared.
+ * is not one this interpreter knows, or a live node may still hold what
+ * malloc left there. Nodes are live ones by id, whose links may be the id of
+ * a freed node; pointers the variables on a live node, in the order declared.
  */
 export function heapAt(source: string, line: number): Heap | null {
   const lines = source.split('\n');
@@ -135,9 +152,8 @@ export function heapAt(source: string, line: number): Heap | null {
   for (let i = main + 1; i < line - 1; i += 1) {
     if (!run(m, lines[i].trim())) return null;
   }
-  const nodes = Array.from(m.nodes.values())
-    .filter((node) => !m.freed.has(node.id))
-    .map((node): HeapNode => ({ id: node.id, value: node.value, links: { ...node.links } }));
+  if (liveNodes(m).some((node) => node.leftovers.size > 0)) return null;
+  const nodes = liveNodes(m).map((node): HeapNode => ({ id: node.id, value: node.value, links: { ...node.links } }));
   const pointers = Array.from(m.vars.entries()).flatMap(([name, at]) => (at !== null && !m.freed.has(at) ? [{ name, at }] : []));
   return { nodes, pointers };
 }

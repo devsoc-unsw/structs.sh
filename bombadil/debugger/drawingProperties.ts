@@ -1,15 +1,16 @@
 // Checkpoint 2c.4 properties for the drawing beside the Configure panel: at
-// every step of a generated program, and at the lines of the known programs
-// whose picture is always the same, the drawing is the heap at the line
-// shown (drawingHeap.ts, drawingGraph.ts). For any program it settles into
-// the client's layout, its nodes keep apart and its values fit their
-// circles. Each time-limited check holds for one subject (the session, the
-// step shown and the field): a new one restarts it. drawingActions.ts waits
-// while one is open, so no move of the spec's cancels it
+// every step of a generated program (but those where a node may still hold
+// what malloc left in it, which nobody can foretell), and at the lines of the
+// known programs whose picture is always the same, the drawing is the heap at
+// the line shown (drawingHeap.ts, drawingGraph.ts). For any program it
+// settles into the client's layout, its nodes keep apart and its values fit
+// their circles. Each time-limited check holds for one subject (the session,
+// the step shown and the field): a new one restarts it. drawingActions.ts
+// waits while one is open, so no move of the spec's cancels it
 // (drawingExtractor.ts counts how often each was met or cancelled, for the
-// trace). Gates for client bugs: B39 and B41 in the generated programs
-// (drawingProgram.ts), B40 in drawingGraph.ts's overlaps, B42 in
-// configPage.ts's seenGroups.
+// trace). Gates for client bugs: B41 in the generated programs' values
+// (drawingProgram.ts) and in what malloc left in their nodes (leftoversIn),
+// B40 in drawingGraph.ts's overlaps, B42 in configPage.ts's seenGroups.
 import { always, eventually } from '@antithesishq/bombadil';
 import { drawingCell } from './drawingExtractor.ts';
 

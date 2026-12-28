@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  around, expectCall, handWritten, heapOf, hn, kitHeap, LIST_FIELDS, load, readProgram, runProgram, show, TREE_FIELDS,
+  around, expectCall, handWritten, heapOf, hn, isKnown, kitHeap, LIST_FIELDS, load, readProgram, runProgram, show, TREE_FIELDS,
 } from './drawingTestKit.mjs';
 
 const { heapAt } = await load('./drawingHeap.ts');
@@ -84,6 +84,54 @@ describe('heapAt: hand-written lists', () => {
       [12, heapOf([hn(1, null, next(null)), n3, hn(4, null, next(1))], [['a', 1], ['b', 4]]), 'at the return: 4 -> 1'],
     ]);
   });
+  it('a live node still pointing at a freed one', () => {
+    const body = [
+      'struct node *a = malloc(sizeof(struct node));', // 0: node 1
+      'struct node *b = malloc(sizeof(struct node));', // 1: node 2
+      'a->next = b;', // 2
+      'free(b);', // 3
+      'b = NULL;', // 4
+      'a->value = 6;', // 5
+      'a->next = NULL;', // 6
+    ];
+    expectHeaps(LIST_FIELDS, body, [
+      [4, heapOf([hn(1, null, next(2))], [['a', 1]]), 'node 2 is gone, and a->next is still its id'],
+      [6, heapOf([hn(1, 6, next(2))], [['a', 1]]), 'node 1 has value 6, its next as it was'],
+      [7, heapOf([hn(1, 6, next(null))], [['a', 1]]), 'a->next set to NULL'],
+    ]);
+  });
+  it('malloc after a free: not known until the value and every field are set, as it may hold leftovers', () => {
+    const free = ['struct node *a = malloc(sizeof(struct node));', 'free(a);', 'a = NULL;'];
+    const list = [...free, 'a = malloc(sizeof(struct node));', 'a->value = 5;', 'a->next = NULL;'];
+    expectHeaps(LIST_FIELDS, list, [
+      [3, EMPTY, 'empty: node 1 is freed'],
+      [4, null, 'not known: value and next may be leftovers'],
+      [5, null, 'not known: next may be a leftover'],
+      [6, heapOf([hn(2, 5, next(null))], [['a', 2]]), 'node 2, all of it set'],
+    ]);
+    const tree = [...free, 'struct node *b = malloc(sizeof(struct node));', 'b->right = NULL;', 'b->value = 5;', 'b->left = NULL;'];
+    expectHeaps(TREE_FIELDS, tree, [
+      [6, null, 'not known: left may be a leftover'],
+      [7, heapOf([hn(2, 5, lr(null, null))], [['b', 2]]), 'node 2, all of it set, in any order'],
+    ]);
+    expectHeaps(LIST_FIELDS, [...free, 'a = calloc(1, sizeof(struct node));'], [
+      [4, heapOf([hn(2, null, next(null))], [['a', 2]]), 'known at once: calloc clears the memory'],
+    ]);
+    expectHeaps(LIST_FIELDS, [...free, 'a = malloc(sizeof(struct node));', 'free(a);'], [
+      [5, EMPTY, 'empty: the node with leftovers is freed too'],
+    ]);
+  });
+  it('an allocation while something points at a freed node: not known from there on, as it may take that address', () => {
+    const start = ['struct node *a = malloc(sizeof(struct node));', 'struct node *b = malloc(sizeof(struct node));', 'a->next = b;', 'free(b);'];
+    expectHeaps(LIST_FIELDS, [...start, 'b = calloc(1, sizeof(struct node));', 'a->next = NULL;'], [
+      [4, heapOf([hn(1, null, next(2))], [['a', 1]]), 'node 1 alone'],
+      [5, null, 'not known: a->next may point at the new node'],
+      [6, null, 'not known after it either'],
+    ]);
+    expectHeaps(LIST_FIELDS, ['struct node *a = malloc(sizeof(struct node));', 'free(a);', 'struct node *b = calloc(1, sizeof(struct node));'], [
+      [3, null, 'not known: a may point at the new node'],
+    ]);
+  });
   it('any whole number is a value, and setting a field to NULL again changes nothing', () => {
     const body = ['struct node *f = malloc(sizeof(struct node));', 'f->value = 0;', 'f->next = NULL;', 'f->value = 1234;', 'f->value = -500;'];
     expectHeaps(LIST_FIELDS, body, [
@@ -135,14 +183,14 @@ describe('heapAt: null', () => {
   });
   it('for a line after a statement it does not know, but not before it', () => {
     const unknown = [
-      'int k = 3;', 'a->next->value = 3;', 'a->value++;', 'free(a->next);', 'a = malloc(sizeof(struct node));',
+      'int k = 3;', 'a->next->value = 3;', 'a->value++;', 'free(a->next);',
       'a->left = NULL;', 'printf("%d\\n", a->value);', 'struct node *b = a;', 'a->value = b;',
     ];
     for (const statement of unknown) {
       const program = handWritten(LIST_FIELDS, ['struct node *a = calloc(1, sizeof(struct node));', 'a->value = 1;', statement, 'a->value = 2;']);
       const known = heapOf([hn(1, 1, next(null))], [['a', 1]]);
       expectCall('heapAt', heapAt, [program.text, program.first + 2], known, `the statements before line ${program.first + 2} are all known (the unknown ${show(statement)} is at that line):\n${program.text}`);
-      none(program.text, program.first + 3, `${show(statement)} comes before line ${program.first + 3} and is not one of the contract's statements (a list has no left; only calloc may be assigned)`);
+      none(program.text, program.first + 3, `${show(statement)} comes before line ${program.first + 3} and is not one of the contract's statements (a list has no left)`);
       none(program.text, program.returnLine, `${show(statement)} comes before the return`);
     }
   });
@@ -157,9 +205,9 @@ describe('heapAt: generated programs, at every line, against the kit\'s reader',
       const { states } = runProgram(read.statements, read.fields);
       const lines = [...read.statements.map((s) => s.line), read.returnLine];
       lines.forEach((line, k) => {
-        const expected = JSON.parse(JSON.stringify(kitHeap(states[k])));
+        const expected = isKnown(states[k]) ? JSON.parse(JSON.stringify(kitHeap(states[k]))) : null;
         const actual = JSON.parse(JSON.stringify(heapAt(text, line) ?? null));
-        assert.deepEqual(actual, expected, `heapAt(drawingSource(${seed}), ${line}) should be the heap the kit reads before that line, ${show(expected)}; got ${show(actual)}\n${around(text, line)}`);
+        assert.deepEqual(actual, expected, `heapAt(drawingSource(${seed}), ${line}) should be the heap the kit reads before that line (null while a node holds leftovers), ${show(expected)}; got ${show(actual)}\n${around(text, line)}`);
       });
       for (const line of [1, read.mainLine, read.returnLine + 1]) {
         assert.equal(heapAt(text, line), null, `heapAt(drawingSource(${seed}), ${line}) should be null: line ${line} is not a statement line of main\n${around(text, line)}`);

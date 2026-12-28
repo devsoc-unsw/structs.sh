@@ -1,9 +1,10 @@
 // The C programs the debugger spec opens: every e2e/programs/*.c (only
-// compile_error.c fails to compile) and the examples the debugger is bundled
-// with. The seeded file system holds both, as LocalStorageFS stores it.
-// annotate.c is known too, but only the Configure spec (2c.3) writes it, and
-// drawing.c, which the drawing spec (2c.4) writes and fills with generated
-// programs.
+// compile_error.c fails to compile) but all_headers.c and freed_next.c (which
+// draws a leftover value too long for its circle, B41), and the examples the
+// debugger is bundled with. The seeded file system holds both, as
+// LocalStorageFS stores it. annotate.c is known too, but only the Configure
+// spec (2c.3) writes it, and drawing.c, which the drawing spec (2c.4) writes
+// and fills with generated programs.
 import {
   INITIAL_LOCAL_STORAGE_FS,
   type IFileDirNode,

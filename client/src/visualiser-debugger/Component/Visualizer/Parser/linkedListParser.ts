@@ -25,7 +25,7 @@ export class LinkedListParser implements Parser {
     });
 
     try {
-      const nodesPosition = layOutLinkedLists(linkedList, nodesByUid);
+      const nodesPosition = layOutLinkedLists(nodesByUid);
       const { nodes, edges } = buildNodesAndEdges(nodesByUid, nodesPosition, cacheEntity);
       const pointers = buildPointerLabels(
         programState,

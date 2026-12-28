@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { around, expectCall, kitHeap, load, readProgram, runProgram, show } from './drawingTestKit.mjs';
+import { around, danglingIn, expectCall, kitHeap, load, readProgram, runProgram, show } from './drawingTestKit.mjs';
 
 const { DRAWING_SEEDS, drawingSource, isDrawingSource } = await load('./drawingProgram.ts');
 
@@ -88,7 +88,7 @@ describe('the rules, at every line of every seed', () => {
       });
     }
   });
-  it('3. a freed node has no live node pointing at it, and its variables are set to NULL on the next lines', () => {
+  it('3. the variables on a freed node are set to NULL on the next lines', () => {
     for (const seed of RULE_SEEDS) {
       const program = programOf(seed);
       const { statements } = program.read;
@@ -96,8 +96,6 @@ describe('the rules, at every line of every seed', () => {
         if (op.kind !== 'free') return;
         const before = program.run.states[k];
         const freed = before.vars.find((v) => v.name === op.x).at;
-        const pointing = before.nodes.filter((n) => n.id !== freed && Object.values(n.links).includes(freed)).map((n) => n.id);
-        assert.deepEqual(pointing, [], `${at(seed, line)}rule 3: no live node should point at node #${freed} when it is freed (B39 freezes the drawing); nodes ${show(pointing)} do`);
         const names = before.vars.filter((v) => v.at === freed).map((v) => v.name).sort();
         const next = statements.slice(k + 1, k + 1 + names.length);
         const nulled = next.filter((s) => s.op.kind === 'null').map((s) => s.op.x).sort();
@@ -105,13 +103,38 @@ describe('the rules, at every line of every seed', () => {
       });
     }
   });
-  it('4. after the first free only calloc is used', () => {
+  it('4a. nothing is allocated while a live node points at a freed one', () => {
     for (const seed of RULE_SEEDS) {
-      let freed = false;
-      for (const { line, op } of programOf(seed).read.statements) {
-        assert.ok(!(freed && op.alloc === 'malloc'), `${at(seed, line)}rule 4: after a free, malloc may hand out freed memory with leftovers (B39); only calloc should be used`);
-        freed ||= op.kind === 'free';
-      }
+      const { read, run } = programOf(seed);
+      read.statements.forEach(({ line, op }, k) => {
+        if (!op.alloc) return;
+        const dangling = danglingIn(run.states[k]).map((n) => n.id);
+        assert.deepEqual(dangling, [], `${at(seed, line)}rule 4a: the new node may take the freed one's address, so nodes ${show(dangling)} could point at it, which the text can't tell`);
+      });
+    }
+  });
+  it('4b. the value and every field of a malloc after a free are set on the next lines', () => {
+    for (const seed of RULE_SEEDS) {
+      const { read, run } = programOf(seed);
+      read.statements.forEach(({ line, op }, k) => {
+        if (op.alloc !== 'malloc' || !run.states[k].freed) return;
+        const next = read.statements.slice(k + 1, k + 2 + read.fields.length);
+        const set = next.filter((s) => s.op.x === op.x).map((s) => (s.op.kind === 'value' ? 'value' : s.op.field));
+        assert.deepEqual(set, ['value', ...read.fields], `${at(seed, line)}rule 4b: this malloc may hand out freed memory with leftovers nobody can foretell, so the next lines should set ${op.x}'s value and then ${show(read.fields)}; they are ${show(next.map((s) => s.code))}`);
+      });
+    }
+  });
+  it('4c. no malloc after a free while two nodes point at one', () => {
+    for (const seed of RULE_SEEDS) {
+      const { read, run } = programOf(seed);
+      read.statements.forEach(({ line, op }, k) => {
+        if (op.alloc !== 'malloc' || !run.states[k].freed) return;
+        for (const field of read.fields) {
+          const targets = arrows(kitHeap(run.states[k]), field).map(([, to]) => to);
+          const doubled = targets.filter((to, i) => targets.indexOf(to) !== i);
+          assert.deepEqual(doubled, [], `${at(seed, line)}rule 4c: a leftover ${field} may point at a live node too, which would break rule 5 (B40); two nodes already point at ${show(doubled)}`);
+        }
+      });
     }
   });
   it('5. per field at most two nodes point at one node, and only one node is pointed at by two', () => {
@@ -170,7 +193,9 @@ describe('coverage over seeds 0 to 199: each kind of program is at least 30%', (
     const firstFree = kinds.findIndex((op) => op.kind === 'free');
     const found = {
       freesANode: firstFree >= 0,
-      allocatesAfterAFree: firstFree >= 0 && kinds.slice(firstFree).some((op) => op.kind === 'declare' || op.kind === 'calloc'),
+      allocatesAfterAFree: firstFree >= 0 && kinds.slice(firstFree).some((op) => op.alloc),
+      pointsAtAFreedNode: program.run.states.some((world) => danglingIn(world).length > 0),
+      mallocsAfterAFree: firstFree >= 0 && kinds.slice(firstFree).some((op) => op.alloc === 'malloc'),
       chainOf3: false, threeGroups: false, twoOnOneNode: false, twoVariablesOnOneNode: false, nodeWithoutVariable: false,
     };
     for (const world of program.run.states) {

@@ -1,5 +1,5 @@
 import { test, expect } from '../support/test';
-import type { PointerLabel } from '../support/debugger-page';
+import { DebuggerPage, type PointerLabel } from '../support/debugger-page';
 
 // Line numbers refer to e2e/programs/linked_list.c.
 
@@ -102,5 +102,34 @@ test.describe('linked list visualisation', () => {
         `at the new node 3; pointer labels and the node each is beside ` +
         `(labels drawn: [${(await debuggerPage.settledVisibleLabels()).join(', ')}])`,
     ).toBe('[n beside node 3]');
+  });
+
+  // Line numbers refer to e2e/programs/freed_next.c. What the user saw: from
+  // free(gone) on, nothing in the drawing changed until the last node pointing
+  // at the freed one was set again, with an error in the console at each step.
+  test('the drawing keeps up while nodes still point at a freed one', async ({ debuggerPage }) => {
+    await debuggerPage.openProgram('freed_next.c');
+    await debuggerPage.startSession();
+    const nodesAt = async (line: number) => {
+      await debuggerPage.stepUntilLine(line);
+      return DebuggerPage.nodeValues(await debuggerPage.settledVisibleLabels()).sort();
+    };
+
+    expect(await nodesAt(22), 'freed_next.c line 22, before free(gone): nodes drawn').toEqual(['1', '2', '3', '7']);
+    expect
+      .soft(await nodesAt(23), 'freed_next.c line 23, after free(gone): node 2 gone, nodes 1 and 7 still point at it')
+      .toEqual(['1', '3', '7']);
+    expect
+      .soft(await nodesAt(24), 'freed_next.c line 24, after other->value = 8: the 7 is now drawn as 8')
+      .toEqual(['1', '3', '8']);
+    expect
+      .soft(show(await debuggerPage.settledPointerLabels()), 'freed_next.c line 24: pointer labels; gone points at the freed node')
+      .toBe('[list beside node 1, other beside node 8, rest beside node 3]');
+    expect
+      .soft(await nodesAt(28), 'freed_next.c line 28, malloc reused the freed memory and its value was set to 5, its next not yet')
+      .toEqual(['1', '3', '5', '8']);
+    expect
+      .soft(debuggerPage.consoleErrors(), 'freed_next.c stepped to line 28: errors the page logged or threw')
+      .toEqual([]);
   });
 });

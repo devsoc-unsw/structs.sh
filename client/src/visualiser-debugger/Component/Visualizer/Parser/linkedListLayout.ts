@@ -129,15 +129,25 @@ function groupLinkedLists(
   return groups;
 }
 
+/**
+ * The nodes with every next that is no drawn node set to NULL. It may point at
+ * a freed node, or be what malloc left there; either way the list ends here.
+ */
+function endListsAtUndrawnNodes(nodesByUid: Map<Addr, LinkedListNode>): Map<Addr, LinkedListNode> {
+  const ended: Map<Addr, LinkedListNode> = new Map();
+  nodesByUid.forEach((node, uid) => {
+    ended.set(uid, nodesByUid.has(node.next) ? node : { ...node, next: '0x0' });
+  });
+  return ended;
+}
+
 /** Where each node is drawn, each group in its own band. */
-export function layOutLinkedLists(
-  linkedList: LinkedListNode[],
-  nodesByUid: Map<Addr, LinkedListNode>
-): Map<Addr, Position> {
+export function layOutLinkedLists(nodesByUid: Map<Addr, LinkedListNode>): Map<Addr, Position> {
   const nodesPosition: Map<Addr, Position> = new Map();
+  const endedByUid = endListsAtUndrawnNodes(nodesByUid);
   let idx = 0;
 
-  groupLinkedLists(linkedList, nodesByUid).forEach((linkedListGroupNodes) => {
+  groupLinkedLists([...endedByUid.values()], endedByUid).forEach((linkedListGroupNodes) => {
     if (linkedListGroupNodes.length === 0) {
       return;
     }

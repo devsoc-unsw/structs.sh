@@ -19,7 +19,8 @@ const SIZE = 'sizeof\\(struct node\\)';
 const FORMS = [
   ['declare', new RegExp(`^struct node \\*([a-f]) = (malloc)\\(${SIZE}\\);$`)],
   ['declare', new RegExp(`^struct node \\*([a-f]) = (calloc)\\(1, ${SIZE}\\);$`)],
-  ['calloc', new RegExp(`^([a-f]) = calloc\\(1, ${SIZE}\\);$`)],
+  ['allocate', new RegExp(`^([a-f]) = (malloc)\\(${SIZE}\\);$`)],
+  ['allocate', new RegExp(`^([a-f]) = (calloc)\\(1, ${SIZE}\\);$`)],
   ['value', /^([a-f])->value = (-?(?:0|[1-9]\d*));$/],
   ['linkNull', /^([a-f])->([a-z]+) = NULL;$/],
   ['link', /^([a-f])->([a-z]+) = ([a-f]);$/],
@@ -34,8 +35,8 @@ export function parseStatement(code, fields) {
     const m = pattern.exec(code);
     if (!m) continue;
     switch (kind) {
-      case 'declare': return { kind, x: m[1], alloc: m[2] };
-      case 'calloc': return { kind, x: m[1], alloc: 'calloc' };
+      case 'declare':
+      case 'allocate': return { kind, x: m[1], alloc: m[2] };
       case 'value': return { kind, x: m[1], value: Number(m[2]) };
       case 'linkNull': return fields.includes(m[2]) ? { kind, x: m[1], field: m[2] } : null;
       case 'link': return fields.includes(m[2]) ? { kind, x: m[1], field: m[2], y: m[3] } : null;
@@ -88,13 +89,14 @@ export function readProgram(text) {
 // Running ------------------------------------------------------------------------
 /**
  * The world before each statement and after the last: live nodes by id, each
- * with its value, links and the fields ever set; variables in declaration order
+ * with its value, links, the fields ever set and its leftovers (what a malloc
+ * after a free left unset, so nobody can tell what it holds); variables in declaration order
  * with the id they hold (null for NULL; a freed id stays until reassigned).
  * faults[k] says how statement k uses something NULL, freed or not declared,
  * or declares a variable twice (null when it does not).
  */
 export function runProgram(statements, fields) {
-  let world = { nextId: 1, nodes: [], vars: [] };
+  let world = { nextId: 1, freed: false, nodes: [], vars: [] };
   const states = [world];
   const faults = [];
   for (const { op } of statements) {
@@ -107,9 +109,9 @@ export function runProgram(statements, fields) {
 }
 
 function stepWorld(world, op, fields) {
-  const nodes = world.nodes.map((n) => ({ ...n, links: { ...n.links }, set: [...n.set] }));
+  const nodes = world.nodes.map((n) => ({ ...n, links: { ...n.links }, set: [...n.set], leftovers: [...n.leftovers] }));
   const vars = world.vars.map((v) => ({ ...v }));
-  let { nextId } = world;
+  let { nextId, freed } = world;
   const faults = [];
   const variable = (name) => vars.find((v) => v.name === name) ?? null;
   const declared = (name, use) => {
@@ -126,7 +128,8 @@ function stepWorld(world, op, fields) {
     return node;
   };
   const fresh = () => {
-    const node = { id: nextId, value: null, links: Object.fromEntries(fields.map((f) => [f, null])), set: [] };
+    const leftovers = freed && op.alloc === 'malloc' ? ['value', ...fields] : [];
+    const node = { id: nextId, value: null, links: Object.fromEntries(fields.map((f) => [f, null])), set: [], leftovers };
     nextId += 1;
     nodes.push(node);
     return node.id;
@@ -140,7 +143,7 @@ function stepWorld(world, op, fields) {
       else vars.push({ name: op.x, at: id });
       break;
     }
-    case 'calloc': {
+    case 'allocate': {
       const v = declared(op.x, 'assigns');
       const id = fresh();
       if (v) v.at = id;
@@ -148,7 +151,7 @@ function stepWorld(world, op, fields) {
     }
     case 'value': {
       const n = nodeOf(op.x, 'dereferences');
-      if (n) n.value = op.value;
+      if (n) Object.assign(n, { value: op.value, leftovers: n.leftovers.filter((f) => f !== 'value') });
       break;
     }
     case 'linkNull':
@@ -158,6 +161,7 @@ function stepWorld(world, op, fields) {
       if (n) {
         n.links[op.field] = to;
         n.set.push(op.field);
+        n.leftovers = n.leftovers.filter((f) => f !== op.field);
       }
       break;
     }
@@ -175,12 +179,19 @@ function stepWorld(world, op, fields) {
     case 'free': {
       const n = nodeOf(op.x, 'frees');
       if (n) nodes.splice(nodes.indexOf(n), 1);
+      freed ||= n !== null;
       break;
     }
     default: throw new Error(`unknown statement ${show(op)}`);
   }
-  return { after: { nextId, nodes, vars }, fault: faults.length > 0 ? faults.join('; ') : null };
+  return { after: { nextId, freed, nodes, vars }, fault: faults.length > 0 ? faults.join('; ') : null };
 }
+
+/** Whether everything the world's live nodes hold is known. */
+export const isKnown = (world) => world.nodes.every((n) => n.leftovers.length === 0);
+
+/** The live nodes of a world with a field still pointing at a freed node. */
+export const danglingIn = ({ nodes }) => nodes.filter((n) => Object.values(n.links).some((to) => to !== null && !nodes.some((m) => m.id === to)));
 
 /** The contract's Heap of a world: live nodes by id, variables on live nodes in declaration order. */
 export function kitHeap(world) {

@@ -1,14 +1,20 @@
 // Random straight-line C programs for the drawing spec (2c.4): they build,
 // relink and free a list (even seeds) or a tree (odd seeds) of struct node.
-// Every program keeps to the rules the page can draw (B39 to B41 gated):
-// values -99 to 999 and never 0, no field followed in a circle, nothing
-// pointing at freed memory, only calloc after the first free, at most two
-// nodes on one, at most 6 live nodes. Pure, so it is unit tested in Node.
+// Every program keeps to the rules the page can draw (B40 and B41 gated):
+// values -99 to 999 and never 0, no field followed in a circle, at most two
+// nodes on one, at most 6 live nodes. Live nodes may point at a freed one,
+// but nothing is allocated meanwhile, as the new node may take its address;
+// and a malloc after a free may hold leftovers, so all its fields are set at
+// once. Pure, so it is unit tested in Node.
 
 export type PointerField = 'next' | 'left' | 'right';
 
 /** Seeds are whole numbers from 0 to DRAWING_SEEDS - 1. */
 export const DRAWING_SEEDS = 10000;
+
+/** The values the programs set, but never 0 (B34). Longer ones are cut off (B41). */
+export const MIN_VALUE = -99;
+export const MAX_VALUE = 999;
 
 const NAMES = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
 const MAX_LIVE = 6;
@@ -16,7 +22,9 @@ const MIN_STATEMENTS = 16;
 const MAX_STATEMENTS = 34;
 /** Weights that make a program soon have several linked nodes, as a drawing without edges checks little. */
 const EARLY_VARS = 4;
-const WEIGHTS = { allocateEarly: 14, allocate: 4, link: 8, relink: 2, unlink: 1, copy: 0.5, drop: 0.5, reuse: 1, free: 2, firstValue: 6, value: 4 } as const;
+const WEIGHTS = { allocateEarly: 14, allocate: 4, link: 8, relink: 2, unlink: 1, mend: 8, mendNull: 2, copy: 0.5, drop: 0.5, reuse: 1, free: 0.6, freePointed: 1, firstValue: 6, value: 4 } as const;
+/** How likely calloc is after a free, for a malloc of 1. */
+const CALLOC_SHARE = 0.4;
 const MALLOC = 'malloc(sizeof(struct node))';
 const CALLOC = 'calloc(1, sizeof(struct node))';
 
@@ -50,16 +58,22 @@ type Move = { weight: number; apply: () => void };
 
 const pickOf = <T>(b: Build, items: readonly T[]): T => items[Math.floor(b.random() * items.length)];
 
-/** A value from -99 to 999 other than 0 and `not`. */
+/** A value the programs may set, other than `not`. */
 function valueOf(b: Build, not: number | null): number {
   for (;;) {
-    const value = Math.floor(b.random() * 1099) - 99;
+    const value = Math.floor(b.random() * (MAX_VALUE - MIN_VALUE + 1)) + MIN_VALUE;
     if (value !== 0 && value !== not) return value;
   }
 }
 
 const liveOf = (b: Build, name: string): number | null => b.vars.get(name) ?? null;
 const live = (b: Build): string[] => Array.from(b.vars.keys()).filter((name) => liveOf(b, name) !== null);
+
+/** Whether a node's `field` points at a freed node. */
+const dangles = (b: Build, node: Node, field: string): boolean => {
+  const to = node.links[field];
+  return to !== null && !b.nodes.has(to);
+};
 
 /** Live nodes that point at `id` along `field`. */
 const pointingAt = (b: Build, id: number, field: string): number[] =>
@@ -87,13 +101,13 @@ function allocate(b: Build): number {
 function movesOf(b: Build): Move[] {
   const moves: Move[] = [];
   const add = (weight: number, line: string, effect: () => void) => moves.push({ weight, apply: () => (b.lines.push(line), effect()) });
-  const alloc = b.freedAny ? CALLOC : MALLOC;
-  const room = b.nodes.size < MAX_LIVE;
+  const dangling = Array.from(b.nodes.values()).some((node) => b.fields.some((field) => dangles(b, node, field)));
+  const room = b.nodes.size < MAX_LIVE && !dangling;
   const fresh = NAMES.find((name) => !b.vars.has(name));
-  if (room && fresh) add(b.vars.size < EARLY_VARS ? WEIGHTS.allocateEarly : WEIGHTS.allocate, `struct node *${fresh} = ${alloc};`, () => b.vars.set(fresh, allocate(b)));
+  if (room && fresh) addAllocations(b, fresh, `struct node *${fresh}`, b.vars.size < EARLY_VARS ? WEIGHTS.allocateEarly : WEIGHTS.allocate, add);
   for (const x of b.vars.keys()) {
     const at = liveOf(b, x);
-    if (room && b.freedAny) add(WEIGHTS.reuse, `${x} = ${CALLOC};`, () => b.vars.set(x, allocate(b)));
+    if (room && b.freedAny) addAllocations(b, x, x, WEIGHTS.reuse, add);
     if (at !== null) addNodeMoves(b, x, at, add);
     if (at !== null && live(b).length > 1) add(WEIGHTS.drop, `${x} = NULL;`, () => b.vars.set(x, null));
     for (const y of live(b)) {
@@ -105,6 +119,37 @@ function movesOf(b: Build): Move[] {
 
 type Add = (weight: number, line: string, effect: () => void) => void;
 
+/**
+ * Allocations into `x`, written `target`. The heap is zeroed until the first
+ * free. From then on malloc may hand out leftovers nobody can foretell, so its
+ * value and every field are set at once. A leftover field may even point at a
+ * live node: calloc is used while two nodes point at one, as there may be no
+ * third (B40).
+ */
+function addAllocations(b: Build, x: string, target: string, weight: number, add: Add): void {
+  const point = () => b.vars.set(x, allocate(b));
+  if (!b.freedAny) {
+    add(weight, `${target} = ${MALLOC};`, point);
+    return;
+  }
+  add(weight * CALLOC_SHARE, `${target} = ${CALLOC};`, point);
+  const doubled = b.fields.some((field) => Array.from(b.nodes.keys()).some((id) => pointingAt(b, id, field).length >= 2));
+  if (doubled || b.lines.length + 2 + b.fields.length > MAX_STATEMENTS) return;
+  add(weight, `${target} = ${MALLOC};`, () => {
+    point();
+    const node = b.nodes.get(b.allocated) as Node;
+    node.value = valueOf(b, null);
+    b.lines.push(`${x}->value = ${node.value};`);
+    for (const field of b.fields) {
+      const others = live(b).filter((y) => canLink(b, b.allocated, field, liveOf(b, y) as number));
+      const to = others.length > 0 ? pickOf(b, others) : null;
+      node.links[field] = to === null ? null : liveOf(b, to);
+      node.set.add(field);
+      b.lines.push(`${x}->${field} = ${to ?? 'NULL'};`);
+    }
+  });
+}
+
 /** Statements on the node `x` points at: its value, its fields and freeing it. */
 function addNodeMoves(b: Build, x: string, at: number, add: Add): void {
   const node = b.nodes.get(at) as Node;
@@ -112,17 +157,19 @@ function addNodeMoves(b: Build, x: string, at: number, add: Add): void {
   add(node.value === null ? WEIGHTS.firstValue : WEIGHTS.value, `${x}->value = ${value};`, () => (node.value = value));
   for (const field of b.fields) {
     const setField = () => node.set.add(field);
+    const mend = dangles(b, node, field);
     // A first `x->f = NULL` on a fresh node is the one statement that may change nothing.
-    if (node.links[field] !== null || !node.set.has(field)) add(WEIGHTS.unlink, `${x}->${field} = NULL;`, () => ((node.links[field] = null), setField()));
+    if (node.links[field] !== null || !node.set.has(field)) add(mend ? WEIGHTS.mendNull : WEIGHTS.unlink, `${x}->${field} = NULL;`, () => ((node.links[field] = null), setField()));
     for (const y of live(b)) {
       const to = liveOf(b, y) as number;
-      if (canLink(b, at, field, to)) add(node.links[field] === null ? WEIGHTS.link : WEIGHTS.relink, `${x}->${field} = ${y};`, () => ((node.links[field] = to), setField()));
+      const weight = mend ? WEIGHTS.mend : node.links[field] === null ? WEIGHTS.link : WEIGHTS.relink;
+      if (canLink(b, at, field, to)) add(weight, `${x}->${field} = ${y};`, () => ((node.links[field] = to), setField()));
     }
   }
-  const pointed = b.fields.some((field) => pointingAt(b, at, field).length > 0);
   const holders = Array.from(b.vars.keys()).filter((name) => liveOf(b, name) === at);
-  if (!pointed && b.lines.length + 1 + holders.length <= MAX_STATEMENTS) {
-    add(WEIGHTS.free, `free(${x});`, () => {
+  if (b.lines.length + 1 + holders.length <= MAX_STATEMENTS) {
+    const pointed = b.fields.some((field) => pointingAt(b, at, field).length > 0);
+    add(pointed ? WEIGHTS.freePointed : WEIGHTS.free, `free(${x});`, () => {
       b.nodes.delete(at);
       b.freedAny = true;
       // Every variable on the freed node is set to NULL at once.
