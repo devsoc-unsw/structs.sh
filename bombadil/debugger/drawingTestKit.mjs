@@ -235,7 +235,7 @@ export function kitTrees(heap, field) {
   const render = (node) => {
     const names = heap.pointers.filter((p) => p.at === node.id).map((p) => p.name).sort();
     const kids = heap.nodes.filter((n) => n.links[field] === node.id).map(render).sort();
-    const text = node.value === null ? '?' : String(node.value);
+    const text = String(node.value ?? 0);
     return `${text}${names.length > 0 ? `<-${names.join(',')}` : ''}${kids.length > 0 ? `(${kids.join(' ')})` : ''}`;
   };
   return heap.nodes.filter((n) => !live.has(n.links[field])).map(render).sort();
@@ -265,7 +265,7 @@ export function edgeBetween(a, b, id) {
  * `heap` drawn along `field` as the page lays it out: a node 200 left of the
  * node it points at, nodes pointing at one node stacked 300 apart with it at
  * their mean, each end node's group in rows of its own from y 100 down; an
- * unset value shows `??`; one label per node with names, 90 below it.
+ * unset value shows 0; one label per node with names, 90 below it.
  * Nodes keep heap order. Returns the graph and each id's place.
  */
 export function layOut(heap, field) {
@@ -285,7 +285,7 @@ export function layOut(heap, field) {
   for (const end of heap.nodes.filter((n) => !live.has(n.links[field]))) put(end, 100 + 200 * depth(end));
   const graph = {
     nodes: heap.nodes.map((n) => {
-      const text = n.value === null ? '??' : String(n.value);
+      const text = String(n.value ?? 0);
       return dn(text, place.get(n.id).x, place.get(n.id).y);
     }),
     edges: heap.nodes.filter((n) => live.has(n.links[field])).map((n) =>

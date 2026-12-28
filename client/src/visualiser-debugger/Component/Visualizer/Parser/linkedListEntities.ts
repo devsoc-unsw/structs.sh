@@ -28,7 +28,7 @@ export function buildNodesAndEdges(
     const nodeEntity: NodeEntity = {
       uid,
       type: EntityType.NODE,
-      label: node.data ? node.data.toString() : '??',
+      label: node.data?.toString() ?? '??',
       colorHex: '#FFFFFF',
       size: DEFAULT_NODE_SIZE,
       edgeUids: [],

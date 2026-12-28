@@ -1,7 +1,7 @@
 // Random straight-line C programs for the drawing spec (2c.4): they build,
 // relink and free a list (even seeds) or a tree (odd seeds) of struct node.
-// Every program keeps to the rules the page can draw: values are ints but
-// never 0 (B34), no field is followed in a circle (B37), at most 6 live nodes.
+// Every program keeps to the rules the page can draw: values are ints, no
+// field is followed in a circle (B37), at most 6 live nodes.
 // Live nodes may point at a freed one, but nothing is allocated meanwhile, as
 // the new node may take its address; and a malloc after a free may hold
 // leftovers, so all its fields are set at once. Pure, so it is unit tested in
@@ -54,8 +54,9 @@ type Move = { weight: number; apply: () => void };
 
 const pickOf = <T>(b: Build, items: readonly T[]): T => items[Math.floor(b.random() * items.length)];
 
-/** An int other than 0 and `not`: half of them up to 3 digits, the others up to 4 to 10. */
+/** An int other than `not`: one in ten is 0, half the others have up to 3 digits, the rest up to 4 to 10. */
 function valueOf(b: Build, not: number | null): number {
+  if (not !== 0 && b.random() < 0.1) return 0;
   for (;;) {
     const digits = b.random() < 0.5 ? 3 : 4 + Math.floor(b.random() * 7);
     const size = Math.floor(b.random() * Math.min(10 ** digits, 2 ** 31));

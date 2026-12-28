@@ -385,7 +385,7 @@ export class DebuggerPage {
 
   /**
    * The labels that are node values: a number, or "??" for a node whose value
-   * isn't set yet. The others are pointer names ("list", "head, n").
+   * could not be read. The others are pointer names ("list", "head, n").
    */
   static nodeValues(labels: string[]): string[] {
     return nodeValues(labels);

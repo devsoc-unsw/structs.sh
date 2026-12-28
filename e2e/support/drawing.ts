@@ -13,7 +13,7 @@ export type DrawnStep = { line: number | null; labels: string[]; nodes: string[]
 export type DrawnCircles = { nodes: string[]; touching: string[]; cutOff: string[]; onHover: string[] };
 
 /** `title` is null for a node whose value is written in full at the usual size. */
-type Circle = { text: string; title: string | null; textWidth: number; x: number; y: number; width: number };
+type Circle = { opacity: number; text: string; title: string | null; textWidth: number; x: number; y: number; width: number };
 
 type LabelWithOpacity = { text: string; opacity: number };
 type LabelWithPlace = LabelWithOpacity & { x: number; y: number };
@@ -23,7 +23,7 @@ const SAME_COLUMN_PX = 4;
 
 /**
  * The labels that are node values: a number, or "??" for a node whose value
- * isn't set yet. The others are pointer names ("list", "head, n").
+ * could not be read. The others are pointer names ("list", "head, n").
  */
 export const nodeValues = (labels: string[]): string[] =>
   labels.filter((label) => /^(-?\d+|\?\?)$/.test(label));
@@ -86,7 +86,8 @@ export class Drawing {
    * faded is in none of them.
    */
   async settledCircles(stableMs = 500, timeoutMs = 10_000): Promise<DrawnCircles> {
-    const circles = await this.settled(() => this.circles(), stableMs, timeoutMs, 'moving', '');
+    const settled = await this.settled(() => this.circles(), stableMs, timeoutMs, 'moving or fading', '');
+    const circles = settled.filter(({ opacity }) => opacity === 1);
     const touching = circles.flatMap((a, i) =>
       circles
         .slice(i + 1)
@@ -164,22 +165,21 @@ export class Drawing {
     );
   }
 
-  /** Each fully visible node: its value and how wide that is, and its circle's centre and width, on screen, rounded to 0.1px. */
+  /** Each node: its opacity, its value and how wide that is, and its circle's centre and width, on screen, rounded to 0.1px. */
   private async circles(): Promise<Circle[]> {
     return this.visualiser.locator('svg g:has(> circle)').evaluateAll((nodes) =>
-      nodes
-        .filter((node) => Number(getComputedStyle(node).opacity) === 1)
-        .map((node) => {
-          const box = node.querySelector('circle')!.getBoundingClientRect();
-          return {
-            text: node.querySelector('text')?.textContent ?? '',
-            title: node.querySelector('title')?.textContent ?? null,
-            textWidth: Math.round((node.querySelector('text')?.getBoundingClientRect().width ?? 0) * 10) / 10,
-            x: Math.round((box.x + box.width / 2) * 10) / 10,
-            y: Math.round((box.y + box.height / 2) * 10) / 10,
-            width: Math.round(box.width * 10) / 10,
-          };
-        }),
+      nodes.map((node) => {
+        const box = node.querySelector('circle')!.getBoundingClientRect();
+        return {
+          opacity: Number(getComputedStyle(node).opacity),
+          text: node.querySelector('text')?.textContent ?? '',
+          title: node.querySelector('title')?.textContent ?? null,
+          textWidth: Math.round((node.querySelector('text')?.getBoundingClientRect().width ?? 0) * 10) / 10,
+          x: Math.round((box.x + box.width / 2) * 10) / 10,
+          y: Math.round((box.y + box.height / 2) * 10) / 10,
+          width: Math.round(box.width * 10) / 10,
+        };
+      }),
     );
   }
 }

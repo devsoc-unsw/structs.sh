@@ -135,7 +135,7 @@ describe('heapAt: hand-written lists', () => {
   it('any whole number is a value, and setting a field to NULL again changes nothing', () => {
     const body = ['struct node *f = malloc(sizeof(struct node));', 'f->value = 0;', 'f->next = NULL;', 'f->value = 1234;', 'f->value = -500;'];
     expectHeaps(LIST_FIELDS, body, [
-      [2, heapOf([hn(1, 0, next(null))], [['f', 1]]), 'value 0 is set, not null (only the page draws it as ??)'],
+      [2, heapOf([hn(1, 0, next(null))], [['f', 1]]), 'value 0 is set, not null'],
       [3, heapOf([hn(1, 0, next(null))], [['f', 1]]), 'next was NULL already'],
       [4, heapOf([hn(1, 1234, next(null))], [['f', 1]]), 'value 1234: heapAt reads any program of this form, not only generated values'],
       [5, heapOf([hn(1, -500, next(null))], [['f', 1]]), 'value -500'],

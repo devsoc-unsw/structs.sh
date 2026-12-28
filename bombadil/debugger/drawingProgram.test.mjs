@@ -62,11 +62,11 @@ describe('DRAWING_SEEDS and the form of every program', () => {
 });
 
 describe('the rules, at every line of every seed', () => {
-  it('1. values are ints and never 0', () => {
+  it('1. values are ints', () => {
     for (const seed of RULE_SEEDS) {
       for (const { line, op } of programOf(seed).read.statements) {
         if (op.kind !== 'value') continue;
-        assert.ok(op.value >= -(2 ** 31) && op.value < 2 ** 31 && op.value !== 0, `${at(seed, line)}rule 1: a value should be an int and not 0 (B34 draws 0 as ??); got ${op.value}`);
+        assert.ok(op.value >= -(2 ** 31) && op.value < 2 ** 31, `${at(seed, line)}rule 1: a value should be an int; got ${op.value}`);
       }
     }
   });
@@ -167,6 +167,7 @@ describe('coverage over seeds 0 to 199: how common each kind of program is', () 
       freesANode: firstFree >= 0,
       valuesOfOver3Digits: kinds.some((op) => op.kind === 'value' && Math.abs(op.value) > 999),
       valuesOfOver8Digits: kinds.some((op) => op.kind === 'value' && Math.abs(op.value) > 99999999),
+      setsAValueTo0: kinds.some((op) => op.kind === 'value' && op.value === 0),
       shortValues: kinds.some((op) => op.kind === 'value' && Math.abs(op.value) <= 999),
       allocatesAfterAFree: firstFree >= 0 && kinds.slice(firstFree).some((op) => op.alloc),
       pointsAtAFreedNode: program.run.states.some((world) => danglingIn(world).length > 0),
@@ -223,11 +224,11 @@ describe('programs change values already drawn, as a value drawn once and never 
       const { states } = programOf(seed).run;
       return states.some((world, i) => i > 0 && kitHeap(world).nodes.some((node) => {
         const before = kitHeap(states[i - 1]).nodes.find((n) => n.id === node.id);
-        return before?.value && before.value !== node.value;
+        return before && before.value !== null && before.value !== node.value;
       }));
     });
     const share = changes.length / COVERAGE_SEEDS.length;
-    assert.ok(share >= 0.7, `drawingSource, seeds 0..199: at least 70% should give a live node with a value (not 0) another value; got ${(share * 100).toFixed(1)}%`);
+    assert.ok(share >= 0.7, `drawingSource, seeds 0..199: at least 70% should give a live node with a value another value; got ${(share * 100).toFixed(1)}%`);
   });
 });
 

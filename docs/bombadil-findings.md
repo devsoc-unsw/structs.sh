@@ -207,11 +207,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `CollapsibleSection.tsx` toggles in its `onKeyDown`, and the button's own click on Enter or Space toggles it back.
   - **Temporary gate:** none needed: the spec presses no key on a section header. Add Enter and Space on a focused header when fixing B33.
 
-- **B34. A value of 0 is drawn as `??`.**
+- **B34. A value of 0 is drawn as `??`.** (Fixed in #299.)
   - **Found by:** `2c.3` probes on `/debugger`.
   - **Repro:** draw a list whose node holds 0 in its Node Data field: the node shows `??`. A `char` shows its number (97 for `a`).
   - **Root cause:** `linkedListEntities.ts:31` writes `node.data ? node.data.toString() : '??'`, so 0 counts as missing.
-  - **Temporary gate:** none needed: `annotate.c` holds no 0 and no `char` in a Node Data field. Add one when fixing B34.
+  - **Fix:** #299 writes 0 as `0`, and `??` only for a value that could not be read. A node in fresh memory now shows `0` until its value is set, as that memory holds 0 and nothing tells the two apart. In memory used again after a `free` it shows what was left there, as before. Generated programs now also set values to 0, and the drawing is compared with 0 as `0`. A `char` still shows its number.
 
 - **B35. A list whose next field uses a typedef cannot be drawn.**
   - **Found by:** `2c.3` probes on `/debugger`.
@@ -411,6 +411,12 @@ and remove any temporary action-generator workaround recorded below.
   - **Repro:** point four variables at a node with another node right below it in the same column, in the same list or a separate one: the fourth name is hidden behind that node's circle.
   - **Root cause:** rows are 300 apart (`ROW_GAP` in `linkedListLayout.ts`), which is room for three names; each more needs 40 (`drawablePointer.tsx`).
   - **Temporary gate:** none: nothing checks that names are clear of nodes. Add a check when fixing B67.
+
+- **B69. A struct or an empty array as Node Data is not drawn as its value.** (Minor.)
+  - **Found by:** Astra's review of the fix of B34, by reading the code.
+  - **Repro:** give a node a struct field, such as `struct point at;`, and choose it as Node Data: the node shows `[object Object]`. An empty array shows no text at all. A struct with a field called `toString` makes the drawing throw.
+  - **Root cause:** `linkedListEntities.ts` writes any value with `toString()`.
+  - **Temporary gate:** none: no program of the spec has such a field. Add one when fixing B69.
 
 - **B68. An answer is typed on the line below its prompt until Enter.** (Fixed in #295.)
   - **Found by:** screenshots of the B13 fix (#293).

@@ -544,7 +544,7 @@ both before fuzzing deeper debugger workflows.
       engine defaults still apply.
     - Gates: B29 (`configDrawing.ts`), B32 (`configExtractor.ts`), and B30
       and B31 in the generator (`configActions.ts`). B33 needs keys the spec
-      does not press, and B34 to B37 programs it does not have; the model
+      does not press, and B35 to B37 programs it does not have; the model
       expects B38. B42 in `configPage.ts` (`seenGroups`, added in 2c.4).
     - Run it as an eighth entry in the `bombadil-debugger` matrix.
   - **2c.4. The drawing at every step. (Done in #204.)**

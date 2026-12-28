@@ -17,14 +17,14 @@ const { drawingSource } = await load('./drawingProgram.ts');
 
 const next = (to) => ({ next: to });
 const lr = (left, right) => ({ left, right });
-/** 1 -> 30 <- 2, 30 -> ? (unset), and 7 alone; a on 1, b on 30, c and d on 7. */
+/** 1 -> 30 <- 2, 30 -> 0 (unset), and 7 alone; a on 1, b on 30, c and d on 7. */
 const SHARED_HEAP = deepFreeze(heapOf(
   [hn(1, 1, next(3)), hn(2, 2, next(3)), hn(3, 30, next(4)), hn(4, null, next(null)), hn(5, 7, next(null))],
   [['a', 1], ['b', 3], ['c', 5], ['d', 5]],
 ));
-const SHARED_TREES = ['7<-c,d', '?(30<-b(1<-a 2))'];
-// Laid out: 1 (100,100), 2 (100,400), 30 (300,250), ? (500,250), 7 (100,700);
-// edges [1->30 sheared down, 2->30 sheared up, 30->? level]; labels [a, b, c d].
+const SHARED_TREES = ['0(30<-b(1<-a 2))', '7<-c,d'];
+// Laid out: 1 (100,100), 2 (100,400), 30 (300,250), 0 (500,250), 7 (100,700);
+// edges [1->30 sheared down, 2->30 sheared up, 30->0 level]; labels [a, b, c d].
 const SHARED = deepFreeze(layOut(SHARED_HEAP, 'next').graph);
 /** A copy of SHARED changed by `change`. */
 const changed = (change, base = SHARED) => {
@@ -56,8 +56,8 @@ describe('expectedTrees', () => {
     expected(chain, 'next', ['3<-last(2(1<-list))'], '1 -> 2 -> 3 with list on 1 and last on 3');
     expected(heapOf([hn(1, 1, next(3)), hn(2, 2, next(3)), hn(3, 3, next(null))]), 'next', ['3(1 2)'], '1 -> 3 <- 2');
   });
-  it('an unset value is ?, names are sorted, trees are sorted', () => {
-    expected(SHARED_HEAP, 'next', SHARED_TREES, '? is the unset end node; 7 has c and d; 7 sorts before ? in code units');
+  it('an unset value is 0, names are sorted, trees are sorted', () => {
+    expected(SHARED_HEAP, 'next', SHARED_TREES, '0 is the unset end node; 7 has c and d');
     expected(heapOf([hn(5, 7, next(null))], [['d', 5], ['c', 5]]), 'next', ['7<-c,d'], 'names sorted whatever the declaration order');
     expected(heapOf([hn(1, 9, next(null)), hn(2, 10, next(null)), hn(3, -5, next(null))]), 'next', ['-5', '10', '9'], 'three lone nodes, sorted as strings');
     expected(heapOf([]), 'next', [], 'an empty heap draws nothing');
@@ -81,9 +81,9 @@ describe('readTrees: settled drawings', () => {
     settled(layOut(heapOf([hn(1, 1, next(3)), hn(2, 2, next(3)), hn(3, 3, next(null))]), 'next').graph, ['3(1 2)'], '1 -> 3 <- 2, drawn');
     settled({ nodes: [], edges: [], labels: [], faded: [] }, [], 'an empty graph is settled with no trees');
   });
-  it('B34: a drawn ?? or 0 is read as ?', () => {
-    settled(changed((g) => { g.nodes[4].text = '0'; }), ['?(30<-b(1<-a 2))', '?<-c,d'], 'the page draws 0 like an unset value');
-    settled(changed((g) => { g.nodes[0].text = '??'; }), ['7<-c,d', '?(30<-b(2 ?<-a))'], 'an unset value on node 1 (\'2\' sorts before \'?<-a\')');
+  it('a drawn 0 and a drawn ?? are read as they are', () => {
+    settled(changed((g) => { g.nodes[4].text = '0'; }), ['0(30<-b(1<-a 2))', '0<-c,d'], 'node 7 drawn as 0');
+    settled(changed((g) => { g.nodes[0].text = '??'; }), ['0(30<-b(2 ??<-a))', '7<-c,d'], 'node 1 drawn as ??, which no heap expects');
   });
   it('label names are sorted, and the order of nodes, edges and labels does not matter', () => {
     settled(changed((g) => { g.labels[2].names = ['d', 'c']; }), SHARED_TREES, 'the label `d,` `c`');
@@ -99,8 +99,8 @@ describe('readTrees: unsettled, one break at a time', () => {
   });
   it('a coordinate that is not finite', () => {
     const breaks = [
-      ['node 7 x NaN', (g) => { g.nodes[4].x = Number.NaN; }], ['node ? y Infinity', (g) => { g.nodes[3].y = Infinity; }],
-      ['edge 30->? dx NaN', (g) => { g.edges[2].dx = Number.NaN; }], ['edge 1->30 y -Infinity', (g) => { g.edges[0].y = -Infinity; }],
+      ['node 7 x NaN', (g) => { g.nodes[4].x = Number.NaN; }], ['node 0 y Infinity', (g) => { g.nodes[3].y = Infinity; }],
+      ['edge 30->0 dx NaN', (g) => { g.edges[2].dx = Number.NaN; }], ['edge 1->30 y -Infinity', (g) => { g.edges[0].y = -Infinity; }],
       ['label c,d y NaN', (g) => { g.labels[2].y = Number.NaN; }],
       ['an extra node 9 at x NaN, with no edge or label', (g) => { g.nodes.push(dn('9', Number.NaN, 1000)); }],
       ['an extra node 9 at y Infinity, with no edge or label', (g) => { g.nodes.push(dn('9', 900, Infinity)); }],
@@ -109,12 +109,12 @@ describe('readTrees: unsettled, one break at a time', () => {
   });
   it('a level edge that starts or ends more than 2px off', () => {
     const edge = (change) => changed((g) => change(g.edges[2]));
-    unsettled(edge((e) => { e.x += 2.5; e.dx -= 2.5; }), 'edge 30->? starts 66.5 from 30 (its end unmoved)');
-    settled(edge((e) => { e.x += 1.5; e.dx -= 1.5; }), SHARED_TREES, 'edge 30->? starts 65.5 from 30: within 2px');
-    unsettled(edge((e) => { e.dx += 2.5; }), 'edge 30->? ends 77.5 from ?');
-    settled(edge((e) => { e.dx += 1.5; }), SHARED_TREES, 'edge 30->? ends 78.5 from ?: within 2px');
-    unsettled(edge((e) => { e.y += 2.5; e.dy -= 2.5; }), 'edge 30->? starts 2.5 below the line between the nodes');
-    settled(edge((e) => { e.y += 1.5; e.dy -= 1.5; }), SHARED_TREES, 'edge 30->? starts 1.5 below the line: within 2px');
+    unsettled(edge((e) => { e.x += 2.5; e.dx -= 2.5; }), 'edge 30->0 starts 66.5 from 30 (its end unmoved)');
+    settled(edge((e) => { e.x += 1.5; e.dx -= 1.5; }), SHARED_TREES, 'edge 30->0 starts 65.5 from 30: within 2px');
+    unsettled(edge((e) => { e.dx += 2.5; }), 'edge 30->0 ends 77.5 from 0');
+    settled(edge((e) => { e.dx += 1.5; }), SHARED_TREES, 'edge 30->0 ends 78.5 from 0: within 2px');
+    unsettled(edge((e) => { e.y += 2.5; e.dy -= 2.5; }), 'edge 30->0 starts 2.5 below the line between the nodes');
+    settled(edge((e) => { e.y += 1.5; e.dy -= 1.5; }), SHARED_TREES, 'edge 30->0 starts 1.5 below the line: within 2px');
   });
   it('a sheared edge: the unit vector matters', () => {
     const edge = (change) => changed((g) => change(g.edges[0]));
@@ -142,7 +142,7 @@ describe('readTrees: unsettled, one break at a time', () => {
   it('an address standing for two nodes, or two addresses for one', () => {
     unsettled(changed((g) => { g.edges[2].id = `${addressOf(9)}-${addressOf(4)}`; }), 'node 30 is 0x10060 where edges end and 0x10120 where one starts');
     unsettled(changed((g) => { g.edges[1].id = `${addressOf(1)}-${addressOf(3)}`; }), '0x10020 stands for node 1 and node 2');
-    unsettled(changed((g) => { g.edges[2].id = `${addressOf(3)}-${addressOf(1)}`; }), '0x10020 stands for node 1 and node ?');
+    unsettled(changed((g) => { g.edges[2].id = `${addressOf(3)}-${addressOf(1)}`; }), '0x10020 stands for node 1 and node 0');
   });
   it('a label not 90 below a node with its x', () => {
     const label = (change) => changed((g) => change(g.labels[2]));
@@ -160,7 +160,7 @@ describe('readTrees: unsettled, one break at a time', () => {
   it('two nodes in the same place', () => {
     unsettled(changed((g) => { g.nodes.push(dn('9', 101.5, 700)); }), 'a node 9 1.5 right of 7');
     unsettled(changed((g) => { g.nodes.push(dn('9', 100, 700)); }), 'a node 9 exactly on 7');
-    settled(changed((g) => { g.nodes.push(dn('9', 102.5, 700)); }), ['7<-c,d', '9', '?(30<-b(1<-a 2))'], 'a node 9 2.5 right of 7 is another place (overlaps reports it, not readTrees)');
+    settled(changed((g) => { g.nodes.push(dn('9', 102.5, 700)); }), ['0(30<-b(1<-a 2))', '7<-c,d', '9'], 'a node 9 2.5 right of 7 is another place (overlaps reports it, not readTrees)');
   });
   it('edges forming a circle', () => {
     // With every edge 200 to the right a circle also breaks that rule; any reason will do.
@@ -174,13 +174,13 @@ describe('treesDifference', () => {
     expectCall('treesDifference', treesDifference, [[], { nodes: [], edges: [], labels: [], faded: [] }], null, 'nothing expected, nothing drawn');
   });
   it('names what was expected and what is drawn', () => {
-    expectProblem('treesDifference', treesDifference, [['7<-d', '?(30<-b(1<-a 2))'], SHARED], ['7<-d', '7<-c,d'], 'c is drawn on 7 too');
-    expectProblem('treesDifference', treesDifference, [[], SHARED], ['7<-c,d', '?(30<-b(1<-a 2))'], 'nothing is expected');
-    expectProblem('treesDifference', treesDifference, [SHARED_TREES, { nodes: [], edges: [], labels: [], faded: [] }], ['7<-c,d', '?(30<-b(1<-a 2))'], 'nothing is drawn');
+    expectProblem('treesDifference', treesDifference, [['0(30<-b(1<-a 2))', '7<-d'], SHARED], ['7<-d', '7<-c,d'], 'c is drawn on 7 too');
+    expectProblem('treesDifference', treesDifference, [[], SHARED], ['0(30<-b(1<-a 2))', '7<-c,d'], 'nothing is expected');
+    expectProblem('treesDifference', treesDifference, [SHARED_TREES, { nodes: [], edges: [], labels: [], faded: [] }], ['0(30<-b(1<-a 2))', '7<-c,d'], 'nothing is drawn');
   });
   it('says why the drawing is unsettled', () => {
     const moving = changed((g) => { g.edges[2].x += 2.5; g.edges[2].dx -= 2.5; });
-    const { why } = unsettled(structuredClone(moving), 'edge 30->? starts 66.5 from 30');
+    const { why } = unsettled(structuredClone(moving), 'edge 30->0 starts 66.5 from 30');
     expectProblem('treesDifference', treesDifference, [SHARED_TREES, moving], [why], 'the drawing is unsettled even though its trees would be the expected ones');
   });
 });

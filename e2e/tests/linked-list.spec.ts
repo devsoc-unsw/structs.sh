@@ -32,8 +32,8 @@ test.describe('linked list visualisation', () => {
     await debuggerPage.startSession();
 
     const steps = await debuggerPage.drawingAtEachStep();
-    // Node values are the numbers; the other labels are pointer names and "??".
-    const values = steps.map(({ labels }) => labels.filter((label) => /^-?\d+$/.test(label)));
+    // Node values are the numbers; the other labels are pointer names. 0 is a node not set yet.
+    const values = steps.map(({ labels }) => labels.filter((label) => /^-?\d+$/.test(label) && label !== '0'));
     const vanished = steps.flatMap(({ line }, index) =>
       [...new Set(values.slice(0, index).flat())]
         .filter((value) => !values[index].includes(value))
@@ -165,5 +165,14 @@ test.describe('linked list visualisation', () => {
     expect
       .soft(drawn.onHover, 'long_values.c line 27: hovering a small value shows it in full')
       .toEqual(['-2147483647', '0.3333333333333333', '1000', '5123456', '999999']);
+  });
+
+  test('a node holding 0 shows 0', async ({ debuggerPage }) => {
+    await debuggerPage.openProgram('zero_value.c');
+    await debuggerPage.startSession();
+    await debuggerPage.stepUntilLine(19);
+    expect((await debuggerPage.settledCircles()).nodes, 'zero_value.c line 19: the list is -3, 0, 7').toEqual(['-3', '0', '7']);
+    await debuggerPage.stepUntilLine(20);
+    expect((await debuggerPage.settledCircles()).nodes, 'zero_value.c line 20: -3 was set to 0').toEqual(['0', '0', '7']);
   });
 });

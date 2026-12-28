@@ -60,12 +60,12 @@ function hasCircle(next: readonly (number | null)[]): boolean {
   });
 }
 
-/** What the heap must be drawn as, following `field`. An unset value is written `?`, as is 0 (B34). */
+/** What the heap must be drawn as, following `field`. An unset value is 0, as malloc's memory is at first and calloc's always. */
 export function expectedTrees(heap: Heap, field: PointerField): string[] {
   const index = new Map(heap.nodes.map((node, i) => [node.id, i]));
   const next = heap.nodes.map((node) => index.get(node.links[field] ?? -1) ?? null);
   const nodes = heap.nodes.map((node, i): Tree => ({
-    text: node.value === null || node.value === 0 ? '?' : String(node.value),
+    text: String(node.value ?? 0),
     names: heap.pointers.filter((p) => p.at === node.id).map((p) => p.name),
     from: pointingAt(next, i),
   }));
@@ -114,7 +114,7 @@ function linksOf(graph: DrawnGraph): { next: (number | null)[] } | { why: string
   return hasCircle(next) ? { why: 'edges form a circle' } : { next };
 }
 
-/** The drawing as trees once it has settled; a drawn `??` or `0` is read as `?` (B34: the client draws 0 as `??`). */
+/** The drawing as trees once it has settled. */
 export function readTrees(graph: DrawnGraph): Drawn {
   const { nodes, edges, labels, faded } = graph;
   const numbers = [...nodes.flatMap((n) => [n.x, n.y]), ...edges.flatMap((e) => [e.x, e.y, e.dx, e.dy]), ...labels.flatMap((l) => [l.x, l.y])];
@@ -134,7 +134,7 @@ export function readTrees(graph: DrawnGraph): Drawn {
     names[i] = [...label.names];
   }
   const trees = nodes.map((node, i): Tree => ({
-    text: node.text === '??' || node.text === '0' ? '?' : node.text,
+    text: node.text,
     names: names[i],
     from: pointingAt(links.next, i),
   }));

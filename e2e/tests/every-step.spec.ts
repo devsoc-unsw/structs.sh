@@ -1,6 +1,6 @@
 import { test, expect } from '../support/test';
 import type { DrawnStep } from '../support/debugger-page';
-import { describeLine, gdbStops, isFunctionEnd, pairStops, sortNodes, valuesGdbDrew } from '../support/gdb-recording';
+import { describeLine, gdbStops, isFunctionEnd, NOT_SET, pairStops, sortNodes, valuesGdbDrew } from '../support/gdb-recording';
 
 // Checks that hold at every step of every program that runs to the end
 // without input. The programs are in e2e/programs/.
@@ -19,7 +19,7 @@ import { describeLine, gdbStops, isFunctionEnd, pairStops, sortNodes, valuesGdbD
 const expectStepsSeen = (program: string, steps: DrawnStep[], perStep: string[]) => {
   const noLine = steps.flatMap(({ line }, index) => (line === null ? [`step ${index + 1}`] : []));
   expect.soft(noLine, `${program} stepped to the end: steps where no line was highlighted`).toEqual([]);
-  const drawn = sortNodes([...new Set(steps.flatMap(({ nodes }) => nodes.filter((value) => value !== '??')))]);
+  const drawn = sortNodes([...new Set(steps.flatMap(({ nodes }) => nodes.filter((value) => value !== NOT_SET)))]);
   expect
     .soft(
       drawn,
@@ -37,14 +37,14 @@ const expectStepsSeen = (program: string, steps: DrawnStep[], perStep: string[])
  * node), but a count that goes down and later back up is a node that
  * vanished and came back. That would also flag a node freed and later
  * replaced by another with the same value, or a node whose value is
- * changed away and back, but none of these programs does either. "??"
+ * changed away and back, but none of these programs does either. 0
  * (a node whose value isn't set yet) isn't counted, as it becomes the
  * node's value on the next line.
  */
 const comebacks = (steps: DrawnStep[]): string[] => {
   const counts = steps.map(({ nodes }) => {
     const count = new Map<string, number>();
-    for (const value of nodes) if (value !== '??') count.set(value, (count.get(value) ?? 0) + 1);
+    for (const value of nodes) if (value !== NOT_SET) count.set(value, (count.get(value) ?? 0) + 1);
     return count;
   });
   const values = [...new Set(counts.flatMap((count) => [...count.keys()]))];
