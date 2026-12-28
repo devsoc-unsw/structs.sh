@@ -103,6 +103,9 @@ function actionEvents(action: Action | null, places: Places, home: Box | null): 
     const afterPan = watch.status === 'panning' || (watch.status === 'unlocked' && watch.panned);
     return { events: [{ type: 'locked' }], words: afterPan ? ['locked', 'lockedAfterPan'] : ['locked'] };
   }
+  if (customActionOf(action)?.name === CUSTOM_ACTIONS.scrollSideways) {
+    return { events: [], words: ['wheelSideways'] };
+  }
   const notches = notchesOf(action, places);
   if (notches !== 0) {
     if (watch.status === 'locked') return { events: [], words: ['wheelLocked'] };

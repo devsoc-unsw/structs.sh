@@ -91,8 +91,8 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
   };
 
   const handleWheel = (event: React.WheelEvent<SVGSVGElement>) => {
-    event.preventDefault();
-    dispatch({ type: 'zoom', direction: event.deltaY <= 0 ? 'in' : 'out' });
+    if (event.deltaY === 0) return;
+    dispatch({ type: 'zoom', direction: event.deltaY < 0 ? 'in' : 'out' });
   };
 
   const flexContainerStyle: React.CSSProperties = {

@@ -612,13 +612,14 @@ both before fuzzing deeper debugger workflows.
       sends one wheel event (`ScrollUp`, `ScrollDown`), three wheel notches
       (`zoomBy` in `viewCustom.ts`) or a drag. While locked, neither a wheel
       event nor a drag may change the view. The generator tries both before
-      unlocking. Unlocked, it zooms by one notch or by 3, 12 or 40 (so 25% and
-      400% are reached), pans by dragging from the background, a node, an
-      arrow or a label (first at 140% or more or 50% or less, where a pan
-      that ignored the scale would show), and locks about one move in six,
-      so steps are also shown while unlocked. Until a lock after a pan has
-      come in the run, an unlocked view gets only view moves, as B43 needs an
-      unlock, a pan and a lock with no step between. Kinds of moves not yet
+      unlocking. Once unlocked, a horizontal wheel event (`scrollSideways`)
+      must leave the view unchanged. The generator zooms by one vertical notch
+      or by 3, 12 or 40 to reach 25% and 400%. It pans from the background,
+      a node, an arrow or a label (first at 140% or more or 50% or less,
+      where a pan that ignored the scale would show), and locks about one
+      move in six, so steps are also shown while unlocked. Until the first
+      lock after a pan, an unlocked view gets only view moves. B43 needs
+      an unlock, a pan and a lock with no step between. Kinds of moves not yet
       made in the run are favoured. After a move it only waits until the view
       has been compared, after a pan until the view has kept still for 300ms
       (at most 6s).
@@ -652,8 +653,8 @@ both before fuzzing deeper debugger workflows.
     - Drags must leave the drawing text unselected (`drawingTextUnselected`).
     - Locking after a pan must restore the full centred view. The generator
       can unlock during a glide. B49 still limits each run to one viewport.
-      Bombadil does not see B44, B47 is not generated, the model expects B48,
-      and B50 is not checked.
+      Playwright checks for passive listener errors in Chromium (B44). The
+      model still expects B48, and B50 is not checked.
     - Run it as a tenth entry in the `bombadil-debugger` matrix.
 
 **Done when** `/debugger` passes sustained Bombadil runs across valid C, syntax

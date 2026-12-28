@@ -48,6 +48,24 @@ export async function zoomDrawingIn({ page, visualiser }: DebuggerPage) {
     'one wheel notch in from 100% should show 105%').toBeVisible();
 }
 
+/** mouse.wheel can return before delivery. For an unchanged view, wait for the SVG to receive and paint it. */
+export async function wheelDrawing({ page, visualiser }: DebuggerPage, deltaX: number, deltaY: number) {
+  const drawing = visualiser.locator('svg:has(circle)');
+  await drawing.hover();
+  const observer = await drawing.evaluateHandle((svg) => ({
+    painted: new Promise<void>((resolve) => {
+      svg.addEventListener('wheel', () => requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        { capture: true, once: true, passive: true });
+    }),
+  }));
+  try {
+    await page.mouse.wheel(deltaX, deltaY);
+    await observer.evaluate(({ painted }) => painted);
+  } finally {
+    await observer.dispose();
+  }
+}
+
 export async function drawingView({ visualiser }: DebuggerPage) {
   const box = await visualiser.locator('svg:has(circle)').evaluate((svg: SVGSVGElement) => {
     const { x, y, width, height } = svg.viewBox.baseVal;

@@ -1,6 +1,4 @@
-// The view spec's custom action (2c.5): a number of wheel notches over the
-// drawing in one action, each handled alone. Bombadil's ScrollUp and
-// ScrollDown give one wheel event each, whatever the distance.
+// Wheel gestures beyond Bombadil's single vertical ScrollUp and ScrollDown.
 import { registerCustomAction } from '@antithesishq/bombadil/browser';
 import { CUSTOM_ACTIONS } from './editorExtractor.ts';
 import { viewSvg } from './viewPage.ts';
@@ -8,19 +6,26 @@ import { viewSvg } from './viewPage.ts';
 /** A wheel event's deltaY for one notch: up zooms in. */
 const NOTCH_DELTA = 100;
 
-/**
- * |notches| wheel events on the drawing's svg (in for notches > 0, out for
- * < 0). After each it waits two animation frames and a 0ms timeout, so React
- * has drawn the last one before the next comes.
- */
+/** Let React and Motion apply each wheel event before the next observation. */
+async function wheel(svg: SVGSVGElement, win: Window, delta: WheelEventInit): Promise<void> {
+  svg.dispatchEvent(new WheelEvent('wheel', { ...delta, bubbles: true, cancelable: true }));
+  const frame = () => new Promise((resolve) => win.requestAnimationFrame(resolve));
+  await frame();
+  await frame();
+  await new Promise((resolve) => win.setTimeout(resolve, 0));
+}
+
+/** Positive notches zoom in, negative notches zoom out. */
 export const zoomBy = registerCustomAction(CUSTOM_ACTIONS.zoomBy, async (doc: Document, win: Window, notches: number) => {
   const svg = viewSvg(doc);
   if (!svg || !Number.isInteger(notches)) return;
-  const frame = () => new Promise((resolve) => win.requestAnimationFrame(resolve));
   for (let i = 0; i < Math.abs(notches); i += 1) {
-    svg.dispatchEvent(new WheelEvent('wheel', { deltaY: notches > 0 ? -NOTCH_DELTA : NOTCH_DELTA, bubbles: true, cancelable: true }));
-    await frame();
-    await frame();
-    await new Promise((resolve) => win.setTimeout(resolve, 0));
+    await wheel(svg, win, { deltaY: notches > 0 ? -NOTCH_DELTA : NOTCH_DELTA });
   }
+});
+
+/** A horizontal swipe must leave both the view box and zoom unchanged. */
+export const scrollSideways = registerCustomAction(CUSTOM_ACTIONS.scrollSideways, async (doc: Document, win: Window, deltaX: number) => {
+  const svg = viewSvg(doc);
+  if (svg) await wheel(svg, win, { deltaX });
 });

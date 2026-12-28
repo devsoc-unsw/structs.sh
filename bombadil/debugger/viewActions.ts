@@ -18,7 +18,7 @@ import { sessionCell } from './debuggerExtractor.ts';
 import { drawingActions } from './drawingActions.ts';
 import { drawingCell } from './drawingExtractor.ts';
 import { isCompilerLoading } from './stepActions.ts';
-import { zoomBy } from './viewCustom.ts';
+import { scrollSideways, zoomBy } from './viewCustom.ts';
 import { isFarZoom, viewCell } from './viewExtractor.ts';
 import type { Point } from './viewWatch.ts';
 
@@ -48,6 +48,7 @@ const scrolls = actions(() =>
   viewCell.current.dragStarts.flatMap((origin): ActionTemplate[] => [{ ScrollUp: { origin, distance: 100 } }, { ScrollDown: { origin, distance: 100 } }]),
 );
 
+const sideways = actions(() => [scrollSideways(-100), scrollSideways(100)]);
 const zooms = (...notches: number[]) => actions(() => notches.map((n) => zoomBy(n)));
 const smallZooms = zooms(3, -3);
 const middleZooms = zooms(12, -12);
@@ -101,6 +102,7 @@ function unlockedMoves(canToggle: boolean, canStart: boolean, panned: boolean, f
   return weighted([
     [canToggle ? lock : 0, toggle],
     [canStart ? untried(3, 'zoomIn', 'zoomOut') : 0, scrolls],
+    [untried(1, 'wheelSideways'), sideways],
     [1, smallZooms],
     [1, middleZooms],
     [untried(2, 'zoomMax'), zooms(40)],

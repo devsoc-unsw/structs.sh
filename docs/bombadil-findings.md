@@ -267,11 +267,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `handleDrag` in `svgComponent.tsx` changes `centerCoord` in place (`centerCoord.x -= ...`). Right after unlocking that is the same object as the `centerCoord` prop, which locking goes back to.
   - **Fix:** Panning updates only the unlocked view. Locking discards the pan and zoom, then centres the drawing at 100%. Bombadil checks both position and size after every lock.
 
-- **B44. Every wheel event over the drawing logs a console error.** (Minor.)
+- **B44. Every wheel event over the drawing logs a console error.** (Fixed.)
   - **Found by:** `2c.5` probes on `/debugger`, also while locked: `Unable to preventDefault inside passive event listener invocation.`. Chrome logs it through its Log domain, not through `console.error`, and Bombadil 0.8 reads only `console` calls, so no run sees it: `debugger-view` runs pass with wheel actions in every one, and no state holds a console error.
   - **Repro:** turn the mouse wheel over the drawing, or dispatch a `wheel` event on its svg, with the browser's console open.
   - **Root cause:** `handleWheel` in `svgComponent.tsx` calls `event.preventDefault()`, but React's `onWheel` listener is passive.
-  - **Temporary gate:** none needed, as `noConsoleErrors` does not see it.
+  - **Fix:** The passive wheel handler no longer tries to cancel the browser event. Playwright checks Chromium's Log domain for listener errors while the diagram is locked and unlocked.
 
 - **B45. Arrows and labels can be dragged off their nodes, also while locked.** (Fixed.)
   - **Found by:** `2c.5` probes on `/debugger`; with drags allowed to start anywhere on the drawing, a 60s `debugger-view` run fails (`drawingHoldsTogether`: `edge 0x10290-0x102b0 does not run from one node to another`, after a drag from an arrow while locked; `drawingMatches` and `viewMatches` too).
@@ -285,11 +285,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `handlePosSimulation` in `svgComponent.tsx` calls `controls.set` while the `controls.start` of the glide still runs, and the glide's later frames overwrite it.
   - **Fix:** Once unlocked, the first pan or zoom interrupts any remaining centring animation. Bombadil no longer waits an extra 1.5 seconds before unlocking.
 
-- **B47. Scrolling sideways over the unlocked drawing zooms in.** (Minor.)
+- **B47. Scrolling sideways over the unlocked drawing zooms in.** (Fixed.)
   - **Found by:** `2c.5`, reading `svgComponent.tsx`, and a probe: a wheel event of `deltaX` 100 and `deltaY` 0 takes the view from 100% to 105%.
   - **Repro:** unlock the view and scroll sideways over the drawing (a trackpad's two-finger swipe).
   - **Root cause:** `handleWheel` counts `deltaY <= 0` as up, so 0 zooms in.
-  - **Temporary gate:** none: Bombadil scrolls only up and down, and `zoomBy` (`viewCustom.ts`) never sends a sideways event. Add one when fixing B47.
+  - **Fix:** Only a nonzero vertical wheel delta changes the zoom. Playwright checks scrolling right at 100% and left at 105%. Bombadil also generates sideways scrolls and checks that the view stays put.
 
 - **B48. While panning, the drawing does not follow the pointer.** (Minor.)
   - **Found by:** `2c.5` probes on `/debugger`: at 1280x800 the drawing moves 0.61px per px of the drag.
@@ -300,7 +300,7 @@ and remove any temporary action-generator workaround recorded below.
 - **B49. The view's size is measured only once, when the page loads.** (Minor.)
   - **Found by:** `2c.5` probes on `/debugger`: going from 1280x800 to 1900x1300 keeps a viewBox of 1000x1000, but a reload then gives 1598x1200.
   - **Repro:** load `/debugger`, make the window bigger or smaller, and show a step: the drawing stays scaled for the old pane until a reload.
-  - **Also at page load:** in one 60s phone-sized `debugger-view` run while checking #288, the pane went from 638 to 618 high while the page loaded, and the view kept the first size (`viewMatches`: expected the view `-500 -618 1000 1236`, seen `-500 -638 1000 1276`). It is rare: none of 27 more page loads did it.
+  - **Also at page load:** in one 60s phone-sized `debugger-view` run while checking #288, the pane went from 638 to 618 high while the page loaded, and the view kept the first size (`viewMatches`: expected the view `-500 -618 1000 1236`, seen `-500 -638 1000 1276`). The next 27 page loads passed. The same 638 to 618 change recurred while checking B44 and B47, before any wheel input.
   - **Root cause:** the `useEffect` in `svgComponent.tsx` that reads the svg's size has no dependencies and no resize listener.
   - **Temporary gate:** the view spec keeps one viewport (no `SetViewport`), and `viewWatch.ts`'s `centredBox` uses the pane read in each state. Resize the window in the view spec when fixing B49.
 
