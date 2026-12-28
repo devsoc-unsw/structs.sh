@@ -85,11 +85,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `useCursor.ts` keeps `cursorOffsetFromEnd` after `clearInput`, and `CustomCaret.tsx` slices the input at `input.length - shifts`, which turns negative once the input is shorter than the offset.
   - **Temporary gate:** `bombadil/debugger/consoleActions.ts` never presses Home, ArrowLeft, ArrowUp or Delete in the console; `consoleInputKept` always requires the mirror to show exactly what the input holds. Remove that gate when fixing B12.
 
-- **B13. A prompt printed without a newline is not shown while the program waits for its input.**
+- **B13. A prompt printed without a newline is not shown while the program waits for its input.** (Fixed in #293.)
   - **Found by:** `2b.3` probes on `/debugger`.
   - **Repro:** Compile `list_length_recursive.c` and step until it waits for the list size (step 3). The console shows only the `gcc` line, not `Enter list size: `. The prompt appears only with the next newline or at the end, after the lines typed in the meantime; a real terminal shows it first.
   - **Root cause:** the program's stdout is line-buffered, and the runner does not show the pending text when the program stops to read stdin.
-  - **Temporary gate:** none. The model expects it: `bombadil/debugger/stdinRun.ts` gives a waiting run no output, and `consoleChecks.ts` shows no program line until the run ends its reading. When fixing B13, make `expectedRun` return a waiting run's output so far (the prompts printed before the read, e.g. `Enter list size: `) and let `consoleChecks.ts` require it before the lines typed in answer.
+  - **Fix:** a read that has to fetch more input now sends line-buffered stdout first, as C11 7.21.3p3 says it should. A small helper linked into each program does it (`clang.ts`). `stdinRun.ts` now returns a waiting run's output so far, and `consoleChecks.ts` requires it.
 
 - **B14. [Fixed in #245] A deleted file or folder stays selected, so the next Delete, Create or edit hits its nearest folder.** (The most serious found so far: work is lost.)
   - **Found by:** `2c.1` probes on `/debugger`; with the gate removed, `treeShown` and `treeStored` fail within seconds of a live `debugger-files` run (a second Delete after deleting `root/lists/linked_list.c` removed `lists`; a double-click on Delete with `root/empty/hello.c` open removed `empty`), and `noEngineFailure` fails for Compile.

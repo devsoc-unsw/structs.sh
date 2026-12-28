@@ -6,7 +6,7 @@
 // the page's console does.
 import { extract, type Action, type State } from '@antithesishq/bombadil/browser';
 import type { CompileWatch } from './compileWatch.ts';
-import { consoleProblem } from './consoleChecks.ts';
+import { consoleProblem, growthProblem, outputShownOf } from './consoleChecks.ts';
 import { NO_CONSOLE_SESSION, transition, type ConsoleEvent, type ConsoleWatch } from './consoleWatch.ts';
 import { CONSOLE_INPUT, CUSTOM_ACTIONS, customActionOf } from './editorExtractor.ts';
 import { expectedRun, pathOf, type ExpectedRun } from './stdinRun.ts';
@@ -101,12 +101,27 @@ function inputPathOf(compile: CompileWatch, watch: ConsoleWatch): string {
 
 /**
  * The console watch, how its program should run, the path its input leads to
- * (sameProgramSameSteps), and what the console lines show against the watch
- * and run (consoleChecks.ts): null when right.
+ * (sameProgramSameSteps), and what the console lines show against the watch,
+ * the run, the steps taken and the lines shown one state earlier
+ * (consoleChecks.ts): null when right.
  */
 export type ConsoleModel = { watch: ConsoleWatch; run: ExpectedRun; path: string; problem: string | null };
 
 let consoleWatch: ConsoleWatch = NO_CONSOLE_SESSION;
+/** The console lines the last state showed, and the session they were in. */
+let shownBefore: { requestId: number; lines: readonly string[] } | null = null;
+
+/** What the lines show against those of the state before in the same session; remembers them for the next state. */
+function growthSinceLast(consoleLines: readonly string[]): string | null {
+  if (consoleWatch.status === 'noSession') {
+    shownBefore = null;
+    return null;
+  }
+  const { requestId } = consoleWatch;
+  const before = shownBefore?.requestId === requestId ? shownBefore.lines : [];
+  shownBefore = { requestId, lines: consoleLines };
+  return growthProblem(before, consoleLines);
+}
 
 /**
  * Before the step watch's observe: the session change, then what the last
@@ -137,5 +152,9 @@ export function consoleAfterStep(compile: CompileWatch, step: StepWatch, console
   if (step.status === 'finished') consoleWatch = transition(consoleWatch, { type: 'finished', requestId: step.requestId });
   const run = runOf(compile, consoleWatch);
   const path = inputPathOf(compile, consoleWatch);
-  return { watch: consoleWatch, run, path, problem: consoleProblem(consoleWatch, run, consoleLines) };
+  // Without a timeline the program is not known, so it may read input.
+  const stepped = { shown: outputShownOf(step), readsInput: 'program' in step ? step.program.readsInput : true };
+  const grown = growthSinceLast(consoleLines);
+  const problem = consoleProblem(consoleWatch, run, stepped, consoleLines) ?? grown;
+  return { watch: consoleWatch, run, path, problem };
 }

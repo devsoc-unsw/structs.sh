@@ -358,10 +358,13 @@ both before fuzzing deeper debugger workflows.
       ends a running session.
     - Pure models: `stdinRun.ts` (how `sum_input.c` and
       `list_length_recursive.c` run on the input so far: they wait for more,
-      or end with these lines and exit code), `consoleWatch.ts` (the draft,
+      or end with an exit code, with the output up to there in the pieces it
+      arrives in, prompts included), `consoleWatch.ts` (the draft,
       the input that reached the program, the echoed lines, and the session
       closed by its end or Ctrl+C) and `consoleChecks.ts` (the console lines
-      must interleave the echoed lines and the program's own, in order). The
+      must be what the echoed lines and the program's own output, each in
+      order, show: a typed line goes on after a prompt, a waiting program has
+      shown its prompt, and text already shown stays first). The
       timeline model gains `waiting` (Step forward or a buffer found the
       program waiting for input; `mayWait` comes from the console), `stopped`
       (Ctrl+C) and the actions `input`, `interrupt`, `inputAndForward` and

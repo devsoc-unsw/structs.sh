@@ -9,7 +9,7 @@ import { promptOf, runLine, type ShellResult } from './shellRun.ts';
 /** `open`: the last line did not end with a newline, so text goes on in it. */
 export type ConsoleText = { lines: readonly string[]; open: boolean };
 
-const EMPTY_CONSOLE: ConsoleText = { lines: [], open: false };
+export const EMPTY_CONSOLE: ConsoleText = { lines: [], open: false };
 
 /** Text added to the console: newlines split it, empty lines are dropped; an open last line is continued. */
 export function appendText(shown: ConsoleText, text: string): ConsoleText {

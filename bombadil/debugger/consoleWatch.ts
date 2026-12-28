@@ -1,8 +1,9 @@
 // Follows what was typed into the debugger's console during one session, as a
 // pure reducer: the half-typed draft, the input that reached the program and
-// the lines the console echoed. After the session ends, typing goes to the
-// shell prompt, whose lines are echoed with it. Opening another file keeps the
-// draft, so no event stands for it.
+// the lines the console echoed, blank ones too: they show no line of their
+// own, but end one the program left unfinished. After the session ends, typing
+// goes to the shell prompt, whose lines are echoed with it. Opening another
+// file keeps the draft, so no event stands for it.
 import type { ProgramInput } from './stdinRun.ts';
 
 /** The shell prompt the console's input shows without a session. It cannot be deleted. */
@@ -40,13 +41,11 @@ type Session = Exclude<ConsoleWatch, { status: 'noSession' }>;
 
 const withDraft = (state: Session, draft: string): Session => (state.draft === draft ? state : { ...state, draft });
 
-/** Enter: the shown line is echoed unless blank, and in a running session the draft reaches the program unless the input ended. */
+/** Enter: the shown line is echoed, and in a running session the draft reaches the program unless the input ended. */
 function submitted(state: Session): Session {
   if (state.status === 'closed') return { ...state, echoed: [...state.echoed, PROMPT + state.draft], draft: '' };
-  const echoed = state.draft === '' ? state.echoed : [...state.echoed, state.draft];
   const input = state.input.eof ? state.input : { ...state.input, lines: [...state.input.lines, state.draft] };
-  if (echoed === state.echoed && input === state.input && state.draft === '') return state;
-  return { ...state, echoed, input, draft: '' };
+  return { ...state, echoed: [...state.echoed, state.draft], input, draft: '' };
 }
 
 /** The session ends: typing goes to the prompt from now on. */

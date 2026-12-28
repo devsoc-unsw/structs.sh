@@ -3,7 +3,7 @@
 
 /** One step as first seen. `line` is null until it was seen: for a step a buffer loaded that has not been shown yet, or one only shown with another file open; `variables` while the list is not on screen. */
 export type Step = { line: number | null; variables: readonly string[] | null };
-/** `readsInput`: the source reads stdin; only the action generators use it (the watch goes by the session's `mayWait`). */
+/** `readsInput`: the source reads stdin; only the action generators and the console's check use it (the watch goes by the session's `mayWait`). */
 export type SteppedProgram = { name: string; lineCount: number; readsInput: boolean };
 
 type Timeline = { requestId: number; program: SteppedProgram; steps: readonly Step[]; index: number };

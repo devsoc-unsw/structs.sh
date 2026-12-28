@@ -7,7 +7,11 @@ import { consoleInputCell } from './consoleExtractor.ts';
 import { inputValueOf, PROMPT } from './consoleWatch.ts';
 import { stepCell } from './stepExtractor.ts';
 
-/** The console shows the typed lines and the program's own, in order, and its end exactly when it ended (consoleProblem). */
+/**
+ * The console shows the typed lines and the program's own output, in order,
+ * its prompts by the time it waits for the answer (B13), and its end exactly
+ * when it ended; what it showed stays (consoleProblem, growthProblem).
+ */
 export const consoleShowsRun = always(() => stepCell.current.console.problem === null);
 
 type ExpectedInput = { value: string; requestId: number | null };

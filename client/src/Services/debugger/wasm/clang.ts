@@ -28,8 +28,53 @@ export const loadClang = (onProgress: (done: number, total: number) => void = ()
   return clangLoad;
 };
 
+/**
+ * C says a line-buffered stream's pending text goes out when a read has to
+ * fetch more input (C11 7.21.3p3), so a prompt without a newline shows before
+ * its answer. This C library doesn't do that, so the linker sends its reads
+ * through here. Doing it on every read, and not only when the program waits,
+ * keeps each step's output the same when more input records the run again.
+ */
+const FLUSH_BEFORE_READ_SOURCE = `
+#include <stdio.h>
+#include <stdio_ext.h>
+size_t __real___stdio_read(FILE *stream, unsigned char *buffer, size_t length);
+size_t __wrap___stdio_read(FILE *stream, unsigned char *buffer, size_t length) {
+  if (__flbf(stdout)) fflush(stdout);
+  return __real___stdio_read(stream, buffer, length);
+}
+`;
+const FLUSH_BEFORE_READ = 'flush-before-read.o';
+
+let flushBeforeReadCompile: Promise<Uint8Array> | null = null;
+
+/**
+ * Compiled once, without -g, so the debugger doesn't take it for part of the
+ * program. A failed compile can be tried again.
+ */
+const compileFlushBeforeRead = () => {
+  flushBeforeReadCompile ??= Promise.resolve(
+    commands.clang(['-O2', '-c', '-o', FLUSH_BEFORE_READ, '-x', 'c', 'flush.c'], {
+      'flush.c': FLUSH_BEFORE_READ_SOURCE,
+    })
+  )
+    .then((files) => {
+      const object = files?.[FLUSH_BEFORE_READ];
+      if (!(object instanceof Uint8Array)) throw new Error('clang left no object file');
+      return object;
+    })
+    .catch((error) => {
+      flushBeforeReadCompile = null;
+      throw new Error(`The input helper could not be compiled: ${error}`);
+    });
+  return flushBeforeReadCompile;
+};
+
 export const compileC = async (fileName: string, source: string): Promise<CompileResult> => {
   await loadClang();
+  const flushBeforeRead = await compileFlushBeforeRead();
+  // Longer than the program's own name, so it can't be the same.
+  const helperPath = `flush-before-read-${fileName}.o`;
   const decoder = new TextDecoder();
   let errors = '';
 
@@ -37,8 +82,12 @@ export const compileC = async (fileName: string, source: string): Promise<Compil
     const files = await commands.clang(
       // -x c compiles the file as C whatever its name ends in. clang reads a
       // name like "-main.c" as an option even after --, so it gets a ./ path.
-      ['-g', '-O0', '-fno-color-diagnostics', '-o', OUTPUT, '-x', 'c', inputPath(fileName)],
-      { [fileName]: source },
+      [
+        ...['-g', '-O0', '-fno-color-diagnostics', '-o', OUTPUT],
+        ...['-Wl,--wrap=__stdio_read', '-x', 'c', inputPath(fileName)],
+        ...['-x', 'none', helperPath],
+      ],
+      { [fileName]: source, [helperPath]: flushBeforeRead },
       {
         stderr: (bytes) => {
           errors += decoder.decode(bytes ?? undefined, { stream: bytes !== null });
