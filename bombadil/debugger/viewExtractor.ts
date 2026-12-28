@@ -37,9 +37,9 @@ export type ViewModel = {
   controls: string | null;
   svg: Rect | null;
   lock: ClickTarget | null;
-  /** Points a drag or a wheel event can start on: the svg itself or a node. */
+  /** Uncovered points on the drawing where a drag or wheel event can start. */
   dragStarts: Point[];
-  /** Some of the drawing's labels are selected, as a drag may leave them: the generator drops that first (B62). */
+  /** Whether a drag has selected text in the drawing. */
   selected: boolean;
   /** Locked, and nothing could have started a glide for 1.5s: a step, a lock, the drawing or the view moving (B46). */
   still: boolean;
@@ -133,17 +133,14 @@ function notchesOf(action: Action | null, places: Places): number {
   return custom?.name === CUSTOM_ACTIONS.zoomBy && typeof custom.args[0] === 'number' ? custom.args[0] : 0;
 }
 
-/** Up to 12 points of a grid over the svg, 12px in, where a pointer lands on the svg itself or a node (B45: not on an arrow or label). */
+/** Up to 12 points of a grid over the svg, 12px in, excluding overlays. */
 function dragStartsOf(doc: Document, svg: SVGSVGElement, rect: Rect): Point[] {
   const points: Point[] = [];
   const step = (from: number, to: number, i: number) => from + MARGIN + ((to - from - 2 * MARGIN) * i) / (GRID - 1);
   for (let row = 0; row < GRID; row += 1) {
     for (let col = 0; col < GRID; col += 1) {
       const p = { x: Math.round(step(rect.left, rect.right, col)), y: Math.round(step(rect.top, rect.bottom, row)) };
-      const hit = doc.elementFromPoint(p.x, p.y);
-      const g = hit?.closest('g');
-      const onNode = g != null && svg.contains(g) && g.querySelector(':scope > circle') !== null;
-      if (hit === svg || onNode) points.push(p);
+      if (svg.contains(doc.elementFromPoint(p.x, p.y))) points.push(p);
     }
   }
   if (points.length <= MAX_DRAG_STARTS) return points;

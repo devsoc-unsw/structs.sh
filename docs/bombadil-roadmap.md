@@ -602,7 +602,7 @@ both before fuzzing deeper debugger workflows.
       after a pan and a lock, until the next step: its place is unknown, B43);
       each comes once before the first unlock. Unlocked, it zooms by one notch
       or by 3, 12 or 40 (so 25% and 400% are reached), pans by dragging from
-      the background or a node (first at 140% or more or 50% or less, where a
+      the background, a node, an arrow or a label (first at 140% or more or 50% or less, where a
       pan that ignored the scale would show), and locks about one move in six,
       so steps are also shown while unlocked. Until a lock after a pan has
       come in the run, an unlocked view gets only view moves, as B43 needs an
@@ -638,10 +638,9 @@ both before fuzzing deeper debugger workflows.
       `drawingHoldsTogether`, `nodesApart`); `valuesFit` is left out, as
       browsers measure text wrongly when zoomed far out. The compile and
       engine defaults still apply.
-    - Gates: B43 in `viewWatch.ts` (`shifted`), B45 in `viewExtractor.ts`
-      (drags start only on the background or a node), B46 in the generator
-      (it unlocks only once the view is still), B49 (one viewport), B62 in the
-      generator (it drops a selection in the drawing before a view move).
+    - Drags must leave the drawing text unselected (`drawingTextUnselected`).
+    - Gates: B43 in `viewWatch.ts` (`shifted`), B46 in the generator
+      (it unlocks only once the view is still) and B49 (one viewport).
       Bombadil does not see B44, B47 is not generated, the model expects B48,
       and B50 is not checked.
     - Run it as a tenth entry in the `bombadil-debugger` matrix.

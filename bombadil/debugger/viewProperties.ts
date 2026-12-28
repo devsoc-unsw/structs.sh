@@ -35,5 +35,8 @@ export const viewMatches = always(() => {
   return eventually(() => model().subject !== subject || model().difference === null).within(4, 'seconds');
 });
 
+/** A drag must not leave selected text that could capture the next pan. */
+export const drawingTextUnselected = always(() => !model().selected);
+
 /** The lock icon, the button's label and the svg's cursor say the same within 4s. */
 export const viewControlsAgree = always(() => model().controls === null || eventually(() => model().controls === null).within(4, 'seconds'));

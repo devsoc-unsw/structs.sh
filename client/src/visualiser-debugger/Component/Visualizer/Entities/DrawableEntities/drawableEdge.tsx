@@ -71,8 +71,6 @@ const Edge: DrawableEdgeComponent = ({ entity: edge, from, to }: EdgeProp, ref) 
       initial={animations.enter.initialPosition(coords.x1, coords.y1)}
       exit={animations.exit}
       animate={animations.animate.positionChange(coords.x1, coords.y1)}
-      drag
-      dragMomentum={false}
     >
       <defs>
         <ArrowMarker id={markerId} color="#DE3163" />

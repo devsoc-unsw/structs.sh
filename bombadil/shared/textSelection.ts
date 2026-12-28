@@ -2,8 +2,8 @@
 // Linux, and on macOS after a short hold, a press on selected text starts a
 // native drag, in an svg also a press on the background when the nearest text
 // is selected: the page gets a pointercancel and no more pointer events until
-// it ends, so a drag, click or menu does nothing (3a.6, B62). The specs that
-// drag drop a selection before they go on. It registers no extractor.
+// it ends, so a drag, click or menu does nothing (3a.6, B62). The CRUMBS specs
+// drop a selection before they go on. It registers no extractor.
 import { registerCustomAction } from '@antithesishq/bombadil/browser';
 
 /** Whether some text of the page is selected. */

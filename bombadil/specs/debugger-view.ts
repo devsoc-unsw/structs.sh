@@ -2,7 +2,7 @@
 // spec's sessions (debugger-drawing.ts: its own tree, generated and known
 // programs, every way of stepping), and now and then a move of the view:
 // unlocking and locking, one wheel event or many over the drawing, and
-// drags from its background or a node. Locked, the view sits at 100% on the
+// drags from anywhere on the drawing. Locked, the view sits at 100% on the
 // drawing's centre and wheel events and drags do nothing; unlocked, it zooms
 // by 1.045 a notch, held to 25% to 400%, pans against each drag and stays
 // put while steps are shown. The drawing must still be the heap at the line
@@ -35,4 +35,4 @@ export { inspectorTabSelected, viewSettingsKept } from '../debugger/editorProper
 
 export { drawingMatches, nextNodeShown, drawingHoldsTogether, nodesApart } from '../debugger/drawingProperties.ts';
 
-export { viewReadable, viewReachable, viewMatches, viewControlsAgree } from '../debugger/viewProperties.ts';
+export { viewReadable, viewReachable, viewMatches, viewControlsAgree, drawingTextUnselected } from '../debugger/viewProperties.ts';

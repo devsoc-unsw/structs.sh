@@ -88,8 +88,6 @@ const PointerDrawable: DrawablePointerComponent = (
       initial={animations.enter.initialPosition(coords.x1, coords.y1)}
       exit={animations.exit}
       animate={animations.animate.positionChange(coords.x1, coords.y1)}
-      drag
-      dragMomentum={false}
     >
       <defs>
         <ArrowMarker id={markerId} color="#DE3163" />
@@ -121,6 +119,7 @@ const PointerDrawable: DrawablePointerComponent = (
             y={coords.y2 - coords.y1 + 85 + idx * 40}
             fontSize={fontSize}
             fill={textColor}
+            style={{ userSelect: 'none' }}
           >
             {label}
           </motion.text>

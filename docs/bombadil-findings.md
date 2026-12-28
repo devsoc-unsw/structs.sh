@@ -273,11 +273,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `handleWheel` in `svgComponent.tsx` calls `event.preventDefault()`, but React's `onWheel` listener is passive.
   - **Temporary gate:** none needed, as `noConsoleErrors` does not see it.
 
-- **B45. Arrows and labels can be dragged off their nodes, also while locked.**
+- **B45. Arrows and labels can be dragged off their nodes, also while locked.** (Fixed.)
   - **Found by:** `2c.5` probes on `/debugger`; with drags allowed to start anywhere on the drawing, a 60s `debugger-view` run fails (`drawingHoldsTogether`: `edge 0x10290-0x102b0 does not run from one node to another`, after a drag from an arrow while locked; `drawingMatches` and `viewMatches` too).
   - **Repro:** drag an arrow or a pointer label: it leaves its node and stays there until a step moves it. It moves 1 viewBox unit per px, so it lags behind the pointer. Unlocked, the view does not pan with it.
   - **Root cause:** `drag` on the `motion.g` in `drawableEdge.tsx` and `drawablePointer.tsx`.
-  - **Temporary gate:** `bombadil/debugger/viewExtractor.ts` (`dragStartsOf`): drags and wheel events start only on the svg itself or on a node. Allow arrows and labels when fixing B45.
+  - **Fix:** Only the diagram handles drags. Locked arrows and labels stay in place. When unlocked, dragging either pans the diagram. Bombadil now accepts drag and wheel targets anywhere on the drawing.
 
 - **B46. Zooming or panning just after unlocking can be undone by the glide.**
   - **Found by:** `2c.5`; the first 60s `debugger-view` run, which unlocked as soon as the view matched, failed `viewMatches` (a drag of -98,30px just after unlocking did not move the view). With the gate removed, 1 of 2 runs fails the same way.
@@ -375,11 +375,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** not known. The crumb loads after the page, so the reloaded page is at first too short to be put back at 503px. The browser seems to keep that place and use it for a later history entry.
   - **Temporary gate:** none in the properties. The running generator scrolls up to the link like a visitor (`crumbsTargets`, `bombadil/crumbs/crumbsPage.ts`, gives the landing links above the window when none is on screen). That can stay when fixing B61.
 
-- **B62. A label left selected can stop the debugger's drawing from being panned.** (Minor.)
+- **B62. A label left selected can stop the debugger's drawing from being panned.** (Fixed.)
   - **Found by:** the `debugger-view` check of #241 (`viewMatches`: a drag of 128,323px did not move the view), then its trace: the labels `b,` and `d` had been left selected by an earlier drag.
-  - **Repro:** on `/debugger`, compile, step until variables are drawn, unlock the view and pan the drawing so that some variable labels are left selected. Press on the background, nearer to a selected label than to any other text, and drag: the view stays put, as the browser drags the selected text instead. Chromium does it at once on Linux, and on macOS only when the press is held briefly (400ms) before moving. A press nearest to text that is not selected pans. Press beside a label, not on it: dragging a label never pans the view (B45).
+  - **Repro:** on `/debugger`, compile, step until variables are drawn, unlock the view and pan the drawing so that some variable labels are left selected. Press on the background, nearer to a selected label than to any other text, and drag: the view stays put, as the browser drags the selected text instead. Chromium does it at once on Linux, and on macOS only when the press is held briefly (400ms) before moving. A press nearest to text that is not selected pans. Press beside a label, not on it: before the fix, dragging a label moved it independently (B45).
   - **Root cause:** the variable labels (`drawablePointer.tsx`) can be selected, unlike the nodes' values (`userSelect: 'none'` in `drawableNode.tsx`), and the pan does not stop the browser's own text selection. B60 is the same on `/crumbs`.
-  - **Temporary gate:** none in the properties. The generator (`bombadil/debugger/viewActions.ts`) drops a selection in the drawing before a view move. Drop that step when fixing B62.
+  - **Fix:** The diagram prevents text selection. Bombadil checks that no text in the drawing is selected and leaves the next pan to the browser.
 
 - **B63. On a landscape phone (844×390), the Speed menu overflows the window so faster speeds cannot be clicked.** (Minor.)
   - **Found by:** `3a.8e`; the first 120s run of `crumbs-drawing-mouse` at phone size turned to `844×390` and opened the Speed menu (`speedMatches`: `5× cannot be clicked in the Speed list`).

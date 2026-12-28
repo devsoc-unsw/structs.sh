@@ -5,12 +5,11 @@
 // mostly unlocks, once the view is still (B46), and sometimes scrolls,
 // zooms or drags, which must do nothing. Unlocked, it mostly zooms (one
 // wheel event, or zoomBy of 3, 12 or 40 notches) and pans by dragging from
-// the background or a node, never from an arrow or label (B45), and locks
+// anywhere on the drawing, including arrows and labels. It locks
 // about one move in six, so steps are also shown while unlocked. Until a
 // lock after a pan has come in the run, an unlocked view gets only view
 // moves (B43). Kinds of moves not yet made in the run are favoured
-// (`untried`). While the view is not yet compared it only waits. Labels a
-// drag left selected are dropped before the next view move (B62).
+// (`untried`). While the view is not yet compared it only waits.
 import { actions, weighted, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator, Tree } from '@antithesishq/bombadil';
 import { toClick } from './debuggerActions.ts';
@@ -18,7 +17,6 @@ import { configTargets } from './configTargets.ts';
 import { sessionCell } from './debuggerExtractor.ts';
 import { drawingActions } from './drawingActions.ts';
 import { drawingCell } from './drawingExtractor.ts';
-import { dropSelection } from '../shared/textSelection.ts';
 import { isCompilerLoading } from './stepActions.ts';
 import { zoomBy } from './viewCustom.ts';
 import { isFarZoom, viewCell } from './viewExtractor.ts';
@@ -66,7 +64,7 @@ function dragEnd(from: Point): Point | null {
   return null;
 }
 
-/** Drags from a place on the background or a node to a few points inside the svg. */
+/** Drags from anywhere on the drawing to a few points inside the svg. */
 const drags = actions(() =>
   viewCell.current.dragStarts.flatMap((from) =>
     Array.from({ length: DRAG_ENDS }, () => dragEnd(from)).flatMap((to): ActionTemplate[] =>
@@ -157,7 +155,6 @@ export const viewActions: ActionGenerator<ActionTemplate> = actions(() => {
     if (waiting) return toggle.generate();
   }
   if (!viewMoveDue()) return tree;
-  if (view.selected) return [dropSelection()];
   const canToggle = view.lock !== null;
   const canStart = view.dragStarts.length > 0;
   const shifted = view.watch.status !== 'absent' && view.watch.home === 'shifted';
