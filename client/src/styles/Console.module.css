@@ -2,6 +2,7 @@
   overflow-y: auto;
   padding-top: 6px;
   padding-bottom: 6px;
+  padding-right: 9px; /* room for the caret after a full line */
   cursor: text;
   word-break: break-all;
   height: 100%;
@@ -11,6 +12,29 @@
   flex-direction: column;
   width: 100%;
   font-family: monospace;
+}
+
+.output {
+  display: flex;
+  flex-direction: column;
+}
+
+/*
+ * The last output line is unfinished, so the input goes on after it. Only the
+ * layout changes: the input stays the same element and keeps its focus.
+ */
+.inputAfterOutput {
+  display: block;
+}
+
+.inputAfterOutput .output {
+  display: contents;
+}
+
+.inputAfterOutput .output > :last-child,
+.inputAfterOutput .inputContainer,
+.inputAfterOutput .inputContainer div {
+  display: inline;
 }
 
 .textArea {
