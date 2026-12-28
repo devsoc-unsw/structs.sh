@@ -12,6 +12,10 @@ export type EditorEvent =
 
 export const NO_FILE: EditorWatch = { status: 'noFile' };
 
+/** Whether a file other than the one with this name is open. */
+export const isOtherFileOpen = (editor: EditorWatch, name: string): boolean =>
+  editor.status === 'open' && editor.name !== name;
+
 function assertNever(value: never): never {
   throw new Error(`Unexpected value: ${JSON.stringify(value)}`);
 }

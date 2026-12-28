@@ -208,6 +208,7 @@ function nextModel(state: State): Model {
   // B32: a step made before the last change keeps its old drawing, so only fresh steps are compared.
   const fresh = watch.status === 'listed' && index >= watch.changedAt;
   if (watch.status === 'listed' && index === latest && shown.stack !== null) rowsByStep[`${program}:${index}`] = shown.stack.map((row) => row.text);
+  // Only the session's own file highlights a line, so while another is open nothing is expected.
   const expected = watch.status === 'listed' && program === 'annotate.c' && line !== null && line >= SETTLED_LINE && fresh ? expectedDrawing(watch) : null;
   const drawing = expected && { subject: `${subject}:${index}`, expected, difference: drawingDifference(expected, drawn) };
   const rows = rowsByStep[`${program}:${index}`] ?? null;

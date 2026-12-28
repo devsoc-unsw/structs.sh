@@ -9,6 +9,8 @@ type UserFileSystemState = {
   currFocusDirPath: string;
   currFocusFilePath: string;
   selectedItem: SelectedTreeItem;
+  /** The file last compiled, which the timeline belongs to. Selecting another file leaves it. */
+  debuggedFile: { name: string; path: string } | null;
 };
 
 type Action = {
@@ -17,6 +19,7 @@ type Action = {
   selectFile: (filePath: string, parentDirPath: string) => void;
   clearDeletedDir: (deletedDirPath: string) => void;
   resetRootPaths: () => void;
+  setDebuggedFile: (name: string, path: string) => void;
 };
 
 const ROOT_SELECTION: SelectedTreeItem = { kind: 'dir', path: 'root' };
@@ -26,6 +29,7 @@ export const useUserFsStateStore = create<UserFileSystemState & Action>((set) =>
   currFocusDirPath: 'root',
   currFocusFilePath: '',
   selectedItem: ROOT_SELECTION,
+  debuggedFile: null,
   setFocusDirPath: (path: string) => {
     set({ currFocusDirPath: path, selectedItem: { kind: 'dir', path } });
   },
@@ -56,5 +60,8 @@ export const useUserFsStateStore = create<UserFileSystemState & Action>((set) =>
   },
   resetRootPaths: () => {
     set({ currFocusFilePath: '', currFocusDirPath: 'root', selectedItem: ROOT_SELECTION });
+  },
+  setDebuggedFile: (name: string, path: string) => {
+    set({ debuggedFile: { name, path } });
   },
 }));

@@ -144,8 +144,8 @@ const rejected = { status: 'rejected', requestId: 2, program };
 
 it('diagnostics end the tour only for a new rejection with the console visible', () => {
   const idle = { status: 'idle' };
-  const pending = { status: 'compiling', requestId: 2, program, fileSwitched: false, interruptions: 0 };
-  const started = { status: 'started', requestId: 2, program, fileSwitched: false };
+  const pending = { status: 'compiling', requestId: 2, program, interruptions: 0 };
+  const started = { status: 'started', requestId: 2, program };
   for (const [before, after, visible, expected, why] of [
     [pending, rejected, true, true, 'the pending request failed'],
     [idle, rejected, true, true, 'the first compile failed immediately'],

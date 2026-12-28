@@ -57,7 +57,10 @@ export const filesSurviveReload = always(() => {
   });
 });
 
-/** Expect the file's gcc line within 30s unless another Compile, file click, removal of the open file or reload came first. */
+/**
+ * Expect the compiled file's gcc line within 30s unless another Compile or a
+ * reload came first, and never another file's, whatever is open by then.
+ */
 export const fileCompiles = always(() => {
   const compile = loaded()?.compile;
   if (compile?.status === 'misnamed') return false;

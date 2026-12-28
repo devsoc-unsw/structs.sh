@@ -100,7 +100,7 @@ const commandsOf = (watch: Loaded, shell: Prompt) => shellCommands(watch.tree, s
 const otherFiles = (watch: Loaded, pick: (path: Path) => boolean = () => true) =>
   rowClicks((row) => row.kind === 'file' && row.path !== openFile(watch) && nodeAt(watch.tree, row.path) !== null && pick(row.path));
 
-/** A half-typed or whole line: Enter once it is a command not gated, the rest of one, Backspace, or another file over it (B3). */
+/** A half-typed or whole line: Enter once it is a command not gated, the rest of one, Backspace, or another file, which keeps it. */
 function draftActions(watch: Loaded, shell: Prompt): ActionGenerator<ActionTemplate> {
   const lines = Object.values(commandsOf(watch, shell)).flat();
   const { draft } = shell;

@@ -23,7 +23,7 @@ import {
   type Areas,
   type TreeRow,
 } from './filesPage.ts';
-import { NO_COMPILE, overtakesCompile, transition as compileTransition, type FileCompile } from './filesCompile.ts';
+import { NO_COMPILE, transition as compileTransition, type FileCompile } from './filesCompile.ts';
 import { FILES_ACTIONS, programText, VALID_TEXTS } from './filesPrograms.ts';
 import { isSaveFailed, ROOMY, transition as storageTransition, type FilesStorage } from './filesStorage.ts';
 import {
@@ -125,40 +125,37 @@ export function openValidFile(watch: FilesWatch): string | null {
   return VALID_TEXTS.includes(text) && !FOLDER_NAMES.includes(name) ? name : null;
 }
 
-/** The compile after this state: a Compile click on a valid program, what overtook it, or its gcc line. */
-function nextCompile(action: Action | null, overtaken: boolean, consoleLines: readonly string[]): FileCompile {
+/** The compile after this state: a Compile click on a valid program, or its gcc line. */
+function nextCompile(action: Action | null, consoleLines: readonly string[]): FileCompile {
   if (clickLabel(action) === 'Compile') {
     compiles += 1;
     return compileTransition(compile, { type: 'clicked', id: compiles, name: openValidFile(watch) });
   }
-  const next = overtaken ? compileTransition(compile, { type: 'overtaken' }) : compile;
-  return compileTransition(next, { type: 'consoleShown', names: parseSessionCommands(consoleLines) });
+  return compileTransition(compile, { type: 'consoleShown', names: parseSessionCommands(consoleLines) });
 }
 
-/** One event applied to the model and storage; returns whether it overtakes a pending compile. */
-function apply(event: FilesEvent, stored: FolderNode | null, did: string[]): boolean {
+/** One event applied to the model and storage. */
+function apply(event: FilesEvent, stored: FolderNode | null, did: string[]): void {
   const before = watch as Loaded;
   watch = transition(watch, event);
   const after = watch as Loaded;
   const word = wordOf(before, after, event);
   if (word) did.push(word);
   storage = storageTransition(storage, { type: 'worked', event, before, after, stored });
-  return overtakesCompile(event, before.selection, after.selection);
 }
 
 /** Applies this state's action to the model, the pane's events first, then the console's; returns what it did. */
 function follow(state: State, stored: FolderNode | null): string[] {
   const did: string[] = [];
   const first = watch as Loaded;
-  let overtaken = false;
-  for (const event of eventsOf(state.lastAction, state.document, areas)) overtaken = apply(event, stored, did) || overtaken;
+  for (const event of eventsOf(state.lastAction, state.document, areas)) apply(event, stored, did);
   const compiled = clickLabel(state.lastAction) === 'Compile' ? openValidFile(watch) : null;
   const shell = followShell(state, first, watch as Loaded, compiled);
   did.push(...shell.did);
-  if (shell.ran) overtaken = apply(shell.ran, stored, did) || overtaken;
+  if (shell.ran) apply(shell.ran, stored, did);
   const page = readDebugger(state.document);
   const compileBefore = compile;
-  compile = nextCompile(state.lastAction, overtaken, page.kind === 'present' ? page.consoleLines : []);
+  compile = nextCompile(state.lastAction, page.kind === 'present' ? page.consoleLines : []);
   if (compile.status === 'started' && compileBefore.status === 'pending') did.push('compileStarted');
   const custom = customActionOf(state.lastAction)?.name;
   if (custom === FILES_ACTIONS.fillStorage) storage = storageTransition(storage, { type: 'filled', tree: (watch as Loaded).tree });

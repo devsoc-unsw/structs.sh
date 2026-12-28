@@ -19,7 +19,7 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** Neither `SortsMergeAnimationProducer` nor `SortsQuickAnimationProducer` overrides `stepBounds` (unlike linked list, BST, and hash table), so `Stage.tsx` only refits on step changes from already-visible geometry instead of zooming out ahead of the drop row and `-1`/`len` pointer positions.
   - **Temporary gate:** `bombadil/visualiser/sortingProperties.ts` skips `sortingActiveBarsInView` via `isAffectedByMissingSortStepBounds(codePanelCell.current)` while Merge sort or Quick sort is `playing` or `paused` (Bubble, Insertion, and Selection sort stay strict). Remove that gate when fixing B2.
 
-- **B3. The debugger console prints a `gcc` line for a file that was never compiled.**
+- **B3. The debugger console prints a `gcc` line for a file that was never compiled.** (Fixed in #290.)
   - **Found by:** `2a.1` probe runs on `/debugger`.
   - **Repro:**
     - *Mid-compile:* open one file, click `Compile`, and select another file before the session starts. The console prints `gcc -g <second file> -o a`, although the first file was compiled and is the one being debugged.
@@ -27,7 +27,7 @@ and remove any temporary action-generator workaround recorded below.
     - *Onboarding restart (fixed in #248):* restarting the tour now preserves the file during compilation. The test still requires the session command to appear.
     - *Half-typed line (`2b.3`):* type into the console during a session (or at the prompt after it), then select another file. The half-typed line is cleared from the input.
   - **Root cause:** the effect in `Console.tsx` that prints the `gcc` line depends on `currFocusFilePath` as well as `isSessionActive`, and reads the selected file rather than the file the session was started with. The same effect resets the console's input, so selecting a file also loses a half-typed line.
-  - **Temporary gate:** `sessionCommandMatchesProgram` (`bombadil/debugger/debuggerProperties.ts`) is skipped once another file is selected after clicking `Compile` (`fileSwitched` in `compileWatch.ts`). Remove this gate when fixing B3. The cleared input needs no gate: `consoleWatch.ts` expects it (`fileOpened`); when fixing B3, make `fileOpened` keep the draft.
+  - **Fix:** the page remembers which file was compiled, and prints its `gcc` line once, when the session starts. Selecting a file no longer touches the console. `sessionCommandMatchesProgram`, `fileCompiles` and the typed-line checks now hold after a file switch.
 
 - **B4. Undo in the editor brings back the previous file's code and saves it into the open file.** (Fixed in #257.)
   - **Found by:** `2a.2` probes on `/debugger`. `editorShowsOwnCode` caught the previous file's source.
@@ -55,11 +55,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** the "Opening a file" step advances from an effect on `onboardingCurrFile` (`DevelopmentMode.tsx`), which does not change when the same file is chosen again. After a task, `handleJoyrideCallback` computes the next index from joyride's last `action`, which is still `prev` from the `Back` click.
   - **Resolution:** #248 advances on the file click itself, including after Back. The tour check now counts every file click, including a click on the same file.
 
-- **B8. The highlighted line ignores which file is open.**
+- **B8. The highlighted line ignores which file is open.** (Fixed in #290.)
   - **Found by:** `2b.1` probes on `/debugger`; a temporary, ungated `highlightInOwnFile` property (no highlighted line while a file other than the compiled one is open) failed within 2s of a live `debugger-stepping` run.
   - **Repro:** Compile `linked_list.c` and step to line 10, then select `hello.c` (7 lines). Line 10 stays highlighted in `hello.c`.
   - **Root cause:** `CodeEditor.tsx` builds its `current-line-marker` from the current step's `location.lineNumber` only, whatever file `currFocusFilePath` shows.
-  - **Temporary gate:** none, and no property yet: gated on another file being open, `highlightInOwnFile` would only check that nothing is highlighted without a session, which `debuggerControlsConsistent` and `compilingPageReset` already do. When fixing B8, add `highlightInOwnFile` to `bombadil/debugger/stepProperties.ts` (while the step watch has a session and the editor shows a file other than `watch.program.name`, `highlightedLine` is null) and make `stepExtractor.ts` stop comparing the highlighted line with the remembered step while another file is open.
+  - **Fix:** the line is highlighted only while the compiled file is open. `highlightInOwnFile` checks this in the stepping, timeline and console specs.
 
 - **B9. The Configure tab's Stack Variable list always shows the latest step's variables.**
   - **Found by:** `2b.1` probes on `/debugger`; `steppingConsistent` fails within seconds when the gate is removed.

@@ -15,7 +15,7 @@ const AceEditor = (ReactAce as { default?: typeof ReactAce }).default ?? ReactAc
 
 const CodeEditor: React.FC = () => {
   const currentProgramState = useFrontendStateStore((store) => store.getCurrentStep().programState);
-  const { fileSystem, currFocusFilePath } = useUserFsStateStore();
+  const { fileSystem, currFocusFilePath, debuggedFile } = useUserFsStateStore();
   const currFile = fileSystem.getFileFromPath(currFocusFilePath);
   const [, triggerRender] = useReducer((n: number) => n + 1, 0);
   const editorRef = useRef<Ace.Editor | null>(null);
@@ -31,16 +31,20 @@ const CodeEditor: React.FC = () => {
     session.getUndoManager().reset();
   }, [currFile]);
 
-  const markers: IMarker[] = [
-    {
-      startRow: currentProgramState.location.lineNumber - 1,
-      startCol: 0,
-      endRow: currentProgramState.location.lineNumber - 1,
-      endCol: 100,
-      className: 'current-line-marker',
-      type: 'fullLine',
-    },
-  ];
+  const currentRow = currentProgramState.location.lineNumber - 1;
+  const markers: IMarker[] =
+    currFile && currFile.path === debuggedFile?.path
+      ? [
+          {
+            startRow: currentRow,
+            startCol: 0,
+            endRow: currentRow,
+            endCol: 100,
+            className: 'current-line-marker',
+            type: 'fullLine',
+          },
+        ]
+      : [];
 
   // Function to handle code changes from the editor
   const handleSetCode = (newCode: string) => {

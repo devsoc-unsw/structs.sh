@@ -1,14 +1,14 @@
 // shellWatch.ts: the console without a program (2c.2). appendText follows the
 // console's lines (all text joined, split at newlines, empty lines dropped, so
 // text printed without a newline runs on into the next). The reducer follows the
-// prompt's working folder, the draft and the lines through typing, Enter, a file
-// opened over a draft, Compile and the session it starts.
+// prompt's working folder, the draft and the lines through typing, Enter,
+// Compile and the session it starts.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { appendText, FRESH_SHELL, submitResult, transition } from './shellWatch.ts';
 import { without } from './filesWatchTestKit.mjs';
 import {
-  atPrompt, COMPILED, compiling, EMPTY_CONSOLE, ERASED, EVERY_SHELL_EVENT, expectCall, expectSameFirst, FILE_OPENED, INTERRUPTED, running, stopping,
+  atPrompt, COMPILED, compiling, EMPTY_CONSOLE, ERASED, EVERY_SHELL_EVENT, expectCall, expectSameFirst, INTERRUPTED, running, stopping,
   SESSION_STARTED, sessionEnded, SHELL_TREE as T, show, submitted, text, typed,
 } from './shellTestKit.mjs';
 
@@ -47,7 +47,7 @@ describe('appendText', () => {
   });
 });
 
-describe('typed, erased and fileOpened at the prompt and while compiling', () => {
+describe('typed and erased at the prompt and while compiling', () => {
   for (const [status, make] of [['prompt', atPrompt], ['compiling', compiling]]) {
     const shown = status === 'prompt' ? text(['old']) : EMPTY_CONSOLE;
     it(`${status}: typed appends to the draft; empty text changes nothing`, () => {
@@ -62,10 +62,6 @@ describe('typed, erased and fileOpened at the prompt and while compiling', () =>
       const cases = [['ls', 'l'], ['a🙂', 'a'], ['日本', '日'], ['e\u0301', 'e'], ['é', ''], ['x ', 'x'], ['🙂🙂', '🙂']];
       for (const [draft, after] of cases) expectNext(make({ draft, shown }), ERASED, make({ draft: after, shown }), `Backspace removes one code point of ${show(draft)}`);
       expectSame(make({ cwd: 'root/work', shown }), ERASED, 'measured: the prompt cannot be erased');
-    });
-    it(`${status}: fileOpened drops the draft (B3)`, () => {
-      expectNext(make({ cwd: 'root/work', draft: 'touch a', shown }), FILE_OPENED, make({ cwd: 'root/work', shown }), 'measured: opening another file empties the draft back to the prompt');
-      expectSame(make({ shown }), FILE_OPENED, 'no draft to drop');
     });
   }
 });
@@ -150,8 +146,8 @@ describe('Compile and the session', () => {
   it('sessionEnded at the prompt is ignored', () => {
     expectSame(atPrompt({ cwd: 'root/work', draft: 'ls', shown: text(['a']) }), sessionEnded(['b']), 'no session to end');
   });
-  it('running: typing, Enter and opening a file are ignored; compiled goes back to compiling with no draft', () => {
-    for (const event of [typed('ls'), ERASED, submitted(), FILE_OPENED]) expectSame(running('root/work'), event, `in a session ${event.type} is the program's (2b.3)`);
+  it('running: typing and Enter are ignored; compiled goes back to compiling with no draft', () => {
+    for (const event of [typed('ls'), ERASED, submitted()]) expectSame(running('root/work'), event, `in a session ${event.type} is the program's (2b.3)`);
     expectNext(running('root/work'), COMPILED, compiling({ cwd: 'root/work' }), 'Compile again: the console empties, the prompt shows with no draft');
   });
 });
@@ -162,19 +158,19 @@ describe('every state and event', () => {
   const expected = {
     prompt: {
       typed: atPrompt({ cwd: 'root/work', draft: 'pwdls', shown: text(['a']) }), erased: atPrompt({ cwd: 'root/work', draft: 'pw', shown: text(['a']) }),
-      submitted: atPrompt({ cwd: 'root/work', shown: text(['a', 'structs.sh/root/work % pwd', '/root/work']) }), fileOpened: atPrompt({ cwd: 'root/work', shown: text(['a']) }),
+      submitted: atPrompt({ cwd: 'root/work', shown: text(['a', 'structs.sh/root/work % pwd', '/root/work']) }),
       compiled: compiling({ cwd: 'root/work', draft: 'pwd' }), sessionStarted: 'same', interrupted: 'same', sessionEnded: 'same',
     },
     compiling: {
       typed: compiling({ cwd: 'root/work', draft: 'pwdls' }), erased: compiling({ cwd: 'root/work', draft: 'pw' }), submitted: 'same',
-      fileOpened: compiling({ cwd: 'root/work' }), compiled: 'same', sessionStarted: running('root/work'), interrupted: 'same', sessionEnded: atPrompt({ cwd: 'root/work', shown: text(['x']) }),
+      compiled: 'same', sessionStarted: running('root/work'), interrupted: 'same', sessionEnded: atPrompt({ cwd: 'root/work', shown: text(['x']) }),
     },
     running: {
-      typed: 'same', erased: 'same', submitted: 'same', fileOpened: 'same', compiled: compiling({ cwd: 'root/work' }), sessionStarted: 'same',
+      typed: 'same', erased: 'same', submitted: 'same', compiled: compiling({ cwd: 'root/work' }), sessionStarted: 'same',
       interrupted: stopping('root/work'), sessionEnded: atPrompt({ cwd: 'root/work', shown: text(['x']) }),
     },
     stopping: {
-      typed: 'same', erased: 'same', submitted: 'same', fileOpened: 'same', compiled: compiling({ cwd: 'root/work' }), sessionStarted: 'same',
+      typed: 'same', erased: 'same', submitted: 'same', compiled: compiling({ cwd: 'root/work' }), sessionStarted: 'same',
       interrupted: 'same', sessionEnded: atPrompt({ cwd: 'root/work', shown: text(['x']) }),
     },
   };

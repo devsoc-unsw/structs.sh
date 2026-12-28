@@ -24,6 +24,7 @@ import { FILE_LABEL } from './filesPage.ts';
 import type { CompileWatch, ExpectedOutcome } from './compileWatch.ts';
 import { editorActions, isTypingInFile, outcomeChangingEdits, tabClicks, typeKeys } from './editorActions.ts';
 import { CUSTOM_ACTIONS, readStoredFiles } from './editorExtractor.ts';
+import { isOtherFileOpen } from './editorWatch.ts';
 import { programOfFile, SEEDED_FILE_SYSTEM } from './programs.ts';
 
 type Compiling = Extract<CompileWatch, { status: 'compiling' }>;
@@ -211,11 +212,14 @@ const oppositeFiles: Record<ExpectedOutcome, ActionGenerator<ActionTemplate>> = 
   either: files,
 };
 
+/** Whether the open file is not the one being compiled. */
+const isAwayFrom = (watch: Compiling): boolean => isOtherFileOpen(sessionCell.current.editor, watch.program.name);
+
 /** Edits, theme and tab clicks during a compile: they must not change its outcome. */
 const sideActions = (watch: Compiling) =>
   weighted([
     // With another file open, an edit cannot touch the running compile.
-    [5, watch.fileSwitched ? wait : outcomeChangingEdits[watch.program.expected]],
+    [5, isAwayFrom(watch) ? wait : outcomeChangingEdits[watch.program.expected]],
     [2, editorActions],
     [1, theme],
     [1, tabClicks],
@@ -229,8 +233,8 @@ const interruptingActions = (watch: Compiling) =>
     [1, files],
     [1, reload],
     [1, sideActions(watch)],
-    // Once another file is open, compiling it supersedes the running compile.
-    [watch.fileSwitched ? 12 : 2, compile],
+    // With another file open, compiling it supersedes the running compile.
+    [isAwayFrom(watch) ? 12 : 2, compile],
   ]);
 
 /** The same, once another Compile may not interrupt it. */

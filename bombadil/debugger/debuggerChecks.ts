@@ -2,7 +2,8 @@
 // status and console text, and the predicates debuggerProperties.ts asserts.
 // They run in Node too, so they are unit tested there.
 import type { CompileWatch, Program } from './compileWatch.ts';
-import { endLineOf, STOPPED_LINE } from './stepWatch.ts';
+import { isOtherFileOpen, type EditorWatch } from './editorWatch.ts';
+import { endLineOf, STOPPED_LINE, type StepWatch } from './stepWatch.ts';
 
 export type CompilerLoad =
   | { kind: 'quiet' }
@@ -181,11 +182,22 @@ export function isOutcomeExpected(watch: CompileWatch, page: DebuggerSnapshot): 
 /**
  * A started session's console names only the compiled program, once. No line
  * yet is fine: the page prints it just after the session starts, which
- * sessionCommandPrinted (debuggerProperties.ts) waits for. Skipped once
- * another file was opened after Compile (B3 in docs/bombadil-findings.md).
+ * sessionCommandPrinted (debuggerProperties.ts) waits for. Opening another
+ * file, during the compile, the session or after it, never adds a line.
  */
 export function isSessionCommandForProgram(watch: CompileWatch, page: DebuggerSnapshot): boolean {
-  if (watch.status !== 'started' || watch.fileSwitched || page.kind === 'absent') return true;
+  if (watch.status !== 'started' || page.kind === 'absent') return true;
   const commands = parseSessionCommands(page.consoleLines);
   return commands.length === 0 || (commands.length === 1 && commands[0] === watch.program.name);
+}
+
+/**
+ * While the editor shows a file other than the session's, no line is
+ * highlighted, also after the session ends. The highlight changes in the same
+ * render as the text, which editorTextSaved also expects to follow a file click
+ * at once. In the session's own file observe (stepWatch.ts) checks the line.
+ */
+export function isHighlightInOwnFile(watch: StepWatch, editor: EditorWatch, page: DebuggerSnapshot): boolean {
+  if (!('program' in watch) || page.kind === 'absent') return true;
+  return page.highlightedLine === null || !isOtherFileOpen(editor, watch.program.name);
 }

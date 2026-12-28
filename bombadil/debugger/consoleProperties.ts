@@ -4,19 +4,28 @@
 // (unit tested in Node), the extraction in consoleExtractor.ts.
 import { always, next } from '@antithesishq/bombadil';
 import { consoleInputCell } from './consoleExtractor.ts';
-import { inputValueOf } from './consoleWatch.ts';
+import { inputValueOf, PROMPT } from './consoleWatch.ts';
 import { stepCell } from './stepExtractor.ts';
 
 /** The console shows the typed lines and the program's own, in order, and its end exactly when it ended (consoleProblem). */
 export const consoleShowsRun = always(() => stepCell.current.console.problem === null);
 
-const expectedInput = (): string => inputValueOf(stepCell.current.console.watch);
+type ExpectedInput = { value: string; requestId: number | null };
+
+/** What the input should hold now, and the session it is in, if any. */
+function expectedInput(): ExpectedInput {
+  const { watch } = stepCell.current.console;
+  return { value: inputValueOf(watch), requestId: watch.status === 'noSession' ? null : watch.requestId };
+}
 
 /** `before`: what the input should have held one state earlier. */
-function isInputKept(before: string): boolean {
+function isInputKept(before: ExpectedInput): boolean {
   const input = consoleInputCell.current;
   if (input === null) return true;
-  return input.mirror === input.value && (input.value === expectedInput() || input.value === before);
+  const now = expectedInput();
+  const justStarted = now.requestId !== null && now.requestId !== before.requestId;
+  const allowed = [now.value, before.value, ...(justStarted ? [PROMPT] : [])];
+  return input.mirror === input.value && allowed.includes(input.value);
 }
 
 /**
@@ -24,7 +33,9 @@ function isInputKept(before: string): boolean {
  * (consoleWatch.ts), and its mirror always shows exactly what it holds (B12).
  * The input may still hold what it should have one state earlier: the page
  * resets it in an effect just after a session starts or ends, which a slow
- * page has been seen to paint first. Any other value is a lost or kept line.
+ * page has been seen to paint first. Compile shows the prompt first, so a
+ * session started within one state of it (enterThenCompile) may still show
+ * that. Any other value is a lost or kept line.
  */
 export const consoleInputKept = always(() => {
   const before = expectedInput();

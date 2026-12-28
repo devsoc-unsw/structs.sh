@@ -11,7 +11,7 @@ import { clickLabel, CUSTOM_ACTIONS, customActionOf } from './editorExtractor.ts
 import { rowsDifference, type ShownRow } from './filesChecks.ts';
 import { childPath } from './filesTree.ts';
 import { createFolder, nodeAt, parentOf, visibleRows, type FilesEvent, type FilesWatch, type FolderNode, type Path } from './filesWatch.ts';
-import { consoleDifference, gccLineOf, sessionLineProblem } from './shellChecks.ts';
+import { consoleDifference, gccLineOf, isSessionOver, isSessionShown, sessionLineProblem } from './shellChecks.ts';
 import type { ShellResult } from './shellRun.ts';
 import { FRESH_SHELL, submitResult, transition, type ShellEvent, type ShellWatch } from './shellWatch.ts';
 import { STOPPED_LINE } from './stepRuns.ts';
@@ -37,7 +37,6 @@ let paneMade: Path[] = [];
 
 const ENTER = 13;
 const BACKSPACE = 8;
-const PROMPT_START = 'structs.sh/';
 
 /** What the last action typed into the console, with Enter as 'enter': real keys count only while its input has focus. */
 function typingOf(state: State): Exclude<ShellEvent, { type: 'submitted' }> | 'enter' | null {
@@ -120,7 +119,6 @@ export function followShell(state: State, before: Loaded, after: Loaded, compile
   const opened = openPath(after) !== null && openPath(after) !== openPath(before);
   const expanded = after.expanded.length > before.expanded.length;
   const compileClicked = clickLabel(state.lastAction) === 'Compile';
-  if (opened) shell = transition(shell, { type: 'fileOpened' });
   if (opened || expanded || compileClicked || before.dialog.status !== after.dialog.status) lag = lagTransition(lag, { type: 'redrawn' });
   const made = paneCreated(before, after);
   if (made !== null && parentOf(made) === shell.cwd) {
@@ -145,10 +143,11 @@ export function followShell(state: State, before: Loaded, after: Loaded, compile
     did.push('interrupted');
   }
   const input = readConsoleInput(state.document);
-  if (shell.status === 'compiling' && input && !input.value.startsWith(PROMPT_START)) {
+  const page = readDebugger(state.document);
+  if (shell.status === 'compiling' && input && isSessionShown(input.value, page)) {
     shell = transition(shell, { type: 'sessionStarted' });
     did.push(shell.cwd === 'root' ? 'sessionStarted' : 'sessionStartedAway');
-  } else if ((shell.status === 'running' || shell.status === 'stopping') && input?.value.startsWith(PROMPT_START)) {
+  } else if ((shell.status === 'running' || shell.status === 'stopping') && input && isSessionOver(input.value, page)) {
     // Nothing steps here, so the program itself prints nothing, and only Ctrl+C ends it.
     const stopped = shell.status === 'stopping' ? [STOPPED_LINE] : [];
     shell = transition(shell, { type: 'sessionEnded', lines: [gccLineOf(shell.cwd, compiledName), ...stopped] });

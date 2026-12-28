@@ -45,6 +45,7 @@ export {
 
 export {
   steppingConsistent,
+  highlightInOwnFile,
   stepSettles,
   bufferSettles,
   stepControlsRecover,

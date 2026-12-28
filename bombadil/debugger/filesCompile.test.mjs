@@ -1,10 +1,8 @@
 // Unit tests for filesCompile.ts: the last Compile clicked on a valid
-// program, until its gcc line shows or something overtakes it.
+// program, until its gcc line shows or another Compile replaces it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { NO_COMPILE, overtakesCompile, transition } from './filesCompile.ts';
-import { transition as filesTransition } from './filesWatch.ts';
-import { clickFile, clickFolder, CONFIRMED, DELETE_CLICKED, loaded, onFile, TREE, without } from './filesWatchTestKit.mjs';
+import { NO_COMPILE, transition } from './filesCompile.ts';
 
 const pending = Object.freeze({ status: 'pending', id: 2, name: 'hello.c' });
 const started = Object.freeze({ status: 'started', id: 2, name: 'hello.c' });
@@ -17,41 +15,21 @@ test('a Compile click', () => {
   assert.equal(transition(pending, { type: 'clicked', id: 2, name: 'a.c' }), pending, 'an id that is not newer is ignored');
 });
 
-const hello = 'root/work/hello.c';
-const counter = 'root/work/counter.c';
-const open = loaded({ selection: onFile(hello), expanded: ['root', 'root/work'] });
-const remove = (removed) => ({ type: 'shellRan', tree: without(TREE, removed), removed });
-
-for (const [action, events, expected] of [
-  ['click counter.c', [clickFile(counter)], true],
-  ['reselect hello.c', [clickFile(hello)], true],
-  ['delete hello.c', [DELETE_CLICKED, CONFIRMED], true],
-  ['delete its parent', [clickFolder('root/work'), DELETE_CLICKED, CONFIRMED], true],
-  ['rm hello.c', [remove(hello)], true],
-  ['confirm Delete at root', [clickFolder('root'), DELETE_CLICKED, CONFIRMED], false],
-  ['delete the unrelated lists folder', [clickFolder('root/lists'), DELETE_CLICKED, CONFIRMED], false],
-  ['rm counter.c', [remove(counter)], false],
-]) {
-  const why = `${action} should ${expected ? 'overtake' : 'preserve'} the pending compile of hello.c`;
-  test(why, () => {
-    const before = events.slice(0, -1).reduce(filesTransition, open);
-    const event = events.at(-1);
-    const after = filesTransition(before, event);
-    assert.equal(overtakesCompile(event, before.selection, after.selection), expected, why);
-  });
-}
-
-test('an overtaking event clears only a pending compile', () => {
-  assert.equal(transition(pending, { type: 'overtaken' }), NO_COMPILE, 'pending: nothing is expected any more');
-  assert.equal(transition(started, { type: 'overtaken' }), started, 'started: nothing changes');
-  assert.equal(transition(NO_COMPILE, { type: 'overtaken' }), NO_COMPILE, 'none: nothing changes');
-});
-
 test('the console\'s gcc lines', () => {
   assert.equal(transition(pending, shown()), pending, 'no gcc line yet: still pending');
   assert.deepEqual(transition(pending, shown('hello.c')), started, 'the line names the compiled file: started');
-  assert.deepEqual(transition(pending, shown('main.c', 'hello.c')), started, 'one of the lines names it: started');
-  assert.deepEqual(transition(pending, shown('main.c')), { status: 'misnamed', id: 2, name: 'hello.c', shown: ['main.c'] }, 'the line names another file only: misnamed');
-  assert.equal(transition(started, shown('main.c')), started, 'a line after the start (another file opened, B3): nothing changes');
+  assert.equal(transition(started, shown('hello.c')), started, 'the same line still shown: nothing changes');
+  assert.equal(transition(started, shown()), started, 'the console cleared after the start: nothing changes');
+  for (const [from, names, why] of [
+    [pending, ['main.c'], 'the line names another file only'],
+    [pending, ['main.c', 'hello.c'], 'a second line names another file'],
+    [started, ['hello.c', 'main.c'], 'B3: another file opened after the start printed a line of its own'],
+    [started, ['hello.c', 'hello.c'], 'the line is printed twice'],
+  ]) {
+    const actual = transition(from, shown(...names));
+    assert.deepEqual(actual, { status: 'misnamed', id: 2, name: 'hello.c', shown: names }, `${from.status} with gcc lines for ${names.join(', ')} should be misnamed because ${why}; got ${JSON.stringify(actual)}`);
+  }
+  const misnamed = Object.freeze({ status: 'misnamed', id: 2, name: 'hello.c', shown: ['main.c'] });
+  assert.equal(transition(misnamed, shown('hello.c')), misnamed, 'once misnamed it stays so until another Compile');
   assert.equal(transition(NO_COMPILE, shown('main.c')), NO_COMPILE, 'nothing compiled: nothing changes');
 });

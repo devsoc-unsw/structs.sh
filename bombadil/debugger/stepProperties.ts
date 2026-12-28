@@ -2,10 +2,10 @@
 // slider through a debugger session, which 2b.3 extends to programs waiting
 // for console input and Ctrl+C. The timeline model lives in stepWatch.ts,
 // bufferWatch.ts and inputWatch.ts (unit tested in Node), the extractor in
-// stepExtractor.ts. B8 (the highlight shown in other files) has no property
-// yet: see docs/bombadil-findings.md.
+// stepExtractor.ts.
 import { always, eventually } from '@antithesishq/bombadil';
-import { debuggerCell } from './debuggerExtractor.ts';
+import { isHighlightInOwnFile } from './debuggerChecks.ts';
+import { debuggerCell, sessionCell } from './debuggerExtractor.ts';
 import { stepCell } from './stepExtractor.ts';
 import { endLineOf, mergeRuns, type Run, type StepWatch } from './stepWatch.ts';
 
@@ -15,6 +15,11 @@ const stepWatch = (): StepWatch => stepCell.current.watch;
 export const steppingConsistent = always(
   // A Compile inside a buffer starts a new watch, so the moment before it is checked on its own.
   () => stepWatch().status !== 'broken' && stepCell.current.moment !== 'broken',
+);
+
+/** Only the session's own file shows the current line, also after the session ends; steppingConsistent checks which line that is. */
+export const highlightInOwnFile = always(() =>
+  isHighlightInOwnFile(stepWatch(), sessionCell.current.editor, debuggerCell.current),
 );
 
 /** Whenever the watch is in one of these statuses, it leaves them, or its session ends, within 15s. */

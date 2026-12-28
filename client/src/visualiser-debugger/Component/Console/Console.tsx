@@ -4,7 +4,6 @@ import styles from '@/styles/Console.module.css';
 import classNames from 'classnames';
 import { useGlobalStore } from '@/visualiser-debugger/Store/globalStateStore';
 import { useFrontendStateStore } from '@/visualiser-debugger/Store/frontendStateStore';
-import { useUserFsStateStore } from '@/visualiser-debugger/Store/userFsStateStore';
 import useConsolePathStore from '@/visualiser-debugger/Store/consolePathStore';
 import CustomCaret from './CustomCaret';
 
@@ -28,18 +27,10 @@ const Console = ({ scrollToBottom }: ConsoleProp) => {
 
   const consoleChunks = useGlobalStore((state) => state.consoleChunks);
   const isSessionActive = useFrontendStateStore((state) => state.isActive);
-  const appendConsoleChunks = useGlobalStore((state) => state.appendConsoleChunks);
-  const { fileSystem, currFocusFilePath } = useUserFsStateStore();
 
   useEffect(() => {
-    if (isSessionActive) {
-      const file = fileSystem.getFileFromPath(currFocusFilePath);
-      if (file?.type === 'file') appendConsoleChunks(`${prefix}gcc -g ${file.name} -o a\n`);
-      setInput('');
-    } else {
-      setInput(prefix);
-    }
-  }, [isSessionActive, prefix, appendConsoleChunks, currFocusFilePath, fileSystem]);
+    setInput(isSessionActive ? '' : prefix);
+  }, [isSessionActive, prefix]);
 
   // Every time when user add input to console, check the corresponding command
   useEffect(() => {

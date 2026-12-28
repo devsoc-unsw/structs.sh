@@ -5,6 +5,7 @@ import { buildDebuggerEvents } from './debugger/buildDebuggerEvents';
 import { useCompilerStatusStore } from './debugger/compilerStatusStore';
 import { useGlobalStore } from '../visualiser-debugger/Store/globalStateStore';
 import { useUserFsStateStore } from '../visualiser-debugger/Store/userFsStateStore';
+import useConsolePathStore from '../visualiser-debugger/Store/consolePathStore';
 import { useFrontendStateStore } from '../visualiser-debugger/Store/frontendStateStore';
 import {
   DEFAULT_MESSAGE_DURATION,
@@ -17,6 +18,13 @@ const addToTimeline = (state: ProgramState) => {
   useFrontendStateStore
     .getState()
     .pushOrReplaceLatestStep(state, parser.parseState(state, userAnnotation));
+};
+
+const printCompileCommand = () => {
+  const { debuggedFile } = useUserFsStateStore.getState();
+  if (!debuggedFile) return;
+  const { prefix } = useConsolePathStore.getState();
+  useGlobalStore.getState().appendConsoleChunks(`${prefix}gcc -g ${debuggedFile.name} -o a\n`);
 };
 
 export const useDebugger = (showConsole: () => void) => {
@@ -51,7 +59,13 @@ export const useDebugger = (showConsole: () => void) => {
       setCompilerStatus,
     });
 
-    activeDebugger.setEvents(events);
+    activeDebugger.setEvents({
+      ...events,
+      sessionStarted: () => {
+        printCompileCommand();
+        events.sessionStarted();
+      },
+    });
   }, [
     activeDebugger,
     setActive,
@@ -84,7 +98,7 @@ export const useDebugger = (showConsole: () => void) => {
 
     resetDebugSession();
 
-    const { fileSystem, currFocusFilePath } = useUserFsStateStore.getState();
+    const { fileSystem, currFocusFilePath, setDebuggedFile } = useUserFsStateStore.getState();
     const file = fileSystem.getFileFromPath(currFocusFilePath);
 
     if (!file || file.path === 'root') {
@@ -96,6 +110,7 @@ export const useDebugger = (showConsole: () => void) => {
       return;
     }
 
+    setDebuggedFile(file.name, file.path);
     activeDebugger.start({ name: file.name, code: file.data });
   }, [activeDebugger, resetDebugSession, setToastMessage]);
 

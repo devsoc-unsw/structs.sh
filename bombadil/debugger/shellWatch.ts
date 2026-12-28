@@ -1,7 +1,8 @@
 // The console at the prompt (2c.2) as a pure reducer: the working folder,
 // the line typed so far and the console's lines, from the keys the spec
 // sends and the session the page starts and ends. A running program's lines
-// are consoleWatch.ts's (2b.3).
+// are consoleWatch.ts's (2b.3). Opening another file keeps the line typed so
+// far, so no event stands for it.
 import type { FolderNode, Path } from './filesWatch.ts';
 import { promptOf, runLine, type ShellResult } from './shellRun.ts';
 
@@ -42,8 +43,6 @@ export type ShellEvent =
   | { type: 'erased' }
   /** Enter. */
   | { type: 'submitted'; tree: FolderNode }
-  /** Another file opened: the draft is dropped. */
-  | { type: 'fileOpened' }
   /** Compile clicked with a file open that compiles. */
   | { type: 'compiled' }
   | { type: 'sessionStarted' }
@@ -62,7 +61,7 @@ function assertNever(value: never): never {
 
 const withDraft = (state: Typing, draft: string): Typing => (draft === state.draft ? state : { ...state, draft });
 
-type DraftEvent = Extract<ShellEvent, { type: 'typed' | 'erased' | 'fileOpened' }>;
+type DraftEvent = Extract<ShellEvent, { type: 'typed' | 'erased' }>;
 
 /** The draft after a typing event, as the page follows it at the prompt and while compiling. */
 function onDraft(state: Typing, event: DraftEvent): Typing {
@@ -71,8 +70,6 @@ function onDraft(state: Typing, event: DraftEvent): Typing {
       return withDraft(state, state.draft + event.text);
     case 'erased':
       return withDraft(state, Array.from(state.draft).slice(0, -1).join(''));
-    case 'fileOpened':
-      return withDraft(state, '');
     default:
       return assertNever(event);
   }
@@ -104,7 +101,6 @@ function atPrompt(state: Extract<ShellWatch, { status: 'prompt' }>, event: Shell
       return state;
     case 'typed':
     case 'erased':
-    case 'fileOpened':
       return onDraft(state, event);
     default:
       return assertNever(event);
@@ -125,7 +121,6 @@ function whileCompiling(state: Extract<ShellWatch, { status: 'compiling' }>, eve
       return state;
     case 'typed':
     case 'erased':
-    case 'fileOpened':
       return onDraft(state, event);
     default:
       return assertNever(event);
@@ -144,7 +139,6 @@ function inSession(state: Extract<ShellWatch, { status: 'running' | 'stopping' }
     case 'typed':
     case 'erased':
     case 'submitted':
-    case 'fileOpened':
     case 'sessionStarted':
       return state;
     default:

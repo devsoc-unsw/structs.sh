@@ -1,6 +1,7 @@
 // Checks for the console at the prompt (2c.2) against shellWatch.ts: the
 // input, its mirror and the lines shown, and the gcc line a session prints.
 // Pure, so it is unit tested in Node.
+import { parseSessionCommands, type DebuggerSnapshot } from './debuggerChecks.ts';
 import type { Path } from './filesWatch.ts';
 import { promptOf } from './shellRun.ts';
 import type { ShellWatch } from './shellWatch.ts';
@@ -40,6 +41,21 @@ export function consoleDifference(watch: ShellWatch, shown: ShownConsole): strin
       return watch satisfies never;
   }
 }
+
+const PROMPT_START = 'structs.sh/';
+
+/**
+ * Whether the page shows that the session has started: the input has lost its
+ * prompt, or Play is enabled and the gcc line printed. The page empties the
+ * input in an effect, so it may show both a moment before that.
+ */
+export const isSessionShown = (value: string, page: DebuggerSnapshot): boolean =>
+  !value.startsWith(PROMPT_START) ||
+  (page.kind === 'present' && !page.playDisabled && parseSessionCommands(page.consoleLines).length > 0);
+
+/** Whether the page shows that the session is over: Play is disabled and the prompt is back in the input. */
+export const isSessionOver = (value: string, page: DebuggerSnapshot): boolean =>
+  value.startsWith(PROMPT_START) && page.kind === 'present' && page.playDisabled;
 
 /** The line the page prints when a session starts. */
 export const gccLineOf = (cwd: Path, name: string): string => `${promptOf(cwd)}gcc -g ${name} -o a`;

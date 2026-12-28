@@ -168,8 +168,8 @@ function sessionActions(watch: Running, typed: Open): ActionGenerator<ActionTemp
 }
 
 /**
- * A line half-typed at the prompt is sent or erased, or another file clears
- * it, but Compile is not clicked: Compile resets the input only when it ends a
+ * A line half-typed at the prompt is sent or erased, or another file is
+ * opened, which keeps it, but Compile is not clicked: Compile resets the input only when it ends a
  * running session, and the console watch holds no draft without one. Ctrl+C
  * and Ctrl+D do nothing there, so the line stays.
  */

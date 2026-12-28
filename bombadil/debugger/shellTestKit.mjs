@@ -35,14 +35,13 @@ export const stopping = (cwd = 'root') => ({ status: 'stopping', cwd });
 export const typed = (value) => ({ type: 'typed', text: value });
 export const ERASED = { type: 'erased' };
 export const submitted = (tree = SHELL_TREE) => ({ type: 'submitted', tree });
-export const FILE_OPENED = { type: 'fileOpened' };
 export const COMPILED = { type: 'compiled' };
 export const SESSION_STARTED = { type: 'sessionStarted' };
 export const INTERRUPTED = { type: 'interrupted' };
 export const sessionEnded = (lines) => ({ type: 'sessionEnded', lines });
 
 /** One of every shell event, for "ignores everything but" loops. */
-export const EVERY_SHELL_EVENT = [typed('ls'), ERASED, submitted(), FILE_OPENED, COMPILED, SESSION_STARTED, INTERRUPTED, sessionEnded(['x'])];
+export const EVERY_SHELL_EVENT = [typed('ls'), ERASED, submitted(), COMPILED, SESSION_STARTED, INTERRUPTED, sessionEnded(['x'])];
 
 // Assertions ------------------------------------------------------------------
 const call = (name, args) => `${name}(${args.map(show).join(', ')})`;

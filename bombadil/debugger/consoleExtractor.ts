@@ -118,14 +118,12 @@ export function consoleBeforeStep(
   state: State,
   compile: CompileWatch,
   readsInput: boolean,
-  otherFileOpened: boolean,
 ): { action: StepAction | null; mayWait: boolean } {
   const session: ConsoleEvent =
     compile.status === 'started' ? { type: 'sessionStarted', requestId: compile.requestId } : { type: 'sessionGone' };
   consoleWatch = transition(consoleWatch, session);
   const inputBefore = consoleWatch.status === 'noSession' ? null : consoleWatch.input;
-  const typed = typingEventsOf(state.lastAction, state.document);
-  for (const event of otherFileOpened ? [{ type: 'fileOpened' } as const, ...typed] : typed) {
+  for (const event of typingEventsOf(state.lastAction, state.document)) {
     consoleWatch = transition(consoleWatch, event);
   }
   const inputSent = consoleWatch.status !== 'noSession' && consoleWatch.input !== inputBefore;

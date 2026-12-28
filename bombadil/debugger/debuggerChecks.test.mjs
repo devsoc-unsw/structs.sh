@@ -5,6 +5,7 @@ import {
   compileErrorsFor,
   hasEngineFailure,
   isCompilingPageReset,
+  isHighlightInOwnFile,
   isOutcomeExpected,
   isSessionCommandForProgram,
   parseCompilerLoad,
@@ -59,8 +60,8 @@ const REJECTED_PAGE = { ...EMPTY, consoleLines: ERROR_CONSOLE };
 const STARTED_PAGE = { ...EMPTY, playDisabled: false, forwardDisabled: false, consoleLines: [COUNTER_CMD] };
 const page = (base, overrides) => ({ ...base, ...overrides });
 
-const compiling = (program = COUNTER) => ({ status: 'compiling', requestId: 2, program, fileSwitched: false, interruptions: 0 });
-const started = (program = COUNTER, fileSwitched = false) => ({ status: 'started', requestId: 2, program, fileSwitched });
+const compiling = (program = COUNTER) => ({ status: 'compiling', requestId: 2, program, interruptions: 0 });
+const started = (program = COUNTER) => ({ status: 'started', requestId: 2, program });
 const rejected = (program = BROKEN) => ({ status: 'rejected', requestId: 2, program });
 const cancelled = (program = COUNTER) => ({ status: 'cancelled', requestId: 2, program });
 const IDLE = { status: 'idle' };
@@ -275,13 +276,39 @@ describe('isSessionCommandForProgram', () => {
       [started(), [], true, 'the command is printed just after the session starts'],
       [started(), [gccLine('hello.c')], false, 'command for another file'],
       [started(), [COUNTER_CMD, gccLine('hello.c')], false, 'B3: a second command for a file that was never compiled'],
+      [started(), [COUNTER_CMD, 'count: 1', 'The program was stopped.', gccLine('hello.c')], false, 'B3: another file opened after the session ended'],
       [started(), [COUNTER_CMD, COUNTER_CMD], false, 'the command must appear exactly once'],
-      [started(COUNTER, true), [COUNTER_CMD, gccLine('hello.c')], true, 'gated: a file was switched (B3)'],
       [IDLE, [gccLine('hello.c')], true, 'idle is not judged'],
       [compiling(), [gccLine('hello.c')], true, 'compiling is not judged'],
       [rejected(), [gccLine('hello.c')], true, 'rejected is not judged'],
     ]) expectResult(name, isSessionCommandForProgram, [watch, page(STARTED_PAGE, { consoleLines: lines })], expected, why);
     expectResult(name, isSessionCommandForProgram, [started(), absent], true, 'no debugger on the page');
+  });
+});
+
+describe('isHighlightInOwnFile (B8)', () => {
+  const name = 'isHighlightInOwnFile';
+  const step = { line: 7, variables: null };
+  const session = (status) => ({ status, requestId: 2, program: { name: 'counter.c', lineCount: 7, readsInput: false }, steps: [step], index: 0 });
+  const open = (file) => ({ status: 'open', name: file, history: 'fresh' });
+  const lineShown = (highlightedLine) => page(SESSION, { highlightedLine });
+  it('forbids a highlighted line in any other file for as long as there is a session, also an ended one', () => {
+    for (const status of ['ready', 'waiting', 'fetching', 'fetchingThenPlay', 'finished', 'stopped']) {
+      for (const [file, line, expected, why] of [
+        ['hello.c', 7, false, `B8: hello.c is open while counter.c's session is ${status}`],
+        ['hello.c', null, true, 'no line is highlighted in the other file'],
+        ['counter.c', 7, true, "the session's own file may show its line"],
+        ['counter.c', null, true, 'whether a line is missing is for steppingConsistent to say'],
+      ]) expectResult(name, isHighlightInOwnFile, [session(status), open(file), lineShown(line)], expected, why);
+    }
+  });
+  it('judges nothing without a session, an open file or the page', () => {
+    for (const [watch, editor, pg, why] of [
+      [{ status: 'noSession' }, open('hello.c'), lineShown(7), 'no session: debuggerControlsConsistent and compilingPageReset cover it'],
+      [{ status: 'broken', requestId: 2, reason: 'max went from 2 to 4' }, open('hello.c'), lineShown(7), 'steppingConsistent has already failed'],
+      [session('ready'), { status: 'noFile' }, lineShown(7), 'which file is open is not known'],
+      [session('ready'), open('hello.c'), absent, 'no debugger on the page'],
+    ]) expectResult(name, isHighlightInOwnFile, [watch, editor, pg], true, why);
   });
 });
 

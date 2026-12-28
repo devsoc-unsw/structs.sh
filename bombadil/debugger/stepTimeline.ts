@@ -1,7 +1,7 @@
 // The step watch's types and the small helpers stepWatch.ts and
 // bufferWatch.ts share. stepWatch.ts re-exports the public part.
 
-/** One step as first seen. `line` is null for a step a buffer loaded that has not been shown yet; `variables` while the list is not on screen. */
+/** One step as first seen. `line` is null until it was seen: for a step a buffer loaded that has not been shown yet, or one only shown with another file open; `variables` while the list is not on screen. */
 export type Step = { line: number | null; variables: readonly string[] | null };
 /** `readsInput`: the source reads stdin; only the action generators use it (the watch goes by the session's `mayWait`). */
 export type SteppedProgram = { name: string; lineCount: number; readsInput: boolean };
@@ -25,11 +25,15 @@ export type StepWatch =
   | ({ status: 'stopped' } & Timeline)
   | { status: 'broken'; requestId: number; reason: string };
 
-/** What the page shows. `active` is Play being enabled, `buffering` its spinner. */
+/**
+ * What the page shows. `line` is the highlighted one, or `hidden` while a file
+ * other than the session's is open, which shows no highlight. `active` is Play
+ * being enabled, `buffering` its spinner.
+ */
 export type StepPage = {
   max: number;
   index: number;
-  line: number | null;
+  line: number | 'hidden' | null;
   variables: readonly string[] | null;
   active: boolean;
   backDisabled: boolean;
@@ -98,7 +102,7 @@ export function moved<T extends Live>(state: T, action: StepAction): T {
 export const isLineOf = (line: number | null, lineCount: number): line is number =>
   line !== null && Number.isInteger(line) && line >= 1 && line <= lineCount;
 
-/** The step the page shows: before the first step the slider says 0 (or -1) with no line (B11). */
+/** The step the page shows: before the first step the slider says 0 (or -1) with no line (B11). With the line hidden the slider is taken at its word. */
 export const shownIndexOf = (page: StepPage): number => (page.index <= 0 && page.line === null ? -1 : page.index);
 
 /** `steps` with loaded but unseen steps appended up to `count`. */

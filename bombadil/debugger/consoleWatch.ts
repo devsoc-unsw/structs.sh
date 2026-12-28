@@ -1,7 +1,8 @@
 // Follows what was typed into the debugger's console during one session, as a
 // pure reducer: the half-typed draft, the input that reached the program and
 // the lines the console echoed. After the session ends, typing goes to the
-// shell prompt, whose lines are echoed with it.
+// shell prompt, whose lines are echoed with it. Opening another file keeps the
+// draft, so no event stands for it.
 import type { ProgramInput } from './stdinRun.ts';
 
 /** The shell prompt the console's input shows without a session. It cannot be deleted. */
@@ -31,9 +32,7 @@ export type ConsoleEvent =
   // Ctrl+C.
   | { type: 'interrupted' }
   // The program came to its own end; another requestId is ignored.
-  | { type: 'finished'; requestId: number }
-  // Another file selected: the draft is cleared (B3).
-  | { type: 'fileOpened' };
+  | { type: 'finished'; requestId: number };
 
 export const NO_CONSOLE_SESSION: ConsoleWatch = { status: 'noSession' };
 
@@ -80,8 +79,6 @@ function inSession(state: Session, event: ConsoleEvent): ConsoleWatch {
       return closed(state, 'stopped');
     case 'finished':
       return event.requestId === state.requestId ? closed(state, 'finished') : state;
-    case 'fileOpened':
-      return withDraft(state, '');
     default:
       return event satisfies never;
   }

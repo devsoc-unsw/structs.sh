@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { NO_FILE, transition } from './editorWatch.ts';
+import { isOtherFileOpen, NO_FILE, transition } from './editorWatch.ts';
 
 const show = (value) => (value === undefined ? 'undefined' : JSON.stringify(value));
 const deepFreeze = (value) => {
@@ -38,6 +38,20 @@ const UNDONE = { type: 'undone' };
 describe('NO_FILE', () => {
   it('is the noFile state', () => {
     assert.deepEqual(NO_FILE, noFile(), `NO_FILE should be {"status":"noFile"}; got ${show(NO_FILE)}`);
+  });
+});
+
+describe('isOtherFileOpen', () => {
+  it('is true only while a file with another name is open', () => {
+    for (const [editor, name, expected, why] of [
+      [open('hello.c'), 'counter.c', true, 'hello.c is open'],
+      [open('hello.c', 'edited'), 'counter.c', true, 'edits do not matter'],
+      [open('counter.c'), 'counter.c', false, 'the file itself is open'],
+      [noFile(), 'counter.c', false, 'no file is known to be open'],
+    ]) {
+      const actual = isOtherFileOpen(editor, name);
+      assert.equal(actual, expected, `isOtherFileOpen(${show(editor)}, ${show(name)}) should be ${expected} because ${why}; got ${actual}`);
+    }
   });
 });
 

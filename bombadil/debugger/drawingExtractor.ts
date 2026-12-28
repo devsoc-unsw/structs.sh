@@ -154,6 +154,7 @@ function nextModel(state: State): DrawingModel {
   const subject = present ? `${LOAD}:${requestId}:${index}:${field}` : null;
   subjectShown = subject;
   const compiling = watch.status === 'compiling' || (started && latest < 0);
+  // Only the session's own file highlights a line, so while another is open the trees are not known.
   const expected = compiling ? [] : started && line !== null && index >= 0 ? treesAt(watch.program.name, text, line, field) : null;
   const graph = readDrawnGraph(doc);
   const panel = readShownConfig(doc);

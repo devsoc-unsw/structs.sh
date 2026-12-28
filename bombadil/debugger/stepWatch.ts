@@ -1,7 +1,8 @@
 // Follows one debugger session's timeline as the user steps forward and back,
 // plays and moves the slider, as a pure reducer over what the page showed.
 // Steps are remembered as first seen, so showing a step again must show the
-// same line; steps a buffer loaded are filled in when first shown.
+// same line; steps a buffer loaded, or shown while another file was open
+// (which hides the line), are filled in when their line is first shown.
 // A program reading console input may wait at a step (2b.3, inputWatch.ts).
 // Contradictions end in `broken`, which steppingConsistent forbids.
 import { earlyStopOf, fetchedThenPlay, inBuffer, jumped, playFrom } from './bufferWatch.ts';
@@ -45,10 +46,11 @@ function fetched(state: Plain, page: StepPage, mayWait: boolean): Live | Broken 
   const latest = latestOf(state);
   const { requestId, program } = state;
   if (page.max === latest + 1) {
-    if (!isLineOf(page.line, program.lineCount)) {
-      return broken(requestId, `expected step ${latest + 1} on a line from 1 to ${program.lineCount}, shown line ${page.line}`);
+    const { line } = page;
+    if (line !== 'hidden' && !isLineOf(line, program.lineCount)) {
+      return broken(requestId, `expected step ${latest + 1} on a line from 1 to ${program.lineCount}, shown line ${line}`);
     }
-    const step: Step = { line: page.line, variables: page.variables };
+    const step: Step = { line: line === 'hidden' ? null : line, variables: page.variables };
     return { status: 'ready', requestId, program, steps: [...state.steps, step], index: latest + 1 };
   }
   if (page.max !== latest) {
@@ -84,8 +86,13 @@ function movingStatus(state: Live, action: StepAction, page: StepPage): 'fetchin
         ? 'fetchingThenPlay'
         : null;
   if (status === null || page.max !== latest + 1 || page.buffering) return null;
-  const shownBefore =
-    latest === -1 ? page.index <= 0 && page.line === null : page.index === latest && page.line === state.steps[latest].line;
+  const lineBefore = latest === -1 ? null : state.steps[latest].line;
+  // The latest step's line may not have been seen yet: then any line of the program will do.
+  const isLineBefore =
+    latest >= 0 && lineBefore === null && page.line !== 'hidden'
+      ? isLineOf(page.line, state.program.lineCount)
+      : page.line === 'hidden' || page.line === lineBefore;
+  const shownBefore = (latest === -1 ? page.index <= 0 : page.index === latest) && isLineBefore;
   return shownBefore && page.active && page.backDisabled && page.forwardDisabled ? status : null;
 }
 
@@ -172,14 +179,15 @@ function advance(state: Live, action: StepAction, page: StepPage, mayWait: boole
   }
 }
 
-/** A step shown for the first time (its line unknown) must be on a line of the program, which is remembered. */
+/** A step whose line shows for the first time must be on a line of the program, which is remembered. */
 function withShownLine(state: Live, page: StepPage): Live | Broken {
   const { index, program } = state;
-  if (index < 0 || page.index !== index || state.steps[index].line !== null) return state;
-  if (!isLineOf(page.line, program.lineCount)) {
-    return broken(state.requestId, `expected step ${index} on a line from 1 to ${program.lineCount}, shown line ${page.line}`);
+  const { line } = page;
+  if (index < 0 || page.index !== index || line === 'hidden' || state.steps[index].line !== null) return state;
+  if (!isLineOf(line, program.lineCount)) {
+    return broken(state.requestId, `expected step ${index} on a line from 1 to ${program.lineCount}, shown line ${line}`);
   }
-  const steps = state.steps.map((step, i) => (i === index ? { ...step, line: page.line } : step));
+  const steps = state.steps.map((step, i) => (i === index ? { ...step, line } : step));
   return { ...state, steps };
 }
 
@@ -215,7 +223,7 @@ function buttonProblem(state: Live, page: StepPage): string | null {
 function pageProblem(state: Live, page: StepPage): string | null {
   const latest = latestOf(state);
   // Before the first step is shown the slider says 0 once there are steps (B11).
-  const unshown = state.index === -1 && latest >= 0 && page.index === 0 && page.line === null;
+  const unshown = state.index === -1 && latest >= 0 && page.index === 0 && (page.line === null || page.line === 'hidden');
   if (page.max !== latest || (page.index !== state.index && !unshown)) {
     return `expected step ${state.index} of ${latest}, shown step ${page.index} of ${page.max}`;
   }
@@ -228,7 +236,7 @@ function pageProblem(state: Live, page: StepPage): string | null {
       : `expected the session to go on (Play enabled) at step ${state.index}, shown it ended`;
   }
   const line = state.index === -1 ? null : state.steps[state.index].line;
-  if (page.line !== line) {
+  if (page.line !== 'hidden' && page.line !== line) {
     return `expected line ${line} at step ${state.index}, shown line ${page.line}`;
   }
   return buttonProblem(state, page);

@@ -51,10 +51,7 @@ export const compileOutcomeExpected = always(() =>
   isOutcomeExpected(compileWatch(), debuggerCell.current),
 );
 
-/**
- * A started session's console names exactly the compiled program. Gated on
- * `fileSwitched` until B3 is fixed (see docs/bombadil-findings.md).
- */
+/** A started session's console names exactly the compiled program, whichever file is open, also after it ends. */
 export const sessionCommandMatchesProgram = always(() =>
   isSessionCommandForProgram(compileWatch(), debuggerCell.current),
 );

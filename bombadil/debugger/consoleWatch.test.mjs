@@ -43,9 +43,8 @@ const SUBMITTED = { type: 'submitted' };
 const INPUT_ENDED = { type: 'inputEnded' };
 const INTERRUPTED = { type: 'interrupted' };
 const GONE = { type: 'sessionGone' };
-const FILE_OPENED = { type: 'fileOpened' };
 const finished = (requestId) => ({ type: 'finished', requestId });
-const ALL_BUT_STARTED = [typed('5'), ERASED, SUBMITTED, INPUT_ENDED, INTERRUPTED, GONE, FILE_OPENED, finished(1)];
+const ALL_BUT_STARTED = [typed('5'), ERASED, SUBMITTED, INPUT_ENDED, INTERRUPTED, GONE, finished(1)];
 
 describe('PROMPT and NO_CONSOLE_SESSION', () => {
   it('are the measured prompt (with its trailing space) and the noSession state', () => {
@@ -152,17 +151,6 @@ describe('transition on interrupted (Ctrl+C) and finished', () => {
       expectSame(closed(how, after), finished(2), `finished after the session ${how}`);
       expectSame(closed(how, { ...after, draft: '9' }), INTERRUPTED, `Ctrl+C with a draft at the prompt after ${how}`);
     }
-  });
-});
-
-describe('transition on fileOpened', () => {
-  it('clears the draft (B3: another file selected resets the input)', () => {
-    expectNext(open({ draft: '12', lines: ['3'], echoed: ['3'] }), FILE_OPENED, open({ lines: ['3'], echoed: ['3'] }), 'a half-typed line is lost');
-    expectNext(closed('finished', { draft: '9' }), FILE_OPENED, closed('finished'), 'at the prompt too');
-  });
-  it('changes nothing with an empty draft', () => {
-    expectSame(open({ lines: ['3'] }), FILE_OPENED, 'nothing to clear');
-    expectSame(closed('stopped'), FILE_OPENED, 'nothing to clear at the prompt');
   });
 });
 

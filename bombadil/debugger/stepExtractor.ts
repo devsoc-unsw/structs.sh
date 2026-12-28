@@ -96,9 +96,9 @@ const lineCountOf = (text: string): number => text.split('\n').length;
  * whether the program may wait), and the timeline action the console made.
  */
 function sessionOf(state: State): { session: StepSession; source: string | null; consoleAction: StepAction | null } {
-  const { watch, text, otherFileOpened } = compiledSession();
+  const { watch, text } = compiledSession();
   const readsInput = READS_INPUT.test(text);
-  const { action, mayWait } = consoleBeforeStep(state, watch, readsInput, otherFileOpened);
+  const { action, mayWait } = consoleBeforeStep(state, watch, readsInput);
   if (watch.status !== 'started') return { session: null, source: null, consoleAction: action };
   const program = { name: watch.program.name, lineCount: lineCountOf(text), readsInput };
   return { session: { requestId: watch.requestId, program, mayWait }, source: textHash(text), consoleAction: action };
@@ -122,14 +122,14 @@ export type StepModel = {
   console: Writable<ConsoleModel>;
 };
 
-/** What the timeline shows, or null while the debugger is not on the page. */
+/** What the timeline shows, or null while the debugger is not on the page. Whether a line is wrongly highlighted in another file is highlightInOwnFile's to say. */
 export function readStepPage(doc: Document): StepPage | null {
   const page = readDebugger(doc);
   if (page.kind !== 'present') return null;
   return {
     max: page.timelineMax,
     index: page.timelineIndex,
-    line: page.highlightedLine,
+    line: compiledSession().otherFileOpen ? 'hidden' : page.highlightedLine,
     variables: readVariables(doc),
     active: !page.playDisabled,
     backDisabled: page.backDisabled,

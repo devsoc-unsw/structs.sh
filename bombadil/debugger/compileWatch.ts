@@ -8,14 +8,8 @@ export type Program = { name: string; expected: ExpectedOutcome };
 
 export type CompileWatch =
   | { status: 'idle' }
-  | {
-      status: 'compiling';
-      requestId: number;
-      program: Program;
-      fileSwitched: boolean;
-      interruptions: number;
-    }
-  | { status: 'started'; requestId: number; program: Program; fileSwitched: boolean }
+  | { status: 'compiling'; requestId: number; program: Program; interruptions: number }
+  | { status: 'started'; requestId: number; program: Program }
   | { status: 'rejected'; requestId: number; program: Program }
   // Ctrl+C in the console during the compile dropped it: the page stays cleared.
   | { status: 'cancelled'; requestId: number; program: Program };
@@ -24,7 +18,6 @@ export type CompileEvent =
   // program is null when no known file is open.
   | { type: 'compileClicked'; requestId: number; program: Program | null }
   | { type: 'settled'; requestId: number; outcome: 'started' | 'rejected' }
-  | { type: 'fileOpened'; name: string }
   // Ctrl+C in the console.
   | { type: 'interrupted' };
 
@@ -45,7 +38,6 @@ function onCompileClicked(
     status: 'compiling',
     requestId: event.requestId,
     program: event.program,
-    fileSwitched: false,
     interruptions,
   };
 }
@@ -55,33 +47,14 @@ function onSettled(
   event: Extract<CompileEvent, { type: 'settled' }>,
 ): CompileWatch {
   if (state.status !== 'compiling' || state.requestId !== event.requestId) return state;
-  const { requestId, program, fileSwitched } = state;
+  const { requestId, program } = state;
   switch (event.outcome) {
     case 'started':
-      return { status: 'started', requestId, program, fileSwitched };
+      return { status: 'started', requestId, program };
     case 'rejected':
       return { status: 'rejected', requestId, program };
     default:
       return assertNever(event.outcome);
-  }
-}
-
-function onFileOpened(
-  state: CompileWatch,
-  event: Extract<CompileEvent, { type: 'fileOpened' }>,
-): CompileWatch {
-  switch (state.status) {
-    case 'idle':
-    case 'rejected':
-    case 'cancelled':
-      return state;
-    case 'compiling':
-    case 'started':
-      // Once switched it stays switched: the wrong gcc line stays in the console.
-      if (state.fileSwitched || event.name === state.program.name) return state;
-      return { ...state, fileSwitched: true };
-    default:
-      return assertNever(state);
   }
 }
 
@@ -92,8 +65,6 @@ export function transition(state: CompileWatch, event: CompileEvent): CompileWat
       return onCompileClicked(state, event);
     case 'settled':
       return onSettled(state, event);
-    case 'fileOpened':
-      return onFileOpened(state, event);
     case 'interrupted':
       if (state.status !== 'compiling') return state;
       return { status: 'cancelled', requestId: state.requestId, program: state.program };
