@@ -6,7 +6,7 @@ import LockIcon from '@mui/icons-material/Lock';
 import LockOpenIcon from '@mui/icons-material/LockOpen';
 import { Coord } from '../../../Types/geometryType';
 import { useTheme } from '../../../Contexts/ThemeContexts';
-import { transition } from './viewState';
+import { transition, viewSize } from './viewState';
 
 interface SvgComponentProps {
   centerCoord: Coord;
@@ -53,47 +53,16 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
     return () => observer.disconnect();
   }, [measurePane]);
 
-  const width = (Math.max(pane.width, 500) * 2) / (scalePercentage / 100);
-  const height = (Math.max(pane.height, 500) * 2) / (scalePercentage / 100);
+  const { width, height } = viewSize(pane, scalePercentage);
   const viewBox = [centerCoord.x - width / 2, centerCoord.y - height / 2, width, height].join(' ');
 
-  const isSvgInteractive = (event: MouseEvent | TouchEvent | PointerEvent) => {
-    if (isLocked) return false;
-    if (!svgRef.current) return false;
-    // Get the bounding rectangle of the SVG container
-    const svgRect = svgRef.current.getBoundingClientRect();
-
-    let clientX: number = 0;
-    let clientY: number = 0;
-    if (event instanceof MouseEvent) {
-      clientX = event.clientX;
-      clientY = event.clientY;
-    } else if (event instanceof TouchEvent && event.touches.length > 0) {
-      clientX = event.touches[0].clientX;
-      clientY = event.touches[0].clientY;
-    } else if (window.PointerEvent && event instanceof PointerEvent) {
-      clientX = event.clientX;
-      clientY = event.clientY;
-    } else {
-      return false;
-    }
-
-    if (
-      clientX < svgRect.left ||
-      clientX > svgRect.right ||
-      clientY < svgRect.top ||
-      clientY > svgRect.bottom
-    ) {
-      return false;
-    }
-
-    return true;
-  };
   const handleDrag = (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
     event.preventDefault();
-    if (!isSvgInteractive(event)) return;
-
-    dispatch({ type: 'pan', delta: info.delta });
+    dispatch({ type: 'pan', delta: info.delta, pane });
+  };
+  // framer-motion drops the last frame's move on release; it arrives only in the drag end's delta.
+  const handleDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    dispatch({ type: 'pan', delta: info.delta, pane });
   };
 
   const handleWheel = (event: React.WheelEvent<SVGSVGElement>) => {
@@ -141,7 +110,8 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
           dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
           dragMomentum={false}
           dragElastic={0}
-          onDrag={(event, info) => handleDrag(event, info)}
+          onDrag={handleDrag}
+          onDragEnd={handleDragEnd}
           onWheel={handleWheel}
         >
           {children}

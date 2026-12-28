@@ -291,11 +291,13 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `handleWheel` counts `deltaY <= 0` as up, so 0 zooms in.
   - **Fix:** Only a nonzero vertical wheel delta changes the zoom. Playwright checks scrolling right at 100% and left at 105%. Bombadil also generates sideways scrolls and checks that the view stays put.
 
-- **B48. While panning, the drawing does not follow the pointer.** (Minor.)
+- **B48. While panning, the drawing does not follow the pointer.** (Fixed.)
   - **Found by:** `2c.5` probes on `/debugger`: at 1280x800 the drawing moves 0.61px per px of the drag.
   - **Repro:** unlock the view and drag the drawing: it slides less far than the pointer.
   - **Root cause:** `handleDrag` in `svgComponent.tsx` moves the view by 175/scale units per px, which does not depend on the pane's size (the viewBox is `2*max(pane,500)*100/scale` wide).
-  - **Temporary gate:** none. `viewWatch.ts` expects 175/scale (`PAN_UNITS`). When fixing B48, expect the larger of the viewBox's width over the svg's width and its height over the svg's height instead.
+  - **Also:** moves made while the pointer was outside the pane were ignored, so after coming back in the drawing was no longer under the pointer. A last move in the same frame as the release was lost too, as framer-motion only passes it to `onDragEnd`.
+  - **Fix:** a pan moves the view by the larger of the viewBox's width over the svg's width and its height over the svg's height, wherever the pointer is, and the drag's end counts too.
+  - **Missed by Bombadil:** the model expected 175/scale and accepted 60% of a drag, and the bug moved the drawing 61% of the way at 1280x800. It now expects the whole drag.
 
 - **B49. The view's size is measured only once, when the page loads.** (Fixed.)
   - **Found by:** `2c.5` probes on `/debugger`: going from 1280x800 to 1900x1300 keeps a viewBox of 1000x1000, but a reload then gives 1598x1200.

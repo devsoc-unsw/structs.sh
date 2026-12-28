@@ -630,8 +630,8 @@ both before fuzzing deeper debugger workflows.
       what the page must show: locked, 100% on the mean place of the drawn
       nodes, `2*max(pane,500)` on each side; unlocked, the box and
       `Math.round(scale)%`, each notch 1.045 about the view's centre (25% to
-      400%); after a drag, the box moved against it by 175/scale units per px
-      (B48), at least 60% of the way as the last moves of a drag can be lost.
+      400%); after a drag, the box moved against it so that the drawing
+      stays under the pointer (B48), give or take 2px.
       `viewPage.ts` reads the viewBox, the lock button and the percent label,
       and `viewExtractor.ts` turns each action into events by the places of
       the state before, and counts in the trace each kind of move and how
@@ -661,8 +661,8 @@ both before fuzzing deeper debugger workflows.
       unlocked, alternating between 1280×800 and 1900×1300 on desktop and
       between 390×844 and 390×720 on phones. When the pane changes size,
       the view must keep its centre and zoom and use the new dimensions.
-      Playwright checks for passive listener errors in Chromium (B44). The
-      model still expects B48, and B50 is not checked.
+      Playwright checks for passive listener errors in Chromium (B44).
+      B50 is not checked.
     - Run it as a tenth entry in the `bombadil-debugger` matrix.
 
 **Done when** `/debugger` passes sustained Bombadil runs across valid C, syntax

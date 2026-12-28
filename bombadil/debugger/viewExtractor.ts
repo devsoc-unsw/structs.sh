@@ -111,7 +111,8 @@ function actionEvents(action: Action | null, places: Places, home: Box | null): 
     const { from, to } = action.MouseDrag;
     if (watch.status === 'locked') return { events: [], words: ['dragLocked'] };
     const far = watch.status === 'unlocked' && isFarZoom(watch.scale);
-    return { events: [{ type: 'panned', by: { x: to.x - from.x, y: to.y - from.y } }], words: far ? ['panned', 'pannedZoomed'] : ['panned'] };
+    const event: ViewEvent = { type: 'panned', by: { x: to.x - from.x, y: to.y - from.y }, pane: places.pane };
+    return { events: [event], words: far ? ['panned', 'pannedZoomed'] : ['panned'] };
   }
   return { events: [], words: [] };
 }

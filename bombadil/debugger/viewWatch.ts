@@ -2,11 +2,12 @@
 // it is zoomed and where it must be, as a pure reducer, and what differs
 // between that and the page. Locked, the view sits at 100% on the drawing's
 // centre (the mean place of its nodes). Unlocked, each wheel notch zooms by
-// 1.045 about the view's centre, and a drag moves the view against it by
-// 175/scale units per px (B48). Unit tested in Node.
+// 1.045 about the view's centre, and a drag moves the view against it so the
+// drawing stays under the pointer. Unit tested in Node.
 
 export type Point = { x: number; y: number };
 export type Box = { x: number; y: number; width: number; height: number };
+export type Pane = { width: number; height: number };
 export type HomeSample = { status: 'moving' } | { status: 'measuring' | 'stable'; box: Box; since: number };
 export const REST_MS = 300;
 
@@ -30,20 +31,20 @@ export type ViewWatch =
   // Unlocked while the new step's nodes were still moving into place.
   | { status: 'unlocking' }
   | { status: 'unlocked'; panned: boolean; box: Box; scale: number }
-  // A drag was made; the view must have moved against it.
-  | { status: 'panning'; from: Box; scale: number; by: Point };
+  // A drag was made; the view must have moved against it by `units` per px.
+  | { status: 'panning'; from: Box; scale: number; by: Point; units: number };
 
 export type ViewEvent =
   | { type: 'gone' }
   | { type: 'seen' }
   | { type: 'stepped' }
-  | { type: 'resized'; pane: { width: number; height: number } }
+  | { type: 'resized'; pane: Pane }
   | { type: 'unlocked'; box: Box | null }
   | { type: 'locked' }
   // notches > 0 zoom in, < 0 out.
   | { type: 'zoomed'; notches: number }
-  // The drag's offset in px.
-  | { type: 'panned'; by: Point }
+  // The drag's offset in px, and the svg's size in px when it was made.
+  | { type: 'panned'; by: Point; pane: Pane }
   | { type: 'rested'; box: Box };
 
 export const NO_VIEW: ViewWatch = { status: 'absent' };
@@ -52,14 +53,12 @@ export const MAX_SCALE = 400;
 
 /** One wheel notch zooms by this much. */
 const NOTCH = 1.045;
-/** A drag moves the view this many units per px at 100% (B48: whatever the pane's size). */
-const PAN_UNITS = 175;
 /** framer-motion starts a drag only after this many px. */
 const DRAG_START = 3;
 /** Two boxes closer than this on each side are the same. */
 const NEAR = 1.5;
-/** A pan may lose its last moves (one move per frame), so the view moves by at least this part of the drag. */
-const LEAST_PART = 0.6;
+/** Chromium may round each pointer coordinate, so a pan may miss by this many px on each axis. */
+const POINTER_ROUNDING = 2;
 
 function assertNever(value: never): never {
   throw new Error(`Unexpected value: ${JSON.stringify(value)}`);
@@ -73,13 +72,19 @@ export function zoomedScale(scale: number, notches: number): number {
 }
 
 /** The view the page locks to: centred on the mean of the nodes ((0,0) for none), twice the pane (at least 500) on each side. */
-export function centredBox(nodes: readonly Point[], pane: { width: number; height: number }): Box {
+export function centredBox(nodes: readonly Point[], pane: Pane): Box {
   const count = nodes.length;
   const x = count === 0 ? 0 : nodes.reduce((sum, node) => sum + node.x, 0) / count;
   const y = count === 0 ? 0 : nodes.reduce((sum, node) => sum + node.y, 0) / count;
   const width = 2 * Math.max(pane.width, 500);
   const height = 2 * Math.max(pane.height, 500);
   return { x: x - width / 2, y: y - height / 2, width, height };
+}
+
+/** View units per svg px at `scale`: the svg fits the whole view, so the side it fills limits it. */
+function unitsPerPx(pane: Pane, scale: number): number {
+  const { width, height } = centredBox([], pane);
+  return (Math.max(width / pane.width, height / pane.height) * 100) / scale;
 }
 
 /** Change the dimensions without moving the centre. */
@@ -118,7 +123,9 @@ export function viewTransition(state: ViewWatch, event: ViewEvent): ViewWatch {
     }
     case 'panned':
       if (state.status !== 'unlocked' || Math.hypot(event.by.x, event.by.y) < DRAG_START) return state;
-      return { status: 'panning', from: state.box, scale: state.scale, by: event.by };
+      // The client measures no px in an empty svg, so it does not pan.
+      if (event.pane.width <= 0 || event.pane.height <= 0) return state;
+      return { status: 'panning', from: state.box, scale: state.scale, by: event.by, units: unitsPerPx(event.pane, state.scale) };
     case 'rested':
       return state.status === 'panning' ? { status: 'unlocked', panned: true, box: event.box, scale: state.scale } : state;
     default:
@@ -131,23 +138,6 @@ const sameSize = (a: Box, b: Box): boolean => near(a.width, b.width) && near(a.h
 const sameBox = (a: Box, b: Box): boolean => sameSize(a, b) && near(a.x, b.x) && near(a.y, b.y);
 const round = (n: number): number => Math.round(n * 10) / 10;
 const write = (box: Box): string => `${round(box.x)} ${round(box.y)} ${round(box.width)} ${round(box.height)}`;
-
-/**
- * How far the box is at best from moving by `-t * move` for one t from 0.6
- * to 1: the largest miss on either axis, at the t where it is smallest.
- */
-function panMiss(moved: Point, move: Point): number {
-  const miss = (t: number): number => Math.max(Math.abs(moved.x + t * move.x), Math.abs(moved.y + t * move.y));
-  // The miss is convex in t, so its least is at an end, where one axis is hit, or where both miss alike.
-  const candidates = [LEAST_PART, 1];
-  const pairs: [number, number][] = [[moved.x, move.x], [moved.y, move.y]];
-  for (const [a, b] of pairs) if (b !== 0) candidates.push(-a / b);
-  for (const sign of [1, -1]) {
-    const slope = move.x - sign * move.y;
-    if (slope !== 0) candidates.push((sign * moved.y - moved.x) / slope);
-  }
-  return Math.min(...candidates.filter((t) => t >= LEAST_PART && t <= 1).map(miss));
-}
 
 function lockedDifference(seen: SeenView, homeBox: Box | null): string | null {
   if (!seen.locked) return 'expected locked, seen unlocked';
@@ -178,13 +168,15 @@ export function viewDifference(watch: ViewWatch, seen: SeenView, home: Box | nul
     case 'panning': {
       const unlocked = unlockedDifference(watch.scale, seen);
       if (unlocked !== null) return unlocked;
-      const { from, by, scale } = watch;
+      const { from, by, units } = watch;
       if (!sameSize(from, seen.box)) return `expected a view of size ${write(from)} while panning, seen ${write(seen.box)}`;
       const moved = { x: seen.box.x - from.x, y: seen.box.y - from.y };
       if (moved.x === 0 && moved.y === 0) return `expected the view to move against a drag of ${round(by.x)},${round(by.y)}px, it did not move`;
-      const units = PAN_UNITS / scale;
-      const miss = panMiss(moved, { x: by.x * units, y: by.y * units });
-      return miss <= NEAR ? null : `expected the view moved against a drag of ${round(by.x)},${round(by.y)}px from ${write(from)}, seen ${write(seen.box)}`;
+      const slack = Math.max(NEAR, POINTER_ROUNDING * units);
+      const miss = Math.max(Math.abs(moved.x + by.x * units), Math.abs(moved.y + by.y * units));
+      return miss <= slack
+        ? null
+        : `expected the view moved by ${round(-by.x * units)},${round(-by.y * units)} against a drag of ${round(by.x)},${round(by.y)}px from ${write(from)}, seen ${write(seen.box)}`;
     }
     default:
       return assertNever(watch);

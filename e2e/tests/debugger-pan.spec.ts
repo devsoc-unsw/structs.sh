@@ -2,6 +2,7 @@ import { MobileDebugger } from '../support/debugger-mobile';
 import type { DebuggerPage } from '../support/debugger-page';
 import {
   dragDrawing, drawingLockButton, drawingSize, drawingView, lockDrawing, shrinkDrawingPane, unlockDrawing, wheelDrawing, zoomDrawingIn,
+  type DragRoute,
 } from '../support/debugger-pan';
 import { expect, test } from '../support/test';
 
@@ -12,6 +13,14 @@ async function openList(debuggerPage: DebuggerPage, mobile?: MobileDebugger) {
   await debuggerPage.stepUntilLine(19);
   expect(await debuggerPage.settledPointerLabels(1500), 'linked_list.c line 19 should show list pointing at 2')
     .toEqual([{ name: 'list', node: '2' }]);
+}
+
+/** Drags beside list by (dx, dy)px; the parts of the drawing that did not move with the pointer, within 1px on each axis. */
+async function pointerMisses(debuggerPage: DebuggerPage, dx: number, dy: number, route?: DragRoute) {
+  const { movement } = await dragDrawing(debuggerPage, 'background', dx, { dy, route });
+  return movement
+    .filter((part) => Math.abs(part.dx - dx) > 1 || Math.abs(part.dy - dy) > 1)
+    .map((part) => `${part.name} moved (${part.dx.toFixed(1)}, ${part.dy.toFixed(1)})px`);
 }
 
 async function expectResizedDrawing(debuggerPage: DebuggerPage, viewport: { width: number; height: number }, scale: number) {
@@ -46,7 +55,7 @@ test.describe('desktop debugger drawing resize', () => {
     await openList(debuggerPage);
     await unlockDrawing(debuggerPage);
     const { pan } = await dragDrawing(debuggerPage, 'background', 80);
-    expect(pan, 'dragging 80px right should move the view away from the locked centre before resizing').toBeGreaterThan(10);
+    expect(Math.abs(pan - 80), `dragging 80px right should move the drawing 80px before resizing, moved ${pan}px`).toBeLessThanOrEqual(1);
     await zoomDrawingIn(debuggerPage);
     await expectResizedDrawing(debuggerPage, { width: 1900, height: 1300 }, 100 * 1.045);
     await expect(drawingLockButton(debuggerPage, 'Lock'), 'enlarging the desktop should keep the panned list unlocked').toBeVisible();
@@ -79,6 +88,49 @@ test.describe('phone debugger drawing resize', () => {
       height: expect.closeTo(2 * pane.height),
       zoom: '100%',
     });
+  });
+});
+
+for (const { name, use, mobile } of [
+  { name: '1280x800 desktop', use: { viewport: { width: 1280, height: 800 } } },
+  { name: '1900x1300 desktop', use: { viewport: { width: 1900, height: 1300 } } },
+  { name: '390x844 phone', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, mobile: true },
+]) {
+  test.describe(`${name} debugger drawing drag`, () => {
+    test.use(use);
+
+    test('the drawing stays under the pointer at 100% and zoomed in', async ({ debuggerPage }) => {
+      await openList(debuggerPage, mobile ? new MobileDebugger(debuggerPage) : undefined);
+      await unlockDrawing(debuggerPage);
+      expect(await pointerMisses(debuggerPage, 80, 40),
+        `${name}, linked_list.c line 19 at 100%: dragging by (80, 40)px should move every part by the same`).toEqual([]);
+      await zoomDrawingIn(debuggerPage);
+      // The nodes redraw for a moment after a zoom; drag once they have stopped.
+      await debuggerPage.settledCircles(300);
+      expect(await pointerMisses(debuggerPage, -80, -40),
+        `${name}, linked_list.c line 19 at 105%: dragging by (-80, -40)px should move every part by the same`).toEqual([]);
+    });
+  });
+}
+
+test.describe('debugger drawing drag that leaves the pane or ends at once', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test.beforeEach(async ({ debuggerPage }) => {
+    await openList(debuggerPage);
+    await unlockDrawing(debuggerPage);
+  });
+
+  test('dragging out below the pane, sideways outside it and back keeps the drawing under the pointer', async ({ debuggerPage }) => {
+    expect(await pointerMisses(debuggerPage, 60, 30, 'outside'),
+      '1280x800: dragging out below the pane, 60px right outside it and back in to (60, 30)px should move every part by (60, 30)px')
+      .toEqual([]);
+  });
+
+  test('the last move before the release counts', async ({ debuggerPage }) => {
+    expect(await pointerMisses(debuggerPage, 80, 40, 'lastMove'),
+      '1280x800: dragging (40, 20)px, then the last (40, 20)px move and the release in one task, should move every part by (80, 40)px')
+      .toEqual([]);
   });
 });
 
@@ -138,7 +190,7 @@ test.describe('debugger drawing pan', () => {
     for (const round of [1, 2]) {
       await unlockDrawing(debuggerPage);
       const { pan } = await dragDrawing(debuggerPage, 'background', 80);
-      expect(pan, `round ${round}: dragging 80px right should pan right`).toBeGreaterThan(10);
+      expect(Math.abs(pan - 80), `round ${round}: dragging 80px right should move the drawing 80px, moved ${pan}px`).toBeLessThanOrEqual(1);
       await zoomDrawingIn(debuggerPage);
       await lockDrawing(debuggerPage);
       await expect.poll(() => drawingView(debuggerPage), {
@@ -161,7 +213,7 @@ test.describe('debugger drawing pan', () => {
     for (const [start, distance] of [['edge', 72], ['pointer', -72], ['label', 72]] as const) {
       const { movement, pan, selected } = await dragDrawing(debuggerPage, start, distance);
       const context = `unlocked, dragging ${start} by ${distance}px`;
-      expect(pan * Math.sign(distance), `${context} should move the drawing in the drag direction`).toBeGreaterThan(10);
+      expect(Math.abs(pan - distance), `${context} should move the drawing ${distance}px, moved ${pan}px`).toBeLessThanOrEqual(1);
       for (const { name, dx, dy } of movement) {
         expect(Math.hypot(dx - pan, dy), `${context} should move ${name} horizontally by ${pan}px too`).toBeLessThan(1);
       }
@@ -172,10 +224,10 @@ test.describe('debugger drawing pan', () => {
   test('panning from beside list across the label leaves no selection to intercept another pan', async ({ debuggerPage }) => {
     await unlockDrawing(debuggerPage);
     const first = await dragDrawing(debuggerPage, 'background', 90);
-    expect(first.pan, 'dragging right across list should pan right').toBeGreaterThan(10);
+    expect(Math.abs(first.pan - 90), `dragging 90px right across list should move the drawing 90px, moved ${first.pan}px`).toBeLessThanOrEqual(1);
     expect(first.selected, 'panning across list should leave no selected text').toBe('');
     const second = await dragDrawing(debuggerPage, 'background', -90);
-    expect(second.pan, 'a second drag beside list should still pan left').toBeLessThan(-10);
+    expect(Math.abs(second.pan + 90), `a second 90px drag left beside list should move the drawing -90px, moved ${second.pan}px`).toBeLessThanOrEqual(1);
     expect(second.selected, 'panning back beside list should leave no selected text').toBe('');
   });
 });
