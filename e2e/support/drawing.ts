@@ -6,8 +6,14 @@ export type PointerLabel = { name: string; node: string | null };
 /** One step's drawing: the highlighted line, every label, and the labels that are node values. */
 export type DrawnStep = { line: number | null; labels: string[]; nodes: string[] };
 
-/** The values of the nodes drawn, and the pairs of them drawn on each other. */
-export type DrawnCircles = { nodes: string[]; touching: string[] };
+/**
+ * The values of the nodes drawn, the pairs drawn on each other, the values
+ * wider than their circle, and the full values shown on hovering a small one.
+ */
+export type DrawnCircles = { nodes: string[]; touching: string[]; cutOff: string[]; onHover: string[] };
+
+/** `title` is null for a node whose value is written in full at the usual size. */
+type Circle = { text: string; title: string | null; textWidth: number; x: number; y: number; width: number };
 
 type LabelWithOpacity = { text: string; opacity: number };
 type LabelWithPlace = LabelWithOpacity & { x: number; y: number };
@@ -75,8 +81,9 @@ export class Drawing {
 
   /**
    * The fully visible nodes once the drawing has stopped moving, sorted by
-   * value, and the pairs whose circles touch, as "3 and 8". Check `nodes` too:
-   * a node left faded is in neither.
+   * value, the pairs whose circles touch, as "3 and 8", and the values wider
+   * than their circle, whose ends can't be seen. Check `nodes` too: a node left
+   * faded is in none of them.
    */
   async settledCircles(stableMs = 500, timeoutMs = 10_000): Promise<DrawnCircles> {
     const circles = await this.settled(() => this.circles(), stableMs, timeoutMs, 'moving', '');
@@ -86,7 +93,8 @@ export class Drawing {
         .filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < (a.width + b.width) / 2)
         .map((b) => [a.text, b.text].sort().join(' and ')),
     );
-    return { nodes: circles.map(({ text }) => text).sort(), touching };
+    const cutOff = circles.filter(({ width, textWidth }) => textWidth > width).map(({ text }) => text);
+    return { nodes: circles.map(({ text }) => text).sort(), touching, cutOff, onHover: circles.flatMap(({ title }) => title ?? []).sort() };
   }
 
   /**
@@ -156,8 +164,8 @@ export class Drawing {
     );
   }
 
-  /** Each fully visible node: its value, and its circle's centre and width on screen, rounded to 0.1px. */
-  private async circles(): Promise<{ text: string; x: number; y: number; width: number }[]> {
+  /** Each fully visible node: its value and how wide that is, and its circle's centre and width, on screen, rounded to 0.1px. */
+  private async circles(): Promise<Circle[]> {
     return this.visualiser.locator('svg g:has(> circle)').evaluateAll((nodes) =>
       nodes
         .filter((node) => Number(getComputedStyle(node).opacity) === 1)
@@ -165,6 +173,8 @@ export class Drawing {
           const box = node.querySelector('circle')!.getBoundingClientRect();
           return {
             text: node.querySelector('text')?.textContent ?? '',
+            title: node.querySelector('title')?.textContent ?? null,
+            textWidth: Math.round((node.querySelector('text')?.getBoundingClientRect().width ?? 0) * 10) / 10,
             x: Math.round((box.x + box.width / 2) * 10) / 10,
             y: Math.round((box.y + box.height / 2) * 10) / 10,
             width: Math.round(box.width * 10) / 10,

@@ -1,7 +1,7 @@
 // Random straight-line C programs for the drawing spec (2c.4): they build,
 // relink and free a list (even seeds) or a tree (odd seeds) of struct node.
-// Every program keeps to the rules the page can draw (B41 gated): values -99
-// to 999 and never 0, no field followed in a circle, at most 6 live nodes.
+// Every program keeps to the rules the page can draw: values are ints but
+// never 0 (B34), no field is followed in a circle (B37), at most 6 live nodes.
 // Live nodes may point at a freed one, but nothing is allocated meanwhile, as
 // the new node may take its address; and a malloc after a free may hold
 // leftovers, so all its fields are set at once. Pure, so it is unit tested in
@@ -12,10 +12,6 @@ export type PointerField = 'next' | 'left' | 'right';
 /** Seeds are whole numbers from 0 to DRAWING_SEEDS - 1. */
 export const DRAWING_SEEDS = 10000;
 
-/** The values the programs set, but never 0 (B34). Longer ones are cut off (B41). */
-export const MIN_VALUE = -99;
-export const MAX_VALUE = 999;
-
 const NAMES = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
 const MAX_LIVE = 6;
 const MIN_STATEMENTS = 16;
@@ -24,7 +20,7 @@ const MAX_STATEMENTS = 34;
 const EARLY_VARS = 4;
 const WEIGHTS = { allocateEarly: 14, allocate: 4, link: 8, share: 32, relink: 2, unlink: 1, mend: 8, mendNull: 2, copy: 0.5, drop: 0.5, reuse: 1, free: 0.6, freePointed: 1, firstValue: 6, value: 4 } as const;
 /** How likely calloc is after a free, for a malloc of 1. */
-const CALLOC_SHARE = 0.4;
+const CALLOC_SHARE = 0.25;
 const MALLOC = 'malloc(sizeof(struct node))';
 const CALLOC = 'calloc(1, sizeof(struct node))';
 
@@ -58,10 +54,12 @@ type Move = { weight: number; apply: () => void };
 
 const pickOf = <T>(b: Build, items: readonly T[]): T => items[Math.floor(b.random() * items.length)];
 
-/** A value the programs may set, other than `not`. */
+/** An int other than 0 and `not`: half of them up to 3 digits, the others up to 4 to 10. */
 function valueOf(b: Build, not: number | null): number {
   for (;;) {
-    const value = Math.floor(b.random() * (MAX_VALUE - MIN_VALUE + 1)) + MIN_VALUE;
+    const digits = b.random() < 0.5 ? 3 : 4 + Math.floor(b.random() * 7);
+    const size = Math.floor(b.random() * Math.min(10 ** digits, 2 ** 31));
+    const value = b.random() < 0.25 ? -size : size;
     if (value !== 0 && value !== not) return value;
   }
 }

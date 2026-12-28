@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import React, { useEffect, useState } from 'react';
 import { DrawableComponentBase, NodeProp } from './drawable';
 import HoverContent from '../../Util/hoverDebugger';
+import { fitNodeText } from './nodeText';
 
 const animations = {
   entry: {
@@ -55,7 +56,8 @@ const LinkedNode: DrawableEdgeComponent = ({ entity: nodeEntity, coord }: NodePr
   }, [coord.y.val, coord.x.val]);
 
   if (nodeEntity.type !== 'node' || !coord) return null;
-  const { colorHex, label: title, size } = nodeEntity;
+  const { colorHex, label, size } = nodeEntity;
+  const { text, fontSize, onHover } = fitNodeText(label, size);
 
   return (
     <motion.g
@@ -67,6 +69,7 @@ const LinkedNode: DrawableEdgeComponent = ({ entity: nodeEntity, coord }: NodePr
       y={y}
       dragMomentum={false}
     >
+      {onHover !== null && <title>{onHover}</title>}
       <motion.circle cx={0} cy={0} r={size} stroke={colorHex} opacity={1} />
       <motion.text
         x={0}
@@ -74,11 +77,11 @@ const LinkedNode: DrawableEdgeComponent = ({ entity: nodeEntity, coord }: NodePr
         textAnchor="middle"
         fill={colorHex}
         dy=".3em"
-        fontSize="38px"
+        fontSize={`${fontSize}px`}
         fontWeight="1000"
         style={{ userSelect: 'none' }}
       >
-        {title}
+        {text}
       </motion.text>
       <HoverContent isVisible={false} obj={nodeEntity} size={size} />
     </motion.g>

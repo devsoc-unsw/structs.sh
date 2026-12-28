@@ -28,7 +28,7 @@ const EDGE_START = 64;
 const EDGE_END = 80;
 /** A label sits this far below its node. */
 const LABEL_BELOW = 90;
-/** The circle's width: wider text is cut off (B41). */
+/** The circle's width: wider text is cut off. */
 const CIRCLE_WIDTH = 100;
 
 const EDGE_ID = /^(0x[0-9a-f]+)-(0x[0-9a-f]+)$/i;
@@ -162,7 +162,7 @@ export function overlaps(graph: DrawnGraph): string[] {
   );
 }
 
-/** Texts wider than the circle, whose ends are cut off (B41). */
+/** Texts wider than the circle, whose ends are cut off. */
 export function cutValues(graph: DrawnGraph): string[] {
   return graph.nodes.filter((node) => node.textWidth > CIRCLE_WIDTH).map((node) => node.text);
 }

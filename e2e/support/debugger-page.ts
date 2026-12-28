@@ -363,7 +363,7 @@ export class DebuggerPage {
     return this.drawing.settledPointerLabels(stableMs, timeoutMs);
   }
 
-  /** The nodes drawn once the drawing has stopped moving, and which of them lie on each other (see Drawing). */
+  /** The nodes drawn once the drawing has stopped moving, which lie on each other and which are cut off (see Drawing). */
   async settledCircles(stableMs = 500, timeoutMs = 10_000): Promise<DrawnCircles> {
     return this.drawing.settledCircles(stableMs, timeoutMs);
   }

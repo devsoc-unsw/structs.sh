@@ -221,7 +221,7 @@ describe('cutValues', () => {
   };
   it('texts wider than the circle (100)', () => {
     cut(SHARED, [], 'every text is narrow');
-    cut(graphOf([['999', 100, 100], ['1000', 300, 100]]), ['1000'], 'measured: 999 is 79 wide, 1000 is 102 (B41)');
+    cut(graphOf([['999', 100, 100], ['1000', 300, 100]]), ['1000'], '999 is 79 wide, 1000 at the same size 102');
     cut({ nodes: [{ text: 'w', x: 1, y: 1, textWidth: 100 }, { text: 'v', x: 300, y: 1, textWidth: 100.5 }], edges: [], labels: [], faded: [] }, ['v'], 'exactly 100 fits');
     cut({ nodes: [{ text: '??', x: 1, y: 1, textWidth: Number.NaN }], edges: [], labels: [], faded: ['node ??'] }, [], 'a node still growing in is not measured');
     cut(graphOf([['-1000', 100, 100], ['1000', 100, 400], ['5', 100, 700]]), ['-1000', '1000'], 'every cut value');
@@ -229,7 +229,7 @@ describe('cutValues', () => {
 });
 
 describe('on the generated programs: every line, every field', () => {
-  it('seeds 0 to 79: expectedTrees is the kit\'s; the page\'s layout reads back settled, without overlaps or cut values', () => {
+  it('seeds 0 to 79: expectedTrees is the kit\'s; the page\'s layout reads back settled, without overlaps', () => {
     for (let seed = 0; seed < 80; seed += 1) {
       const text = drawingSource(seed);
       const read = readProgram(text);
@@ -244,7 +244,6 @@ describe('on the generated programs: every line, every field', () => {
           expectCall('expectedTrees', expectedTrees, [heap, field], trees, `the heap's trees, as the kit writes them: ${where}`);
           expectCall('readTrees', readTrees, [graph], { status: 'settled', trees }, `the page's layout of this heap: ${where}graph ${show(graph)}`);
           expectCall('overlaps', overlaps, [graph], [], `the layout keeps nodes 200 apart: ${where}`);
-          expectCall('cutValues', cutValues, [graph], [], `values are -99 to 999: ${where}`);
         }
       });
     }

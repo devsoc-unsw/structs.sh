@@ -586,9 +586,8 @@ both before fuzzing deeper debugger workflows.
       soon as its node is at full size (`valuesFit`). The three about the
       drawing's shape hold unless the session, the step shown or the field
       changes. The compile and engine defaults still apply.
-    - Gates: B41 in the generated programs (values -99 to 999) and in what
-      malloc left in their nodes (`leftoversIn`), B42 in `configPage.ts`
-      (`seenGroups`: fully see-through parts are not read).
+    - Gates: B42 in `configPage.ts` (`seenGroups`: fully see-through parts are
+      not read).
     - Run it as a ninth entry in the `bombadil-debugger` matrix.
   - **2c.5. The drawing's view: lock, zoom, panning and dragging. (Done in #206.)**
     - A new spec (`bombadil/specs/debugger-view.ts`) runs the drawing spec's

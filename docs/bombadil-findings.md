@@ -249,11 +249,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** each group of nodes gets a band 300 below the last, but nodes sharing a next are spread up to 450 below their band's top (`layOutLinkedLists` and `assignPositionsRecursion` in `linkedListLayout.ts`).
   - **Fix:** #286 gives every node nothing points at a row of its own, 300 below the last (room for three names under a node), and puts any other node level with the middle of the nodes pointing at it. Drawings where no two nodes share a next are as they were. Generated programs now put any number of nodes on one, and `nodesApart` looks at every drawing.
 
-- **B41. A value of four or more digits is cut off.**
+- **B41. A value of four or more digits is cut off.** (Fixed in #288.)
   - **Found by:** `2c.4` probes on `/debugger`; with the gate removed (values up to 999999), `valuesFit` fails at once in a live `debugger-drawing` run (`929968` and `430759` wider than their circles).
   - **Repro:** draw a node holding 999999: it shows as 9999 in the light theme. The text is white and wider than the black circle, so its ends vanish.
   - **Root cause:** `drawableNode.tsx` draws text of 38px in a circle of r 50 whatever its length (`1000` is 102 wide, the circle 100).
-  - **Temporary gate:** `bombadil/debugger/drawingProgram.ts` (`valueOf`): generated values are -99 to 999, and `drawingPrograms.ts` (`leftoversIn`): longer numbers that malloc left in a node may be cut off. Allow longer values and drop `leftoversIn` when fixing B41.
+  - **Fix:** #288 writes a longer value in smaller text, so that it fits its circle. An int is always written in full, a decimal of more than 8 characters is rounded, and other long text ends in `…`. Hovering a node whose text is smaller than usual shows its full value. Generated programs now use ints of any length, and `valuesFit` also checks what malloc left in a node.
 
 - **B42. Parts of the drawing that left can stay in the page for good, fully see-through.**
   - **Found by:** `2c.4`, one 60s `debugger-drawing` run (`bst.c`: a hurry of quick steps near the end, then the slider dragged to step 0).
@@ -300,6 +300,7 @@ and remove any temporary action-generator workaround recorded below.
 - **B49. The view's size is measured only once, when the page loads.** (Minor.)
   - **Found by:** `2c.5` probes on `/debugger`: going from 1280x800 to 1900x1300 keeps a viewBox of 1000x1000, but a reload then gives 1598x1200.
   - **Repro:** load `/debugger`, make the window bigger or smaller, and show a step: the drawing stays scaled for the old pane until a reload.
+  - **Also at page load:** in one 60s phone-sized `debugger-view` run while checking #288, the pane went from 638 to 618 high while the page loaded, and the view kept the first size (`viewMatches`: expected the view `-500 -618 1000 1236`, seen `-500 -638 1000 1276`). It is rare: none of 27 more page loads did it.
   - **Root cause:** the `useEffect` in `svgComponent.tsx` that reads the svg's size has no dependencies and no resize listener.
   - **Temporary gate:** the view spec keeps one viewport (no `SetViewport`), and `viewWatch.ts`'s `centredBox` uses the pane read in each state. Resize the window in the view spec when fixing B49.
 

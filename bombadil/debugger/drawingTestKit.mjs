@@ -244,7 +244,7 @@ export function kitTrees(heap, field) {
 // Drawn graphs -----------------------------------------------------------------
 /** A made-up but fixed address per heap id, as the page's edge ids show them. */
 export const addressOf = (id) => `0x${(0x10000 + 0x20 * id).toString(16)}`;
-/** Measured: `999` is 79 wide and `1000` is 102. */
+/** Measured at full size: `999` is 79 wide and `1000` is 102. */
 export const widthOf = (text) => 23 * text.length + 10;
 /** A drawn node. */
 export const dn = (text, x, y) => ({ text, x, y, textWidth: widthOf(text) });
@@ -285,8 +285,8 @@ export function layOut(heap, field) {
   for (const end of heap.nodes.filter((n) => !live.has(n.links[field]))) put(end, 100 + 200 * depth(end));
   const graph = {
     nodes: heap.nodes.map((n) => {
-      const { x, y } = place.get(n.id);
-      return dn(n.value === null ? '??' : String(n.value), x, y);
+      const text = n.value === null ? '??' : String(n.value);
+      return dn(text, place.get(n.id).x, place.get(n.id).y);
     }),
     edges: heap.nodes.filter((n) => live.has(n.links[field])).map((n) =>
       edgeBetween(place.get(n.id), place.get(n.links[field]), `${addressOf(n.id)}-${addressOf(n.links[field])}`)),

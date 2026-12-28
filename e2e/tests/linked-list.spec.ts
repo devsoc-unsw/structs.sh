@@ -152,4 +152,18 @@ test.describe('linked list visualisation', () => {
         .toEqual([]);
     }
   });
+
+  test('long values fit their nodes', async ({ debuggerPage }) => {
+    await debuggerPage.openProgram('long_values.c');
+    await debuggerPage.startSession();
+    await debuggerPage.stepUntilLine(27);
+    const drawn = await debuggerPage.settledCircles();
+    expect
+      .soft(drawn.nodes, 'long_values.c line 27: ints written in full, 1.0 / 3 rounded to fit')
+      .toEqual(['-2147483647', '0.333333', '1000', '5123456', '999999']);
+    expect.soft(drawn.cutOff, 'long_values.c line 27: values wider than their circle').toEqual([]);
+    expect
+      .soft(drawn.onHover, 'long_values.c line 27: hovering a small value shows it in full')
+      .toEqual(['-2147483647', '0.3333333333333333', '1000', '5123456', '999999']);
+  });
 });
