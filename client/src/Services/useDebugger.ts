@@ -96,8 +96,6 @@ export const useDebugger = (showConsole: () => void) => {
   const startDebugging = useCallback(() => {
     if (!activeDebugger) return;
 
-    resetDebugSession();
-
     const { fileSystem, currFocusFilePath, setDebuggedFile } = useUserFsStateStore.getState();
     const file = fileSystem.getFileFromPath(currFocusFilePath);
 
@@ -110,6 +108,7 @@ export const useDebugger = (showConsole: () => void) => {
       return;
     }
 
+    resetDebugSession();
     setDebuggedFile(file.name, file.path);
     activeDebugger.start({ name: file.name, code: file.data });
   }, [activeDebugger, resetDebugSession, setToastMessage]);
