@@ -2,7 +2,7 @@
 // property, plus the tree's own drawing properties (finite shapes, a settled
 // strict BST that is height balanced, and traversals and rotations that keep
 // every value), driven by shell actions that also aim the value input at nodes
-// already in the tree.
+// already in the tree, and run operations on a new tree still fading in.
 //
 //   node bombadil/run.mjs --spec bombadil/specs/visualiser-avl.ts \
 //     --path /visualiser/avl-trees --allow-path "/visualiser/avl-trees*"

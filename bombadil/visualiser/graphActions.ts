@@ -13,6 +13,7 @@ import {
 } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import { popupOpen, visitSharePath, visualiserActions } from './actions.ts';
+import { buttonLabel } from './buttonLabel.ts';
 import { clickTarget, type ClickTarget } from './clickTarget.ts';
 import {
   operationInputs,
@@ -111,17 +112,6 @@ const runGraphEdge = registerCustomAction(
   (doc: Document, win: Window, opName: string, a: number, b: number) =>
     runGraphOperation(doc, win, opName, [a, b]),
 );
-
-function buttonLabel(doc: Document, button: Element): string {
-  const direct = button.getAttribute('aria-label')?.trim();
-  if (direct) return direct;
-  const ids = (button.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean);
-  const labelled = ids
-    .map((id) => (doc.getElementById(id)?.textContent ?? '').trim())
-    .filter(Boolean)
-    .join(' ');
-  return labelled || (button.textContent ?? '').trim();
-}
 
 /** The Skip to the end transport button, if shown. */
 const skipToEndTargets = extract((state): ClickTarget[] => {

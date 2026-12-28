@@ -2,7 +2,7 @@
 // visualiser-shell property, plus the tree's own drawing properties (finite
 // shapes, a settled strict BST, and traversals and rotations that keep every
 // value), driven by shell actions that also aim the value input at nodes
-// already in the tree.
+// already in the tree, and run operations on a new tree still fading in.
 //
 //   node bombadil/run.mjs --spec bombadil/specs/visualiser-bst.ts \
 //     --path /visualiser/binary-search-trees --allow-path "/visualiser/binary-search-trees*"

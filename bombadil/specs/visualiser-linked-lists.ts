@@ -1,6 +1,7 @@
 // Checkpoint 1b.1 spec for the linked list visualiser: every visualiser-shell
 // property and action, plus the linked list's own drawing properties (head,
-// curr and prev markers, the settled chain, and out-of-range index errors).
+// curr and prev markers, the settled chain, and out-of-range index errors) and
+// operations run on a new list that is still fading in.
 //
 //   node bombadil/run.mjs --spec bombadil/specs/visualiser-linked-lists.ts \
 //     --path /visualiser/linked-lists --allow-path "/visualiser/linked-lists*"
@@ -11,7 +12,6 @@ export {
   noConsoleErrors,
   noInvalidSvgGeometry,
   noHorizontalOverflow,
-  visualiserActions,
   transportConsistent,
   codePanelConsistent,
   completedPlaybackAtEnd,
@@ -27,6 +27,8 @@ export {
   structureNavConsistent,
   noInvalidStageTransform,
 } from './visualiser-shell.ts';
+
+export { linkedListActions } from '../visualiser/linkedListActions.ts';
 
 export {
   linkedListMarkersValid,

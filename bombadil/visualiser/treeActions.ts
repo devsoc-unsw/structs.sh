@@ -1,7 +1,9 @@
 // Guided Bombadil actions for the tree visualisers: the shell's own actions,
 // plus now and then filling the value input with a value already in the tree,
 // so Delete, rotations and duplicate Inserts hit real nodes rather than
-// mostly missing ones. An open popup takes priority so it never strands the run.
+// mostly missing ones, and now and then running an operation on a new tree
+// that is still fading in. An open popup takes priority so it never strands
+// the run.
 import {
   actions,
   registerCustomAction,
@@ -10,9 +12,9 @@ import {
 } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import { popupOpen, visualiserActions } from './actions.ts';
-import { isDrawingFading } from './drawingHelpers.ts';
 import { labelOf, operationInputs, operationsCell, SELECTORS } from './extractors.ts';
 import { classifyVisualiserInputKind } from './parsers.ts';
+import { newThenRunActions } from './newThenRun.ts';
 import { treeCell } from './treeExtractor.ts';
 
 /** The operations form only accepts values from 0 to 99. */
@@ -62,17 +64,13 @@ const existingTreeValueActions = actions(() => {
 
 /** Mostly the shell's own actions, now and then aiming the value input at an existing node. */
 const shellAndTreeActions = weighted([
-  [5, visualiserActions],
-  [1, existingTreeValueActions],
+  [20, visualiserActions],
+  [4, existingTreeValueActions],
+  [1, newThenRunActions(['Delete', 'Rotate left', 'Rotate right'])],
 ]);
 
 /** The tree action generator: popups first, then the shell's and tree's actions. */
 export const treeActions: ActionGenerator<ActionTemplate> = actions(() => {
   if (popupOpen()) return visualiserActions.generate();
-  // Temporary gate for known client bug B1 (see docs/bombadil-findings.md):
-  // wait out createTree's 400ms element-owned fade-in so operations don't
-  // trigger B1 in CI while bstSettledTreeValid and avlSettledTreeValid stay
-  // strict. Remove when fixing B1.
-  if (isDrawingFading()) return ['Wait'];
   return shellAndTreeActions.generate();
 });

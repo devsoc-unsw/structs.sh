@@ -13,6 +13,7 @@ import {
   sameValueSequence,
   visibleValuesOf,
 } from './linkedListChecks.ts';
+import { wasNewThenRun } from './newThenRun.ts';
 import { isSettledPlayback } from './playbackChecks.ts';
 
 /** One head label, one curr and one prev group, and shown markers hang below the nodes. */
@@ -48,6 +49,8 @@ export const linkedListOutOfRangePreservesData = always(() => {
   }
   const beforeValues = visibleValuesOf(before);
   return next(() => {
+    // newThenRun runs the operation on another list than the one drawn before it.
+    if (wasNewThenRun.current) return true;
     const afterOps = operationsCell.current;
     if (afterOps.kind !== 'present' || !isIndexRangeError(afterOps.errorText)) return true;
     const after = linkedListCell.current;

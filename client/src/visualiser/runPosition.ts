@@ -1,13 +1,4 @@
-import { SVG } from '@svgdotjs/svg.js';
-import type { CanvasTarget } from '@/visualiser-src/common/canvasTarget';
 import type VisualiserController from '@/visualiser-src/controller/VisualiserController';
-
-/** Ends every animation drawing into `target`, so what was just drawn shows at once. */
-export const finishDrawing = (target: CanvasTarget): void => {
-  SVG(target.canvas)
-    .find('*')
-    .forEach((element) => element.timeline().finish());
-};
 
 /** Where a run's playback is: paused, playing, playing one step, or ended. */
 export type RunPosition =

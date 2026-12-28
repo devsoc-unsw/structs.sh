@@ -5,11 +5,11 @@ Fix these in a dedicated follow-up phase after Bombadil coverage finishes. Each
 fix must include before/after verification videos proving reproduction and fix,
 and remove any temporary action-generator workaround recorded below.
 
-- **B1. In-flight `createTree`/`load` fade-in resurrects hidden edges/nodes.**
+- **B1. In-flight `createTree`/`load` fade-in resurrects hidden edges/nodes.** (Fixed in #309.)
   - **Found by:** `bstSettledTreeValid` (`1c.1`, 2/3 live runs on `/visualiser/binary-search-trees` and `/-1-2-3`).
   - **Repro:** Click `New binary search tree` (or load a tree), then within 400ms run `Rotate right`/`Rotate left`/`Delete` on a node with a child and skip/finish playback before the 400ms fade ends. A permanent `opacity: 1` stub edge (`DEFAULT_STUB_X = 32`, `lineDiffY = 75`) reappears pointing at empty space. The same `load()` 400ms fade-in race also occurs on `/visualiser/linked-lists` (reloading and running `Delete at index 6` → `Skip to end` before `GraphicalLinkedList.load()`'s fade finishes resurrects the deleted node at `opacity: 1` on top of its successor, observed in PR #267 CI).
-  - **Root cause:** `VisualiserController.doOperation` calls `this.finish()` on `currentTimeline` only, not element-owned `svg.js` timelines from `BSTCreateAnimationProducer.createTree` / `load` / `addBlock` (unlike `session.retheme`, which calls `finishDrawing(this.target)` first). Also affects linked lists, AVL, and sorting (`Add values` → immediate sort).
-  - **Temporary gate:** `bombadil/visualiser/treeActions.ts` waits while `isDrawingFading()` is true (`bstSettledTreeValid` and `avlSettledTreeValid` stay strict). Remove that gate when fixing B1.
+  - **Root cause:** `VisualiserController.doOperation` calls `this.finish()` on `currentTimeline` only, not element-owned `svg.js` timelines from `BSTCreateAnimationProducer.createTree` / `load` / `addBlock` (unlike `session.retheme`, which calls `finishDrawing(this.target)` first). Also affects linked lists, AVL, and sorting (`Add values` → immediate sort, which shows once the slider is dragged back).
+  - **Fix:** `VisualiserController.doOperation` ends every shape's own fade (`finishDrawing`) before the operation draws anything. An operation that is refused leaves the fade alone. The gate in `treeActions.ts` is gone, and the BST, AVL and linked list specs now also run an operation partway through the fade (`newThenRun`).
 
 - **B2. Merge sort row-2 drops and Quick sort end pointers clip outside the stage mid-step.**
   - **Found by:** `sortingActiveBarsInView` pre-PR audit (`1d.2`).

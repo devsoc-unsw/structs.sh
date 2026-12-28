@@ -5,6 +5,7 @@ import { isSettledAvlValid } from './avlChecks.ts';
 import { isDrawingFading } from './drawingHelpers.ts';
 import { codePanelCell, playbackCell } from './extractors.ts';
 import { alwaysOnceFadedIn } from './fadeProperties.ts';
+import { wasNewThenRun } from './newThenRun.ts';
 import { isSettledPlayback } from './playbackChecks.ts';
 import {
   areVisibleTreeShapesValid,
@@ -51,7 +52,8 @@ export const treePreservesValuesOnReadOnlyOps = always(() => {
   const beforeValues = sortedTreeValuesOf(before);
   if (beforeValues === null) return true;
   return next(() => {
-    if (!shouldPreserveTreeValues(codePanelCell.current)) return true;
+    // newThenRun starts the operation on other values than those drawn before it.
+    if (!shouldPreserveTreeValues(codePanelCell.current) || wasNewThenRun.current) return true;
     const after = treeCell.current;
     if (after.kind !== 'drawn') return true;
     const afterValues = sortedTreeValuesOf(after);
