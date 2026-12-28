@@ -5,7 +5,7 @@
 // exactly one prompt-led gcc line, `<prompt of cwd>gcc -g NAME -o a`.
 // isSessionShown and isSessionOver: when the page shows a session's start and end.
 import { describe, it } from 'node:test';
-import { consoleDifference, isSessionOver, isSessionShown, sessionLineProblem } from './shellChecks.ts';
+import { caretDifference, consoleDifference, isSessionOver, isSessionShown, sessionLineProblem } from './shellChecks.ts';
 import { atPrompt, compiling, expectCall, expectProblem, running, stopping, text } from './shellTestKit.mjs';
 
 const shown = (value, lines = [], mirror = value) => ({ value, mirror, lines });
@@ -48,6 +48,24 @@ describe('consoleDifference in a session', () => {
     noDifference(running('root/work'), shown('', ['anything']), 'the lines belong to the program');
     noDifference(stopping('root/work'), shown('', ['anything']), 'the prompt is not back yet');
     noDifference(running(), shown('structs.sh/root % ', [], 'x'), 'the prompt may be back a moment before sessionEnded');
+  });
+});
+
+describe('caretDifference', () => {
+  /** The console's input holding `value` with its caret at `caret` and the cursor drawn at `drawn`. */
+  const caretAt = (value, caret, drawn = caret) => ({ value, mirror: value, lines: LINES, start: caret, end: caret, drawn });
+  const PROMPT = 'structs.sh/root/work % ';
+  const middle = atPrompt({ cwd: 'root/work', draft: 'ls', caret: 1 });
+  const none = (watch, console, why) => expectCall('caretDifference', caretDifference, [watch, console], null, why);
+  const wrong = (watch, console, parts, why) => expectProblem('caretDifference', caretDifference, [watch, console], parts, why);
+  it('at the prompt: the caret is counted from after the prompt', () => {
+    none(middle, caretAt(`${PROMPT}ls`, PROMPT.length + 1), 'the caret and the cursor are after the l');
+    wrong(middle, caretAt(`${PROMPT}ls`, PROMPT.length + 2), [`${PROMPT}l▮s`, `${PROMPT}ls▮`], 'the caret is at the end instead');
+    wrong(middle, caretAt(`${PROMPT}ls`, PROMPT.length + 1, PROMPT.length), [`${PROMPT}l▮s`, `${PROMPT}▮ls`], 'the cursor is drawn elsewhere');
+  });
+  it('in a session only the drawn cursor counts', () => {
+    none(running(), caretAt('12', 1), 'drawn at the caret');
+    wrong(stopping(), caretAt('12', 1, 2), ['1▮2', '12▮'], 'drawn elsewhere');
   });
 });
 

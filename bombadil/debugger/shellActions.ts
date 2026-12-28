@@ -2,19 +2,20 @@
 // the tour, the spec's small tree (filesActions.ts) and the root folder,
 // they mostly click the console, type a command built from the model
 // (shellCommands.ts) whole, in two texts or with a stray letter erased, and
-// press Enter. In between: folder and file rows, Create and Delete in the
+// press Enter, now and then with the caret moved or the line edited by
+// ArrowLeft, ArrowRight and Delete first (B12). In between: folder and file rows, Create and Delete in the
 // pane, a program written into an empty file, Compile then Ctrl+C, a
 // reload, a file opened over a half-typed line, and the theme. While
 // compiling they only wait; in a session only Ctrl+C, a reload or a wait, and
 // after Ctrl+C only a wait until the prompt is back (a reload would hide a
 // lost prompt).
-// Home, ArrowLeft, ArrowUp and Delete are never pressed (B12). Gates for
-// client bugs are in shellCommands.ts; the pane's are filesActions.ts's, and
-// a row the pane still shows after rm is never clicked (B25).
+// Gates for client bugs are in shellCommands.ts; the pane's are
+// filesActions.ts's, and a row the pane still shows after rm is never clicked
+// (B25).
 import { actions, weighted, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import { reload } from '@antithesishq/bombadil/browser/defaults/actions';
 import type { ActionGenerator } from '@antithesishq/bombadil';
-import { consoleTargets, inConsole } from './consoleFocus.ts';
+import { consoleTargets, enter, inConsole, lineKeys } from './consoleFocus.ts';
 import { sendKey } from './consoleKeyDown.ts';
 import { showFiles, theme, wait } from './debuggerActions.ts';
 import {
@@ -75,12 +76,8 @@ const KIND_WEIGHTS: readonly [CommandKind, number][] = [
   ['blank', 1],
 ];
 
-const ENTER: ActionTemplate = { PressKey: { code: 13 } };
-const BACKSPACE: ActionTemplate = { PressKey: { code: 8 } };
 const typeText = (text: string): ActionTemplate => ({ TypeText: { text: { Regexp: literal(text) } } });
 
-const enter = inConsole(() => [ENTER]);
-const backspace = inConsole(() => [BACKSPACE]);
 const interrupt = actions(() => [sendKey('c')]);
 
 /** Typing a line: whole, its first half, or whole with a stray letter to erase. Each text is one TypeText, so the draft is whole before Enter. */
@@ -100,17 +97,22 @@ const commandsOf = (watch: Loaded, shell: Prompt) => shellCommands(watch.tree, s
 const otherFiles = (watch: Loaded, pick: (path: Path) => boolean = () => true) =>
   rowClicks((row) => row.kind === 'file' && row.path !== openFile(watch) && nodeAt(watch.tree, row.path) !== null && pick(row.path));
 
-/** A half-typed or whole line: Enter once it is a command not gated, the rest of one, Backspace, or another file, which keeps it. */
+/**
+ * A half-typed or whole line: Enter once it is a command not gated, wherever
+ * the caret is; the rest of one, once the caret is at its end; the caret
+ * moved or a character erased; or another file, which keeps the line.
+ */
 function draftActions(watch: Loaded, shell: Prompt): ActionGenerator<ActionTemplate> {
   const lines = Object.values(commandsOf(watch, shell)).flat();
-  const { draft } = shell;
+  const { draft, caret } = shell;
   const whole = lines.includes(draft);
   const rests = lines.filter((line) => line.length > draft.length && line.startsWith(draft)).map((line) => line.slice(draft.length));
+  const canGoOn = whole || rests.length > 0;
   const sendable = !isGated(watch.tree, shell.cwd, draft);
   return weighted([
     [whole ? 30 : sendable && rests.length === 0 ? 2 : 0, enter],
-    [rests.length > 0 ? 20 : 0, inConsole(() => rests.map(typeText))],
-    [whole || rests.length > 0 ? 1 : 20, backspace],
+    [rests.length > 0 && caret === draft.length ? 20 : 0, inConsole(() => rests.map(typeText))],
+    ...lineKeys(shell, { backspace: canGoOn ? 1 : 20, left: whole ? 6 : 1, right: whole ? 2 : 20, delete: 1 }),
     [3, otherFiles(watch)],
   ]);
 }

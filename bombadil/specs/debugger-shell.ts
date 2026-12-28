@@ -38,4 +38,4 @@ export {
   fileCompiles,
 } from '../debugger/filesProperties.ts';
 
-export { consoleShown, sessionLineShown, promptReturns } from '../debugger/shellProperties.ts';
+export { consoleShown, consoleCaretShown, sessionLineShown, promptReturns } from '../debugger/shellProperties.ts';

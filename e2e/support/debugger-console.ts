@@ -69,3 +69,42 @@ export async function drawnConsole({ console }: DebuggerPage): Promise<DrawnRow[
 export async function consoleSidewaysScroll({ console }: DebuggerPage): Promise<number> {
   return console.evaluate((el) => el.scrollWidth - el.clientWidth);
 }
+
+/**
+ * The line being typed with `▮` for the cursor: as the console's `<input>` holds it, and as the console draws it.
+ * `selection` describes the text selected in the input, '' for none.
+ */
+export type TypingLine = { held: string; drawn: string; selection: string };
+
+/** How many frames the page may take to draw the cursor where the caret is. */
+const MAX_FRAMES = 30;
+
+/**
+ * The console's line being typed, twice: as its `<input>` really holds it (`▮`
+ * at its caret, which is the moving end of a selection: its start if it was
+ * made backward, else its end) and as the console draws it
+ * (see drawnConsole). For a line of its own, not one that goes on after a
+ * program's prompt. Read again on each frame until `isRight`, or MAX_FRAMES.
+ */
+export async function typingLine(
+  debuggerPage: DebuggerPage,
+  isRight: (line: TypingLine) => boolean,
+): Promise<TypingLine> {
+  const input = debuggerPage.console.locator('input');
+  for (let frame = 0; ; frame++) {
+    const { held, selection } = await input.evaluate((el: HTMLInputElement) => {
+      const { value, selectionDirection } = el;
+      const start = el.selectionStart ?? 0;
+      const end = el.selectionEnd ?? start;
+      const caret = selectionDirection === 'backward' ? start : end;
+      return {
+        held: `${value.slice(0, caret)}▮${value.slice(caret)}`,
+        selection: end > start ? `"${value.slice(start, end)}" selected, direction ${selectionDirection}` : '',
+      };
+    });
+    const rows = await drawnConsole(debuggerPage);
+    const line = { held, selection, drawn: rows.find((row) => row.text.includes('▮'))!.text };
+    if (isRight(line) || frame === MAX_FRAMES) return line;
+    await input.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  }
+}

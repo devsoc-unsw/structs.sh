@@ -188,7 +188,7 @@ function nextStepModel(state: State): StepModel {
   }
   const debuggerPage = readDebugger(state.document);
   const consoleLines = debuggerPage.kind === 'present' ? debuggerPage.consoleLines : [];
-  const consoleModel = consoleAfterStep(compiledSession().watch, stepWatch, consoleLines);
+  const consoleModel = consoleAfterStep(state.document, compiledSession().watch, stepWatch, consoleLines);
   return {
     watch: stepWatch as Writable<StepWatch>,
     action: action as Writable<StepAction>,

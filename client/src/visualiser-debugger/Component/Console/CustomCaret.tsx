@@ -16,13 +16,12 @@ const CustomCaret = ({
   scrollToBottom,
   inputRef,
 }: CustomCaretProps) => {
-  const { handleOnBlur, handleKeyDown, shifts, paused } = useCursor(
+  const { handleOnBlur, handleKeyDown, cursorPosition, paused } = useCursor(
     input,
+    inputRef,
     clearInput,
     scrollToBottom
   );
-
-  const cursorPosition = input.length - shifts;
 
   const [beforeCursor, inCursor, afterCursor] = [
     input.slice(0, cursorPosition),

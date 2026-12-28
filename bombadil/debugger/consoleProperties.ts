@@ -1,7 +1,8 @@
 // Checkpoint 2b.3 properties for the debugger console: what it shows for the
-// lines typed and how the program should run on them, and what its input
-// holds. The models live in consoleWatch.ts, stdinRun.ts and consoleChecks.ts
-// (unit tested in Node), the extraction in consoleExtractor.ts.
+// lines typed and how the program should run on them, what its input holds,
+// and where its cursor is drawn. The models live in consoleWatch.ts,
+// draftLine.ts, stdinRun.ts and consoleChecks.ts (unit tested in Node), the
+// extraction in consoleExtractor.ts.
 import { always, next } from '@antithesishq/bombadil';
 import { consoleInputCell } from './consoleExtractor.ts';
 import { inputValueOf, PROMPT } from './consoleWatch.ts';
@@ -45,3 +46,12 @@ export const consoleInputKept = always(() => {
   const before = expectedInput();
   return next(() => isInputKept(before));
 });
+
+const isCaretRight = (): boolean => stepCell.current.console.caret === null;
+
+/**
+ * The cursor is drawn at the caret of the console's input, which is where the
+ * keys typed put it: after Enter and in a new session, at the end (B12). A
+ * slow page is allowed to draw it one state late.
+ */
+export const consoleCaretDrawn = always(() => isCaretRight() || next(isCaretRight));

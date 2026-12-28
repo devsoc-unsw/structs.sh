@@ -26,14 +26,17 @@ export const SHELL_TREE = deepFreeze(root(
 export const text = (lines = [], open = false) => ({ lines, open });
 export const EMPTY_CONSOLE = text();
 
-// Shell watch states and events -------------------------------------------------
-export const atPrompt = ({ cwd = 'root', draft = '', shown = EMPTY_CONSOLE } = {}) => ({ status: 'prompt', cwd, draft, text: shown });
-export const compiling = ({ cwd = 'root', draft = '', shown = EMPTY_CONSOLE } = {}) => ({ status: 'compiling', cwd, draft, text: shown });
+// Shell watch states and events, the caret at the draft's end unless given ------
+export const atPrompt = ({ cwd = 'root', draft = '', caret = draft.length, shown = EMPTY_CONSOLE } = {}) => ({ status: 'prompt', cwd, draft, caret, text: shown });
+export const compiling = ({ cwd = 'root', draft = '', caret = draft.length, shown = EMPTY_CONSOLE } = {}) => ({ status: 'compiling', cwd, draft, caret, text: shown });
 export const running = (cwd = 'root') => ({ status: 'running', cwd });
 export const stopping = (cwd = 'root') => ({ status: 'stopping', cwd });
 
 export const typed = (value) => ({ type: 'typed', text: value });
 export const ERASED = { type: 'erased' };
+export const DELETED = { type: 'deleted' };
+export const MOVED_LEFT = { type: 'movedLeft' };
+export const MOVED_RIGHT = { type: 'movedRight' };
 export const submitted = (tree = SHELL_TREE) => ({ type: 'submitted', tree });
 export const COMPILED = { type: 'compiled' };
 export const SESSION_STARTED = { type: 'sessionStarted' };
@@ -41,7 +44,7 @@ export const INTERRUPTED = { type: 'interrupted' };
 export const sessionEnded = (lines) => ({ type: 'sessionEnded', lines });
 
 /** One of every shell event, for "ignores everything but" loops. */
-export const EVERY_SHELL_EVENT = [typed('ls'), ERASED, submitted(), COMPILED, SESSION_STARTED, INTERRUPTED, sessionEnded(['x'])];
+export const EVERY_SHELL_EVENT = [typed('ls'), ERASED, DELETED, MOVED_LEFT, MOVED_RIGHT, submitted(), COMPILED, SESSION_STARTED, INTERRUPTED, sessionEnded(['x'])];
 
 // Assertions ------------------------------------------------------------------
 const call = (name, args) => `${name}(${args.map(show).join(', ')})`;

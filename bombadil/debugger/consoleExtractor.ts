@@ -1,5 +1,5 @@
-// Bombadil extraction for the debugger console (2b.3): reads its input and the
-// visible mirror of it, and turns the last action into console events for
+// Bombadil extraction for the debugger console (2b.3): reads its input with
+// its caret and the visible mirror of it with its cursor, and turns the last action into console events for
 // consoleWatch.ts. stepExtractor.ts drives it once per state, in this order:
 // the session change, what was typed, stepWatch's observe (with mayWait from
 // here), then the program's own end. Its module state resets on reload, as
@@ -7,38 +7,59 @@
 import { extract, type Action, type State } from '@antithesishq/bombadil/browser';
 import type { CompileWatch } from './compileWatch.ts';
 import { consoleProblem, growthProblem, outputShownOf } from './consoleChecks.ts';
-import { NO_CONSOLE_SESSION, transition, type ConsoleEvent, type ConsoleWatch } from './consoleWatch.ts';
+import { inputCaretOf, inputValueOf, NO_CONSOLE_SESSION, transition, type ConsoleEvent, type ConsoleWatch } from './consoleWatch.ts';
+import { caretProblem, LINE_KEYS, type LineEvent, type ShownInput } from './draftLine.ts';
 import { CONSOLE_INPUT, CUSTOM_ACTIONS, customActionOf } from './editorExtractor.ts';
 import { expectedRun, pathOf, type ExpectedRun } from './stdinRun.ts';
 import type { StepAction, StepWatch } from './stepWatch.ts';
 
-/** The console's input value and the text its mirror shows, or null while the console is not on the page. */
-type ConsoleInput = { value: string; mirror: string } | null;
-
-/** The hidden `<input>` and the visible mirror just before it. */
-export function readConsoleInput(doc: Document): ConsoleInput {
-  const input = doc.querySelector<HTMLInputElement>(CONSOLE_INPUT);
-  if (!input) return null;
-  return { value: input.value, mirror: input.previousElementSibling?.textContent ?? '' };
+/** How much of the mirror's text is before its cursor, which its `<span>` draws at its start. */
+function drawnCaretOf(doc: Document, mirror: Element | null): number | null {
+  const cursor = mirror?.querySelector('span');
+  if (!mirror || !cursor) return null;
+  const before = doc.createRange();
+  before.setStart(mirror, 0);
+  before.setEndBefore(cursor);
+  return before.toString().length;
 }
 
-/** The console's input value and its mirror. Stateless. */
-export const consoleInputCell = extract((state): ConsoleInput => readConsoleInput(state.document));
+/** The hidden `<input>` and the visible mirror just before it, or null while the console is not on the page. */
+export function readConsoleInput(doc: Document): ShownInput | null {
+  const input = doc.querySelector<HTMLInputElement>(CONSOLE_INPUT);
+  if (!input) return null;
+  const mirror = input.previousElementSibling;
+  const start = input.selectionStart ?? 0;
+  return {
+    value: input.value,
+    start,
+    end: input.selectionEnd ?? start,
+    mirror: mirror?.textContent ?? '',
+    drawn: drawnCaretOf(doc, mirror),
+  };
+}
+
+/** The console's input and its mirror. Stateless. */
+export const consoleInputCell = extract((state): ShownInput | null => readConsoleInput(state.document));
 
 export const isConsoleFocused = (doc: Document): boolean => doc.activeElement?.matches(CONSOLE_INPUT) ?? false;
 
 const ENTER = 13;
-const BACKSPACE = 8;
+
+const isLineKey = (code: number): code is keyof typeof LINE_KEYS => Object.hasOwn(LINE_KEYS, code);
+
+/** What a real key or text does to the console's line, with Enter as 'enter', or null: they count only while its input has focus. */
+export function lineEventOf(action: Action | null, doc: Document): LineEvent | 'enter' | null {
+  if (!action || typeof action !== 'object' || !isConsoleFocused(doc)) return null;
+  if ('TypeText' in action) return { type: 'typed', text: String(action.TypeText.text) };
+  if (!('PressKey' in action)) return null;
+  const { code } = action.PressKey;
+  return code === ENTER ? 'enter' : isLineKey(code) ? LINE_KEYS[code] : null;
+}
 
 /** What the last action typed into the console. Real keys count only while its input has focus; custom actions press theirs on it. */
 function typingEventsOf(action: Action | null, doc: Document): ConsoleEvent[] {
-  if (action && typeof action === 'object' && isConsoleFocused(doc)) {
-    if ('TypeText' in action) return [{ type: 'typed', text: action.TypeText.text }];
-    if ('PressKey' in action) {
-      const { code } = action.PressKey;
-      return code === ENTER ? [{ type: 'submitted' }] : code === BACKSPACE ? [{ type: 'erased' }] : [];
-    }
-  }
+  const typed = lineEventOf(action, doc);
+  if (typed !== null) return [typed === 'enter' ? { type: 'submitted' } : typed];
   const custom = customActionOf(action);
   switch (custom?.name) {
     case CUSTOM_ACTIONS.sendKey:
@@ -103,9 +124,10 @@ function inputPathOf(compile: CompileWatch, watch: ConsoleWatch): string {
  * The console watch, how its program should run, the path its input leads to
  * (sameProgramSameSteps), and what the console lines show against the watch,
  * the run, the steps taken and the lines shown one state earlier
- * (consoleChecks.ts): null when right.
+ * (consoleChecks.ts): null when right. `caret` likewise for the input's caret
+ * and the drawn cursor (draftLine.ts, B12).
  */
-export type ConsoleModel = { watch: ConsoleWatch; run: ExpectedRun; path: string; problem: string | null };
+export type ConsoleModel = { watch: ConsoleWatch; run: ExpectedRun; path: string; problem: string | null; caret: string | null };
 
 let consoleWatch: ConsoleWatch = NO_CONSOLE_SESSION;
 /** The console lines the last state showed, and the session they were in. */
@@ -148,7 +170,12 @@ export function consoleBeforeStep(
 }
 
 /** After the observe: the program came to its own end. Returns the console model for this state and its console lines. */
-export function consoleAfterStep(compile: CompileWatch, step: StepWatch, consoleLines: readonly string[]): ConsoleModel {
+export function consoleAfterStep(
+  doc: Document,
+  compile: CompileWatch,
+  step: StepWatch,
+  consoleLines: readonly string[],
+): ConsoleModel {
   if (step.status === 'finished') consoleWatch = transition(consoleWatch, { type: 'finished', requestId: step.requestId });
   const run = runOf(compile, consoleWatch);
   const path = inputPathOf(compile, consoleWatch);
@@ -156,5 +183,7 @@ export function consoleAfterStep(compile: CompileWatch, step: StepWatch, console
   const stepped = { shown: outputShownOf(step), readsInput: 'program' in step ? step.program.readsInput : true };
   const grown = growthSinceLast(consoleLines);
   const problem = consoleProblem(consoleWatch, run, stepped, consoleLines) ?? grown;
-  return { watch: consoleWatch, run, path, problem };
+  const input = readConsoleInput(doc);
+  const caret = input && caretProblem(input, { value: inputValueOf(consoleWatch), caret: inputCaretOf(consoleWatch) });
+  return { watch: consoleWatch, run, path, problem, caret };
 }

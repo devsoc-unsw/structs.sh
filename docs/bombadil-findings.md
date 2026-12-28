@@ -79,11 +79,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `Controls.tsx` passes `currentIndex` (-1) to the MUI slider as its value, which MUI clamps to its minimum, 0, for display and as the base for key presses.
   - **Temporary gate:** none needed: `stepWatch.ts` expects the slider to say 0 (or -1) with no line before the first step is shown, and `sliderJumps.ts` moves keys from the value shown.
 
-- **B12. The console's caret offset is not reset by Enter.**
+- **B12. The console's caret offset is not reset by Enter.** (Fixed in #297.)
   - **Found by:** `2b.3` probes on `/debugger`; `consoleInputKept` fails within 10s of a live `debugger-console` run when the gate is removed (the mirror showed `24 24 8` for the input `24 8`).
   - **Repro:** In a session, type `1234` into the console, press Home (or ArrowLeft/ArrowUp), press Enter, then type `567`. The console's visible line shows `6` after two characters and `56567` after three; the value sent to the program is right. The offset also survives the session ending and a new one starting.
   - **Root cause:** `useCursor.ts` keeps `cursorOffsetFromEnd` after `clearInput`, and `CustomCaret.tsx` slices the input at `input.length - shifts`, which turns negative once the input is shorter than the offset.
-  - **Temporary gate:** `bombadil/debugger/consoleActions.ts` never presses Home, ArrowLeft, ArrowUp or Delete in the console; `consoleInputKept` always requires the mirror to show exactly what the input holds. Remove that gate when fixing B12.
+  - **Fix:** the page now draws the cursor where the input's own caret is, instead of working it out from the keys. Bombadil presses ArrowLeft, ArrowRight and Delete in the console again, and `consoleCaretDrawn` and `consoleCaretShown` check the cursor. It still leaves out Home, End, ArrowUp and ArrowDown, which move the caret differently on macOS and Linux.
 
 - **B13. A prompt printed without a newline is not shown while the program waits for its input.** (Fixed in #293.)
   - **Found by:** `2b.3` probes on `/debugger`.

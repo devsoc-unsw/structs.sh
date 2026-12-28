@@ -1,15 +1,39 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { useDebuggerStore } from '@/Services/debugger/debuggerStore';
 import { useFrontendStateStore } from '@/visualiser-debugger/Store/frontendStateStore';
 import { useGlobalStore } from '@/visualiser-debugger/Store/globalStateStore';
 
-function useCursor(content: string, clearInput: () => void, scrollToBottom: () => void) {
+/** Where the input's own caret is: the moving end of a selection, if there is one. */
+const caretOf = ({ selectionStart, selectionEnd, selectionDirection }: HTMLInputElement) =>
+  (selectionDirection === 'backward' ? selectionStart : selectionEnd) ?? 0;
+
+function useCursor(
+  content: string,
+  inputRef: React.RefObject<HTMLInputElement | null>,
+  clearInput: () => void,
+  scrollToBottom: () => void
+) {
   const activeDebugger = useDebuggerStore((state) => state.activeDebugger);
   const appendConsoleChunk = useGlobalStore((state) => state.appendConsoleChunks);
   const setActive = useFrontendStateStore((state) => state.setActive);
 
-  const [cursorOffsetFromEnd, setCursorOffsetFromEnd] = useState(0);
+  const [cursorPosition, setCursorPosition] = useState(content.length);
   const [isBlinkPaused, setIsBlinkPaused] = useState(true);
+
+  // The browser moves the input's caret, so read it instead of working it out
+  // from the keys: as soon as the text changes, and whenever the caret moves.
+  useLayoutEffect(() => {
+    if (inputRef.current) setCursorPosition(caretOf(inputRef.current));
+  }, [content, inputRef]);
+
+  // Not React's onSelect, which hears of a held key only once it is released.
+  useEffect(() => {
+    const followCaret = () => {
+      if (inputRef.current) setCursorPosition(caretOf(inputRef.current));
+    };
+    document.addEventListener('selectionchange', followCaret);
+    return () => document.removeEventListener('selectionchange', followCaret);
+  }, [inputRef]);
 
   let timeoutRef: NodeJS.Timeout;
 
@@ -24,41 +48,16 @@ function useCursor(content: string, clearInput: () => void, scrollToBottom: () =
   }
 
   function handleKeyAction(key: string, ctrlKey: boolean) {
-    switch (key) {
-      case 'ArrowLeft':
-        if (content.length > cursorOffsetFromEnd) {
-          setCursorOffsetFromEnd(cursorOffsetFromEnd + 1);
-        }
-        break;
-      case 'ArrowRight':
-        if (cursorOffsetFromEnd > 0) {
-          setCursorOffsetFromEnd(cursorOffsetFromEnd - 1);
-        }
-        break;
-      case 'Delete':
-        if (content.length >= cursorOffsetFromEnd) {
-          setCursorOffsetFromEnd(cursorOffsetFromEnd - 1);
-        }
-        break;
-      case 'Home':
-      case 'ArrowUp':
-        setCursorOffsetFromEnd(content.length);
-        break;
-      case 'End':
-      case 'ArrowDown':
-        setCursorOffsetFromEnd(0);
-        break;
-      case 'Enter':
-        if (!activeDebugger) return;
-        activeDebugger.sendStdin(content);
-        appendConsoleChunk(`${content}\n`);
-        clearInput();
-        scrollToBottom();
-        break;
-      default:
-        break;
-    }
     if (!activeDebugger) return;
+
+    if (key === 'Enter') {
+      activeDebugger.sendStdin(content);
+      appendConsoleChunk(`${content}\n`);
+      // At an empty prompt the text stays the same, and so would the caret.
+      inputRef.current?.setSelectionRange(content.length, content.length);
+      clearInput();
+      scrollToBottom();
+    }
 
     if (ctrlKey && key === 'd') {
       activeDebugger.sendEOF();
@@ -89,7 +88,7 @@ function useCursor(content: string, clearInput: () => void, scrollToBottom: () =
     handleOnFocus,
     handleOnBlur,
     handleKeyDown,
-    shifts: cursorOffsetFromEnd,
+    cursorPosition,
     paused: isBlinkPaused,
   };
 }

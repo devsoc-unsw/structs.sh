@@ -1,6 +1,7 @@
-import { consoleSidewaysScroll, drawnConsole } from '../support/debugger-console';
+import { consoleSidewaysScroll, drawnConsole, typingLine, type TypingLine } from '../support/debugger-console';
 import type { DebuggerPage } from '../support/debugger-page';
 import { test, expect } from '../support/test';
+import type { Page } from '@playwright/test';
 
 // Line numbers refer to e2e/programs/sum_input.c.
 
@@ -20,6 +21,46 @@ const expectDrawn = async (debuggerPage: DebuggerPage, when: string, expected: s
     )
     .toEqual(expected);
   return drawn;
+};
+
+/** Where a key puts the caret when macOS and Linux differ: only the drawn cursor is checked, against the input's real caret. */
+const UP_TO_BROWSER = null;
+
+/**
+ * Follows the console's cursor (▮) through a list of keys. After each one the input must hold the
+ * expected line with its caret at ▮, and the console must draw exactly that. `expectFollowed` fails
+ * with every step so far, so that one run shows all that is wrong.
+ */
+const followCursor = ({ debuggerPage, page }: { debuggerPage: DebuggerPage; page: Page }, context: string) => {
+  const steps: { wrong: boolean; text: string }[] = [];
+  const after = async (what: string, action: () => Promise<unknown>, expected: string | null) => {
+    await action();
+    const isRight = ({ held, drawn }: TypingLine) => drawn === held && (expected === null || held === expected);
+    const line = await typingLine(debuggerPage, isRight);
+    const wanted = expected === null ? 'wherever the input has its caret' : `"${expected}"`;
+    const selection = line.selection && ` (${line.selection})`;
+    const text = `${what}: expected ${wanted}; the input holds "${line.held}"${selection}, the console draws "${line.drawn}"`;
+    steps.push({ wrong: !isRight(line), text });
+  };
+  return {
+    after,
+    type: (text: string, expected: string) => after(`typed ${text}`, () => page.keyboard.type(text), expected),
+    press: (key: string, expected: string | null) => after(`pressed ${key}`, () => page.keyboard.press(key), expected),
+    /** Holds the key down, or repeats it if it is held already. Release it afterwards. */
+    hold: (key: string, expected: string) => after(`held ${key} down, not released`, () => page.keyboard.down(key), expected),
+    release: (key: string, expected: string) => after(`released ${key}`, () => page.keyboard.up(key), expected),
+    expectFollowed: () => {
+      const wrong = steps.filter((step) => step.wrong);
+      expect
+        .soft(
+          wrong.map((step) => step.text),
+          `${context}: after every step the input should hold the expected line, and the console should draw the same text ` +
+            `with its cursor (▮) at the input's caret (the moving end of a selection); ${wrong.length} of ${steps.length} steps are wrong (✗):\n` +
+            steps.map((step) => `  ${step.wrong ? '✗' : '✓'} ${step.text}\n`).join(''),
+        )
+        .toEqual([]);
+    },
+  };
 };
 
 test.describe('input', () => {
@@ -215,5 +256,101 @@ test.describe('input', () => {
           `rows before Enter ${JSON.stringify(typed)}, after ${JSON.stringify(entered)}`,
       )
       .toEqual(typed);
+  });
+
+  test('the cursor starts over after Enter, and follows Home, End and the arrows', async ({ debuggerPage, page }) => {
+    await debuggerPage.openProgram('sum_input.c');
+    await debuggerPage.startSession();
+    await debuggerPage.stepUntilLine(6); // while (scanf(...) == 1)
+    await debuggerPage.console.click();
+
+    const cursor = followCursor({ debuggerPage, page }, 'sum_input.c waiting on line 6');
+    await cursor.type('1234', '1234▮');
+    await cursor.hold('ArrowLeft', '123▮4');
+    await cursor.hold('ArrowLeft', '12▮34');
+    await cursor.release('ArrowLeft', '12▮34');
+    await cursor.press('ArrowRight', '123▮4');
+    await cursor.press('Enter', '▮');
+    await cursor.type('5', '5▮');
+    await cursor.type('6', '56▮');
+    await cursor.type('7', '567▮');
+    // The same text selected backward, then forward: only the moving end changes.
+    await cursor.press('Shift+ArrowLeft', '56▮7');
+    await cursor.press('Shift+ArrowLeft', '5▮67');
+    await cursor.press('Shift+ArrowLeft', '▮567');
+    await cursor.press('ControlOrMeta+a', '567▮');
+    for (const key of ['Home', 'ArrowRight', 'End', 'ArrowLeft', 'ArrowUp', 'ArrowDown']) {
+      await cursor.press(key, UP_TO_BROWSER);
+    }
+    await cursor.press('Enter', '▮');
+    await cursor.type('8', '8▮');
+    cursor.expectFollowed();
+  });
+
+  test('a line edited in the middle is drawn as edited, and reaches the program', async ({ debuggerPage, page }) => {
+    await debuggerPage.openProgram('sum_input.c');
+    await debuggerPage.startSession();
+    await debuggerPage.stepUntilLine(6); // while (scanf(...) == 1)
+    await debuggerPage.console.click();
+
+    const cursor = followCursor({ debuggerPage, page }, 'sum_input.c waiting on line 6');
+    await cursor.type('13', '13▮');
+    await cursor.press('ArrowLeft', '1▮3');
+    await cursor.type('2', '12▮3');
+    await cursor.press('Delete', '12▮');
+    await cursor.press('Delete', '12▮'); // nothing after the caret
+    await cursor.press('ArrowLeft', '1▮2');
+    await cursor.press('Backspace', '▮2');
+    await cursor.type('34', '34▮2');
+    await cursor.press('ArrowRight', '342▮');
+    await cursor.press('ArrowLeft', '34▮2');
+    await cursor.press('Enter', '▮');
+    cursor.expectFollowed();
+
+    await debuggerPage.sendEndOfFile();
+    await debuggerPage.runToEnd();
+    const shown = await debuggerPage.consoleLines();
+    expect(
+      shown,
+      `sum_input.c, given the one line 342 (typed 13 and edited to 342) and Ctrl+D: the console should show that line ` +
+        `and the program's "total 342"; shown ${JSON.stringify(shown)}`,
+    ).toEqual(['structs.sh/root % gcc -g sum_input.c -o a', '342', 'total 342', 'The program finished with exit code 0.']);
+  });
+
+  test('the cursor starts over with each session, and is right at the shell prompt', async ({ debuggerPage, page }) => {
+    const prompt = 'structs.sh/root % ';
+    await debuggerPage.openProgram('sum_input.c');
+    await debuggerPage.console.click();
+
+    const cursor = followCursor({ debuggerPage, page }, 'sum_input.c, from the prompt before Compile to the prompt after its end');
+    await cursor.type('89', `${prompt}89▮`);
+    await cursor.press('ArrowLeft', `${prompt}8▮9`);
+    await cursor.after('clicked Compile, session started', () => debuggerPage.startSession(), '▮');
+    await debuggerPage.sendEndOfFile();
+    await cursor.type('5', '5▮');
+    await cursor.type('67', '567▮');
+    await cursor.press('ArrowLeft', '56▮7');
+    await cursor.after('stepped to the end with 567 not entered', () => debuggerPage.runToEnd(), `${prompt}▮`);
+
+    await debuggerPage.console.click();
+    await cursor.type('pd', `${prompt}pd▮`);
+    await cursor.press('ArrowLeft', `${prompt}p▮d`);
+    await cursor.type('w', `${prompt}pw▮d`);
+    await cursor.press('Enter', `${prompt}▮`);
+    await cursor.press('ArrowLeft', 'structs.sh/root %▮ ');
+    await cursor.press('Enter', `${prompt}▮`);
+    // The page refuses an edit that would change the prompt, and the browser then moves the caret to the end.
+    await cursor.press('ArrowLeft', 'structs.sh/root %▮ ');
+    await cursor.after('inserted x with no key event, refused', () => page.keyboard.insertText('x'), `${prompt}▮`);
+    await cursor.press('ArrowLeft', 'structs.sh/root %▮ ');
+    await cursor.press('Backspace', `${prompt}▮`);
+    cursor.expectFollowed();
+
+    const shown = await debuggerPage.consoleLines();
+    expect(
+      shown,
+      `after sum_input.c ended: "pd" edited to "pwd" in the middle and entered at the prompt should run pwd, which prints /root; ` +
+        `shown ${JSON.stringify(shown)}`,
+    ).toEqual(expect.arrayContaining([`${prompt}pwd`, '/root']));
   });
 });

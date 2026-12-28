@@ -5,15 +5,15 @@
 // so there is one model of the tree: a command's tree goes back to it as a
 // `shellRan` event.
 import type { State } from '@antithesishq/bombadil/browser';
-import { readConsoleInput, isConsoleFocused } from './consoleExtractor.ts';
+import { lineEventOf, readConsoleInput } from './consoleExtractor.ts';
 import { readDebugger } from './debuggerExtractor.ts';
 import { clickLabel, CUSTOM_ACTIONS, customActionOf } from './editorExtractor.ts';
 import { rowsDifference, type ShownRow } from './filesChecks.ts';
 import { childPath } from './filesTree.ts';
 import { createFolder, nodeAt, parentOf, visibleRows, type FilesEvent, type FilesWatch, type FolderNode, type Path } from './filesWatch.ts';
-import { consoleDifference, gccLineOf, isSessionOver, isSessionShown, sessionLineProblem } from './shellChecks.ts';
+import { caretDifference, consoleDifference, gccLineOf, isSessionOver, isSessionShown, sessionLineProblem } from './shellChecks.ts';
 import type { ShellResult } from './shellRun.ts';
-import { FRESH_SHELL, submitResult, transition, type ShellEvent, type ShellWatch } from './shellWatch.ts';
+import { FRESH_SHELL, submitResult, transition, type ShellWatch } from './shellWatch.ts';
 import { STOPPED_LINE } from './stepRuns.ts';
 import { transition as lagTransition, type TreeLag } from './treeLag.ts';
 
@@ -25,6 +25,8 @@ export type ShellModel = {
   lag: TreeLag;
   /** consoleDifference, or the console missing from a rendered page. */
   consoleShown: string | null;
+  /** caretDifference, null while the console is not on the page. */
+  caretShown: string | null;
   sessionLine: string | null;
 };
 
@@ -34,19 +36,6 @@ let lag: TreeLag = { status: 'current' };
 let compiledName = '';
 /** Items the pane created in the console's working folder, until listed. */
 let paneMade: Path[] = [];
-
-const ENTER = 13;
-const BACKSPACE = 8;
-
-/** What the last action typed into the console, with Enter as 'enter': real keys count only while its input has focus. */
-function typingOf(state: State): Exclude<ShellEvent, { type: 'submitted' }> | 'enter' | null {
-  const action = state.lastAction;
-  if (!action || typeof action !== 'object' || !isConsoleFocused(state.document)) return null;
-  if ('TypeText' in action) return { type: 'typed', text: String(action.TypeText.text) };
-  if (!('PressKey' in action)) return null;
-  const { code } = action.PressKey;
-  return code === ENTER ? 'enter' : code === BACKSPACE ? { type: 'erased' } : null;
-}
 
 const itemsIn = (tree: FolderNode, path: Path): number => {
   const folder = nodeAt(tree, path);
@@ -129,7 +118,7 @@ export function followShell(state: State, before: Loaded, after: Loaded, compile
     compiledName = compiled;
     shell = transition(shell, { type: 'compiled' });
   }
-  const typing = typingOf(state);
+  const typing = lineEventOf(state.lastAction, state.document);
   if (typing !== null && typing !== 'enter') shell = transition(shell, typing);
   let ran: ShellRan | null = null;
   if (typing === 'enter') {
@@ -166,6 +155,7 @@ export function shellModel(doc: Document): ShellModel {
     watch: shell,
     lag,
     consoleShown: input ? consoleDifference(shell, { ...input, lines }) : missing,
+    caretShown: input && caretDifference(shell, input),
     sessionLine: sessionLineProblem(shell, compiledName, lines),
   };
 }

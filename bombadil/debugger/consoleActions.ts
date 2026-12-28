@@ -8,14 +8,15 @@
 // until it waits again or ends. Now and then they end the input (Ctrl+D),
 // rarely stop the program (Ctrl+C), press Enter together with Step forward,
 // Play or Compile, recompile or open another file while it waits (also with a
-// half-typed line), and type digits at the prompt after the end. Words would
-// be shell commands (2c), and Home, ArrowLeft, ArrowUp and Delete are never
-// pressed in the console (B12).
+// half-typed line), and type digits at the prompt after the end. A half-typed
+// line is now and then edited with ArrowLeft, ArrowRight, Delete, Backspace
+// or a digit at the caret, and entered from there (B12). Words would be shell
+// commands (2c).
 import { actions, weighted, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import { closedFolderClicks, setupActions, theme, toClick } from './debuggerActions.ts';
 import { sessionCell } from './debuggerExtractor.ts';
-import { consoleTargets, inConsole, typeLine } from './consoleFocus.ts';
+import { consoleTargets, enter, inConsole, lineKeys, typeLine } from './consoleFocus.ts';
 import { sendKey } from './consoleKeyDown.ts';
 import {
   compileThenInterrupt,
@@ -47,9 +48,6 @@ const isReadingFileOpen = (): boolean => {
   return editor.status === 'open' && (editor.name === SUM || editor.name === LIST);
 };
 
-const ENTER: ActionTemplate = { PressKey: { code: 13 } };
-const BACKSPACE: ActionTemplate = { PressKey: { code: 8 } };
-
 /** Whether the list program has been given its size yet: a line with more than blanks. */
 const hasSize = (watch: Extract<ConsoleWatch, { status: 'open' }>): boolean => watch.input.lines.some((line) => line.trim() !== '');
 
@@ -63,8 +61,7 @@ function lineFor(watch: Extract<ConsoleWatch, { status: 'open' }>): ActionGenera
   return weighted(lines.map(([weight, regexp]) => [weight, inConsole(() => [typeLine(regexp)])]));
 }
 
-const enter = inConsole(() => [ENTER]);
-const backspace = inConsole(() => [BACKSPACE]);
+const digit = inConsole(() => [typeLine('[1-9]')]);
 const endInput = actions(() => [sendKey('d')]);
 const interrupt = actions(() => [sendKey('c')]);
 const play = actions(() => stepTargets.current.play.map(toClick));
@@ -111,15 +108,17 @@ function startingActions(): ActionGenerator<ActionTemplate> {
 
 type Running = Extract<StepWatch, { status: 'ready' | 'waiting' }>;
 type Open = Extract<ConsoleWatch, { status: 'open' }>;
+type Closed = Extract<ConsoleWatch, { status: 'closed' }>;
 
-/** A half-typed line: mostly Enter, alone or with Step forward, Play or Compile; sometimes Ctrl+D (which keeps it), Ctrl+C or leaving it behind. */
-const draftActions = () =>
+/** A half-typed line, sometimes edited: mostly Enter, alone or with Step forward, Play or Compile; sometimes Ctrl+D (which keeps it), Ctrl+C or leaving it behind. */
+const draftActions = (typed: Open) =>
   weighted([
     [20, enter],
     [6, enterAndStepActions],
     [6, playThenEnterActions],
     [2, enterThenCompileAction],
-    [2, backspace],
+    ...lineKeys(typed, { backspace: 2, left: 6, right: 2, delete: 2 }),
+    [typed.caret < typed.draft.length ? 3 : 0, digit],
     [6, endInput],
     [2, interrupt],
     [1, forward],
@@ -162,29 +161,31 @@ function runningActions(watch: Running, typed: Open): ActionGenerator<ActionTemp
 
 /** A running session with an open console. */
 function sessionActions(watch: Running, typed: Open): ActionGenerator<ActionTemplate> {
-  if (typed.draft !== '') return draftActions();
+  if (typed.draft !== '') return draftActions(typed);
   const waits = watch.status === 'waiting' && watch.index === watch.steps.length - 1;
   return waits ? waitingActions(typed) : runningActions(watch, typed);
 }
 
 /**
- * A line half-typed at the prompt is sent or erased, or another file is
+ * A line half-typed at the prompt is sent, edited or erased, or another file is
  * opened, which keeps it, but Compile is not clicked: Compile resets the input only when it ends a
  * running session, and the console watch holds no draft without one. Ctrl+C
  * and Ctrl+D do nothing there, so the line stays.
  */
-const promptDraftActions = weighted([
-  [6, enter],
-  [1, backspace],
-  [1, endInput],
-  [1, interrupt],
-  [1, sumFile],
-  [1, listFile],
-]);
+const promptDraftActions = (typed: Closed) =>
+  weighted([
+    [6, enter],
+    ...lineKeys(typed, { backspace: 1, left: 3, right: 1, delete: 1 }),
+    [typed.caret < typed.draft.length ? 1 : 0, digit],
+    [1, endInput],
+    [1, interrupt],
+    [1, sumFile],
+    [1, listFile],
+  ]);
 
 /** After the end: digits at the prompt now and then, stepping back and forward, Ctrl+C or Ctrl+D (which do nothing), or another session. */
 function endedActions(typed: ConsoleWatch): ActionGenerator<ActionTemplate> {
-  if (typed.status === 'closed' && typed.draft !== '') return promptDraftActions;
+  if (typed.status === 'closed' && typed.draft !== '') return promptDraftActions(typed);
   return weighted([
     [consoleTargets.current.focused ? 8 : 3, inConsole(() => [typeLine('[0-9]{1,2}')])],
     [3, back],

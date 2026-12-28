@@ -1,7 +1,8 @@
 // Checks for the console at the prompt (2c.2) against shellWatch.ts: the
-// input, its mirror and the lines shown, and the gcc line a session prints.
+// input, its caret, its mirror and the lines shown, and the gcc line a session prints.
 // Pure, so it is unit tested in Node.
 import { parseSessionCommands, type DebuggerSnapshot } from './debuggerChecks.ts';
+import { caretProblem, type ShownInput } from './draftLine.ts';
 import type { Path } from './filesWatch.ts';
 import { promptOf } from './shellRun.ts';
 import type { ShellWatch } from './shellWatch.ts';
@@ -37,6 +38,22 @@ export function consoleDifference(watch: ShellWatch, shown: ShownConsole): strin
     case 'running':
     case 'stopping':
       return null;
+    default:
+      return watch satisfies never;
+  }
+}
+
+/** What is wrong with the console's caret and drawn cursor, or null; in a session only the drawn cursor is checked (B12). */
+export function caretDifference(watch: ShellWatch, shown: ShownInput): string | null {
+  switch (watch.status) {
+    case 'prompt':
+    case 'compiling': {
+      const prompt = promptOf(watch.cwd);
+      return caretProblem(shown, { value: prompt + watch.draft, caret: prompt.length + watch.caret });
+    }
+    case 'running':
+    case 'stopping':
+      return caretProblem(shown, null);
     default:
       return watch satisfies never;
   }

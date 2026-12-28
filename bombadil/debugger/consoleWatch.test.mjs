@@ -3,7 +3,7 @@
 // draft; without one it holds the prompt plus the draft.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { inputValueOf, NO_CONSOLE_SESSION, PROMPT, transition } from './consoleWatch.ts';
+import { inputCaretOf, inputValueOf, NO_CONSOLE_SESSION, PROMPT, transition } from './consoleWatch.ts';
 
 const show = (value) => (value === undefined ? 'undefined' : JSON.stringify(value));
 const deepFreeze = (value) => {
@@ -31,20 +31,24 @@ const expectSame = (state, event, why) => {
 };
 
 const NONE = { status: 'noSession' };
-const open = ({ requestId = 1, draft = '', lines = [], eof = false, echoed = [] } = {}) =>
-  ({ status: 'open', requestId, draft, input: { lines, eof }, echoed });
-const closed = (how, { requestId = 1, draft = '', lines = [], eof = false, echoed = [] } = {}) =>
-  ({ status: 'closed', how, requestId, draft, input: { lines, eof }, echoed });
+/** The caret is at the draft's end unless given. */
+const open = ({ requestId = 1, draft = '', caret = draft.length, lines = [], eof = false, echoed = [] } = {}) =>
+  ({ status: 'open', requestId, draft, caret, input: { lines, eof }, echoed });
+const closed = (how, { requestId = 1, draft = '', caret = draft.length, lines = [], eof = false, echoed = [] } = {}) =>
+  ({ status: 'closed', how, requestId, draft, caret, input: { lines, eof }, echoed });
 
 const started = (requestId) => ({ type: 'sessionStarted', requestId });
 const typed = (text) => ({ type: 'typed', text });
 const ERASED = { type: 'erased' };
+const DELETED = { type: 'deleted' };
+const MOVED_LEFT = { type: 'movedLeft' };
+const MOVED_RIGHT = { type: 'movedRight' };
 const SUBMITTED = { type: 'submitted' };
 const INPUT_ENDED = { type: 'inputEnded' };
 const INTERRUPTED = { type: 'interrupted' };
 const GONE = { type: 'sessionGone' };
 const finished = (requestId) => ({ type: 'finished', requestId });
-const ALL_BUT_STARTED = [typed('5'), ERASED, SUBMITTED, INPUT_ENDED, INTERRUPTED, GONE, finished(1)];
+const ALL_BUT_STARTED = [typed('5'), ERASED, DELETED, MOVED_LEFT, MOVED_RIGHT, SUBMITTED, INPUT_ENDED, INTERRUPTED, GONE, finished(1)];
 
 describe('PROMPT and NO_CONSOLE_SESSION', () => {
   it('are the measured prompt (with its trailing space) and the noSession state', () => {
@@ -97,6 +101,35 @@ describe('transition on typed and erased', () => {
     expectSame(open({ draft: '12' }), typed(''), 'nothing was typed');
     expectSame(open(), ERASED, 'Backspace with an empty draft: the prompt cannot be deleted either');
     expectSame(closed('finished'), ERASED, 'Backspace at an empty prompt');
+  });
+});
+
+describe('transition on keys in the middle of the draft (B12)', () => {
+  for (const [name, make] of [['open', open], ['closed', (o) => closed('finished', o)]]) {
+    it(`${name}: the caret moves, and text and keys act at it`, () => {
+      let s = make({ draft: '13', lines: ['7'], echoed: ['7'] });
+      for (const [event, draft, caret, why] of [
+        [MOVED_LEFT, '13', 1, 'ArrowLeft: 1▮3'],
+        [typed('2'), '123', 2, 'typed at the caret: 12▮3'],
+        [DELETED, '12', 2, 'Delete takes the 3: 12▮'],
+        [MOVED_LEFT, '12', 1, 'ArrowLeft: 1▮2'],
+        [ERASED, '2', 0, 'Backspace takes the 1: ▮2'],
+        [MOVED_RIGHT, '2', 1, 'ArrowRight: 2▮'],
+      ]) s = expectNext(s, event, make({ draft, caret, lines: ['7'], echoed: ['7'] }), why);
+      expectSame(s, MOVED_RIGHT, 'the caret is at the end');
+      expectSame(s, DELETED, 'nothing is after the caret');
+    });
+  }
+  it('Enter sends the whole line from anywhere, and the caret starts over', () => {
+    expectNext(open({ draft: '12', caret: 1 }), SUBMITTED, open({ lines: ['12'], echoed: ['12'] }), 'Enter with 1▮2');
+    expectNext(closed('stopped', { draft: '12', caret: 0 }), SUBMITTED, closed('stopped', { echoed: [`${PROMPT}12`] }), 'Enter with ▮12 at the prompt');
+  });
+  it('the caret starts over when the session ends or another starts', () => {
+    const middle = { draft: '12', caret: 1 };
+    expectNext(open(middle), INTERRUPTED, closed('stopped'), 'Ctrl+C drops the draft');
+    expectNext(open(middle), finished(1), closed('finished'), 'the end drops the draft');
+    expectNext(open(middle), started(2), open({ requestId: 2 }), 'a new session');
+    expectNext(open(middle), INPUT_ENDED, open({ ...middle, eof: true }), 'Ctrl+D keeps the draft and its caret');
   });
 });
 
@@ -165,6 +198,21 @@ describe('inputValueOf', () => {
     ]) {
       const actual = inputValueOf(deepFreeze(state));
       assert.equal(actual, expected, `inputValueOf(${show(state)}) should be ${show(expected)} because ${why}; got ${show(actual)}`);
+    }
+  });
+});
+
+describe('inputCaretOf', () => {
+  it('is the caret in the whole input, prompt included', () => {
+    for (const [state, expected, why] of [
+      [NONE, PROMPT.length, 'no session: after the prompt'],
+      [open(), 0, 'an empty input'],
+      [open({ draft: '123', caret: 1 }), 1, 'in the draft'],
+      [closed('finished'), PROMPT.length, 'after the prompt'],
+      [closed('stopped', { draft: '98', caret: 1 }), PROMPT.length + 1, 'in the draft after the prompt'],
+    ]) {
+      const actual = inputCaretOf(deepFreeze(state));
+      assert.equal(actual, expected, `inputCaretOf(${show(state)}) should be ${expected} because ${why}; got ${show(actual)}`);
     }
   });
 });
