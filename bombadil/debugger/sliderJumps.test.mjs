@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { jumpFromKey, jumpsFromPointer, SLIDER_KEY_CODES as KEY } from './sliderJumps.ts';
+import { jumpFromKey, jumpsFromMove, jumpsFromPointer, pressOnStep, SLIDER_KEY_CODES as KEY } from './sliderJumps.ts';
 
 // The slider as measured on the page at 1280x800, with 30 steps loaded.
 const BOX = { left: 517.546875, width: 672.453125 };
@@ -39,5 +39,30 @@ describe('jumpFromKey', () => {
   });
   it('is null for a key the slider ignores', () => {
     for (const code of [8, 13, 32, 41, 65]) assert.equal(jumpFromKey(code, 5, 29), null, `key ${code}`);
+  });
+});
+
+describe('pressOnStep', () => {
+  it('lands on that step alone, also on the narrow slider of a phone', () => {
+    for (const box of [BOX, { left: 24, width: 270 }]) {
+      for (const latest of [1, 2, 29, 30, 89]) {
+        for (const step of [0, 1, Math.round(latest / 2), latest]) {
+          assert.deepEqual(jumpsFromMove(pressOnStep(step, latest), latest, latest, box), [step], `step ${step} of ${latest} on a slider ${box.width}px wide`);
+        }
+      }
+    }
+  });
+});
+
+describe('jumpsFromMove', () => {
+  it('is where a press at that fraction, or that key, lands', () => {
+    for (const [move, value, expected, why] of [
+      [{ click: 0.1 }, 29, [3], 'a press goes by the rail, not by the step shown'],
+      [{ click: 0.5 }, 29, [14, 15], 'halfway between two steps'],
+      [{ key: KEY.home }, 29, [0], 'Home'],
+      [{ key: KEY.pageDown }, 29, [19], 'Page Down moves from the step shown'],
+      [{ key: KEY.end }, 29, [29], 'End at the last step'],
+      [{ key: 65 }, 29, [29], 'a key the slider ignores'],
+    ]) assert.deepEqual(jumpsFromMove(move, value, 29, BOX), expected, `${JSON.stringify(move)} at ${value} of 29: ${why}`);
   });
 });

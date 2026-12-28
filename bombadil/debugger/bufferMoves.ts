@@ -40,7 +40,7 @@ const KEY_NAMES: Record<number, string> = {
 };
 
 /** A pointer press (and moves) on the slider and its release, as MUI listens for them. */
-function pointer(doc: Document, from: number, to: number): void {
+export function pointer(doc: Document, from: number, to: number): void {
   const slider = doc.querySelector(SLIDER);
   if (!slider) return;
   const box = slider.getBoundingClientRect();
@@ -52,7 +52,8 @@ function pointer(doc: Document, from: number, to: number): void {
   doc.dispatchEvent(new MouseEvent('mouseup', { ...at(to), button: 0 }));
 }
 
-function pressKey(doc: Document, code: number): void {
+/** A key press on the slider, which takes focus first. */
+export function pressKey(doc: Document, code: number): void {
   const input = doc.querySelector<HTMLElement>(SLIDER_INPUT);
   input?.focus();
   input?.dispatchEvent(new KeyboardEvent('keydown', { key: KEY_NAMES[code], bubbles: true, cancelable: true }));

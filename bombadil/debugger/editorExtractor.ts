@@ -19,6 +19,7 @@ export const CUSTOM_ACTIONS = {
   undo: 'undoEdit',
   stepThenCompile: 'stepThenCompile',
   stepThenPlay: 'stepThenPlay',
+  stepThenSlide: 'stepThenSlide',
   playThenCompile: 'playThenCompile',
   playThenMove: 'playThenMove',
   sendKey: 'sendKey',

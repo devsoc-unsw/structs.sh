@@ -242,10 +242,8 @@ describe('observe jumps in ready and finished (rule 8)', () => {
       [finished(HELLO, HELLO_LINES, 1), { jumpTo: [0] }, ended(HELLO_LINES, 1), BROKEN, 'the slider did not move after the end'],
     ]);
   });
-  it('is ignored while a single step is fetched (B10: never generated)', () => {
+  it('is ignored while a step is fetched with Play waiting (never generated; fetchWatch.test.mjs has a plain fetch)', () => {
     table([
-      [fetching(COUNTER, L3, 2), { jumpTo: [0] }, busy(L3), SAME, 'still fetching'],
-      [fetching(COUNTER, L3, 2), { jumpTo: [0] }, view(L4, 3), ready(COUNTER, L4, 3), 'the step arrived'],
       [fetchingThenPlay(COUNTER, L3, 2), { jumpTo: [0] }, busy(L3), SAME, 'still fetching before Play'],
     ]);
   });

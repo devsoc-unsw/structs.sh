@@ -306,9 +306,10 @@ both before fuzzing deeper debugger workflows.
       end or above it, and the arrow, Page and Home/End keys while its input
       has focus) and the step buttons, also after the end, and now and then
       `Play` and `Compile` in one go (`playThenCompile`)
-      (`bombadil/debugger/timelineActions.ts`, `sliderActions.ts`). While a
-      single step is fetched it only waits, so the slider never moves during a
-      fetch (B10).
+      (`bombadil/debugger/timelineActions.ts`, `sliderActions.ts`). `Step
+      forward` and a slider move in one go (`stepThenSlide`) check that the page
+      stays on the step chosen (B10); otherwise it only waits while a single
+      step is fetched.
     - A buffer keeps the page busy for its 60-110ms: Bombadil captures a state
       only once the page stops repainting, and timers and real input wait
       until the buffer is over. So `playThenMove` (`bufferMoves.ts`) clicks

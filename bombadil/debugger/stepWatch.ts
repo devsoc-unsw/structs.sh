@@ -6,6 +6,7 @@
 // A program reading console input may wait at a step (2b.3, inputWatch.ts).
 // Contradictions end in `broken`, which steppingConsistent forbids.
 import { earlyStopOf, fetchedThenPlay, inBuffer, jumped, playFrom } from './bufferWatch.ts';
+import { fetched, movingStatus, withSliderInFetch } from './fetchWatch.ts';
 import { forwardWhileWaiting, interrupted, playThenInput, playWhileWaiting } from './inputWatch.ts';
 import {
   broken,
@@ -22,6 +23,7 @@ import {
   type StepPage,
   type StepSession,
   type StepWatch,
+  type WatchedAction,
 } from './stepTimeline.ts';
 
 export {
@@ -41,62 +43,7 @@ export const NO_SESSION: StepWatch = { status: 'noSession' };
 const describeButtons = (page: Pick<StepPage, 'backDisabled' | 'forwardDisabled'>): string =>
   `back ${page.backDisabled ? 'disabled' : 'enabled'} and forward ${page.forwardDisabled ? 'disabled' : 'enabled'}`;
 
-/** What Step forward at the latest step led to: a new step, still fetching, the end, or nothing for a program that may wait for input. */
-function fetched(state: Plain, page: StepPage, mayWait: boolean): Live | Broken {
-  const latest = latestOf(state);
-  const { requestId, program } = state;
-  if (page.max === latest + 1) {
-    const { line } = page;
-    if (line !== 'hidden' && !isLineOf(line, program.lineCount)) {
-      return broken(requestId, `expected step ${latest + 1} on a line from 1 to ${program.lineCount}, shown line ${line}`);
-    }
-    const step: Step = { line: line === 'hidden' ? null : line, variables: page.variables };
-    return { status: 'ready', requestId, program, steps: [...state.steps, step], index: latest + 1 };
-  }
-  if (page.max !== latest) {
-    return broken(requestId, `expected ${latest} or ${latest + 1} as the last step after Step forward, shown ${page.max}`);
-  }
-  if (!page.active) return withStatus(state, 'finished');
-  if (page.forwardDisabled) return withStatus(state, 'fetching');
-  if (mayWait) return withStatus(state, 'waiting');
-  return broken(
-    requestId,
-    `expected a new step, the end or a fetch after Step forward at step ${latest} of ${program.name}, shown nothing new with forward enabled: the step did nothing`,
-  );
-}
-
-/**
- * The page adds a fetched step, then moves to it: for a moment it still shows
- * the step before, with both buttons disabled and the new step's variables.
- * With no step before, the slider shows index 0 but no line yet. Returns the
- * fetching status this is, or null.
- */
-function movingStatus(state: Live, action: StepAction, page: StepPage): 'fetching' | 'fetchingThenPlay' | null {
-  const latest = latestOf(state);
-  const atLatest = state.index === latest;
-  // Step forward fetches from ready; with input in the same tick also from waiting.
-  const fetches =
-    atLatest &&
-    ((state.status === 'ready' && (action === 'forward' || action === 'inputAndForward')) ||
-      (state.status === 'waiting' && action === 'inputAndForward'));
-  const status =
-    state.status === 'fetching' || fetches
-      ? 'fetching'
-      : state.status === 'fetchingThenPlay' || (atLatest && state.status === 'ready' && action === 'stepThenPlay')
-        ? 'fetchingThenPlay'
-        : null;
-  if (status === null || page.max !== latest + 1 || page.buffering) return null;
-  const lineBefore = latest === -1 ? null : state.steps[latest].line;
-  // The latest step's line may not have been seen yet: then any line of the program will do.
-  const isLineBefore =
-    latest >= 0 && lineBefore === null && page.line !== 'hidden'
-      ? isLineOf(page.line, state.program.lineCount)
-      : page.line === 'hidden' || page.line === lineBefore;
-  const shownBefore = (latest === -1 ? page.index <= 0 : page.index === latest) && isLineBefore;
-  return shownBefore && page.active && page.backDisabled && page.forwardDisabled ? status : null;
-}
-
-function fromReady(state: Plain, action: StepAction, page: StepPage, mayWait: boolean): Live | Broken {
+function fromReady(state: Plain, action: WatchedAction, page: StepPage, mayWait: boolean): Live | Broken {
   if (typeof action === 'object') return jumped(state, action.jumpTo, page);
   const atLatest = state.index === latestOf(state);
   switch (action) {
@@ -121,7 +68,7 @@ function fromReady(state: Plain, action: StepAction, page: StepPage, mayWait: bo
 }
 
 /** The program waits for input: moves as in ready, but at the latest step Step forward and Play find nothing new until input comes. */
-function fromWaiting(state: Extract<Plain, { status: 'waiting' }>, action: StepAction, page: StepPage, mayWait: boolean): Live | Broken {
+function fromWaiting(state: Extract<Plain, { status: 'waiting' }>, action: WatchedAction, page: StepPage, mayWait: boolean): Live | Broken {
   if (typeof action === 'object') return jumped(state, action.jumpTo, page);
   const atLatest = state.index === latestOf(state);
   switch (action) {
@@ -150,16 +97,17 @@ function fromWaiting(state: Extract<Plain, { status: 'waiting' }>, action: StepA
 }
 
 /** After the end (finished or stopped): Play is disabled, so stepThenPlay and inputAndForward are only Step forward there, and Ctrl+C does nothing. */
-function fromEnded(state: Plain, action: StepAction, page: StepPage): Live | Broken {
+function fromEnded(state: Plain, action: WatchedAction, page: StepPage): Live | Broken {
   if (typeof action === 'object') return jumped(state, action.jumpTo, page);
   return moved(state, action === 'stepThenPlay' || action === 'inputAndForward' ? 'forward' : action);
 }
 
 /**
- * Play, stepThenPlay and slider jumps during a single fetch are treated as
- * nothing else happening (never generated); Ctrl+C there ends the session.
+ * Play and stepThenPlay during a single fetch, and slider jumps with Play
+ * waiting for it, are treated as nothing else happening (never generated);
+ * Ctrl+C there ends the session. withSliderInFetch has taken other jumps.
  */
-function advance(state: Live, action: StepAction, page: StepPage, mayWait: boolean): Live | Broken {
+function advance(state: Live, action: WatchedAction, page: StepPage, mayWait: boolean): Live | Broken {
   switch (state.status) {
     case 'ready':
       return fromReady(state, action, page, mayWait);
@@ -205,8 +153,8 @@ function expectedButtons(state: Live, page: StepPage): { backDisabled: boolean; 
     case 'waiting':
     case 'finished':
     case 'stopped':
-      // Both are disabled for a moment after a step or the end arrives (stepControlsRecover bounds it).
-      if (page.backDisabled && page.forwardDisabled && state.index === latest) return null;
+      // Both are disabled for a moment after a step or the end arrives, also below the latest step if the slider moved (stepControlsRecover bounds it).
+      if (page.backDisabled && page.forwardDisabled && (state.index >= 0 || latest === -1)) return null;
       return { backDisabled: state.index <= 0, forwardDisabled: isEnded(state) && state.index === latest };
     default:
       return state satisfies never;
@@ -277,9 +225,10 @@ export function observe(state: StepWatch, session: StepSession, action: StepActi
   if (session === null) return state.status === 'noSession' ? state : NO_SESSION;
   if (state.status === 'noSession' || state.requestId !== session.requestId) return started(session, page);
   if (state.status === 'broken') return state;
-  const moving = movingStatus(state, action, page);
-  if (moving !== null) return withStatus(state, moving);
-  const advanced = advance(state, action, page, session.mayWait);
+  const { state: from, action: watched } = withSliderInFetch(state, action, page);
+  const moving = movingStatus(from, watched, page);
+  if (moving !== null) return withStatus(from, moving);
+  const advanced = advance(from, watched, page, session.mayWait);
   if (advanced.status === 'broken') return advanced;
   const next = withShownLine(advanced, page);
   if (next.status === 'broken') return next;

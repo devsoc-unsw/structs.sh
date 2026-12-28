@@ -67,11 +67,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `Configuration.tsx` lists `latestProgramState.variables` rather than the current step's.
   - **Temporary gate:** `withVariables` in `bombadil/debugger/stepWatch.ts` compares the variable list only at the latest step. Remove that gate when fixing B9, so every step's list is compared with the one first seen.
 
-- **B10. A step that arrives after the slider moved lands on the wrong step.**
+- **B10. A step that arrives after the slider moved lands on the wrong step.** (Fixed in #303.)
   - **Found by:** `2b.1` probes on `/debugger`; in `2b.2` a temporary `stepThenSlide` action (`Step forward`, then `Home` on the slider in the same tick) made `steppingConsistent` fail within 42s of a live `debugger-timeline` run (`expected step 30 of 30, shown step 1 of 30`).
   - **Repro:** Click `Step forward` at the latest step and move the timeline slider to step 1 before the new step arrives (it takes 4-20ms). The page ends on step 2: neither the step chosen nor the new one.
   - **Root cause:** `fetchNextStep` in `Controls.tsx` calls `stepForward()` once the step arrives, which moves on from wherever the index is by then instead of jumping to the new step.
-  - **Temporary gate:** `timelineActions.ts` only waits while a single step is fetched (`fetching` and `fetchingThenPlay`), so the slider never moves during a fetch, and `stepWatch.ts` ignores a jump in those states. When fixing B10, add a `stepThenSlide` custom action (click `Step forward`, then press `Home` on the slider's input in the same tick) to `timelineActions.ts`, and teach `stepWatch.ts` that a jump during a fetch ends on the step jumped to once the new step has arrived.
+  - **Fix:** the page moves on to the new step only if it still shows the step the fetch started from; otherwise it stays on the step chosen, with the new one loaded. The `stepThenSlide` action in `timelineActions.ts` clicks `Step forward` and moves the slider in the same tick, and `fetchWatch.ts` checks where the page ends. While a step is fetched the spec still only waits: a real slider move could come before or after the step, and land elsewhere.
 
 - **B11. After `Play` on a fresh session the slider says step 0 while no step is shown.** (Minor.)
   - **Found by:** `2b.2` probes on `/debugger`.

@@ -46,7 +46,8 @@ export type StepPage = {
  * halfway between steps). `input`: a line or the end of input reached the
  * program. `interrupt`: Ctrl+C, also with Step forward in the same tick.
  * `inputAndForward`: input and Step forward in one tick, either order.
- * `playThenInput`: input sent just after Play.
+ * `playThenInput`: input sent just after Play. `stepThenJumpTo`: Step forward,
+ * then a slider jump in the same tick, to one of these indexes.
  */
 export type StepAction =
   | 'forward'
@@ -58,7 +59,11 @@ export type StepAction =
   | 'inputAndForward'
   | 'playThenInput'
   | 'other'
-  | { jumpTo: readonly number[] };
+  | { jumpTo: readonly number[] }
+  | { stepThenJumpTo: readonly number[] };
+
+/** The actions left once fetchWatch.ts's withSliderInFetch has split `stepThenJumpTo`. */
+export type WatchedAction = Exclude<StepAction, { stepThenJumpTo: readonly number[] }>;
 
 /**
  * The session the page is in, from compileWatch: null unless its compile has

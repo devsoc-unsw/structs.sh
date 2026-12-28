@@ -9,7 +9,7 @@ import { extract, type Action, type State } from '@antithesishq/bombadil/browser
 import { consoleAfterStep, consoleBeforeStep, type ConsoleModel } from './consoleExtractor.ts';
 import { compiledSession, DEBUGGER_SELECTORS, readDebugger } from './debuggerExtractor.ts';
 import { CUSTOM_ACTIONS, customActionOf, SLIDER_INPUT, textHash } from './editorExtractor.ts';
-import { jumpFromKey, jumpsFromPointer } from './sliderJumps.ts';
+import { jumpFromKey, jumpsFromMove, jumpsFromPointer, type SliderMove } from './sliderJumps.ts';
 import { NO_SESSION, observe, type StepAction, type StepPage, type StepSession, type StepWatch } from './stepWatch.ts';
 
 /** The step buttons' icons; the buttons have no label. */
@@ -58,6 +58,12 @@ function clickActionOf(point: { x: number; y: number }, doc: Document, max: numb
   return hit?.closest(SLIDER) ? pointerJump(point.x, doc, max) : 'other';
 }
 
+/** stepThenSlide: the slider moved before the new step came, so from and among the steps up to `latest`, the one shown then. */
+function stepThenSlideOf(move: SliderMove, doc: Document, latest: number): StepAction {
+  const box = doc.querySelector(SLIDER)?.getBoundingClientRect();
+  return box ? { stepThenJumpTo: jumpsFromMove(move, latest, latest, box) } : 'forward';
+}
+
 /** The last action, as far as the timeline goes. `shownBefore` is the slider value before it, which keys move from. */
 export function stepActionOf(action: Action | null, doc: Document, max: number, shownBefore: number): StepAction {
   if (!action || typeof action !== 'object') return 'other';
@@ -70,7 +76,9 @@ export function stepActionOf(action: Action | null, doc: Document, max: number, 
     const jump = jumpFromKey(action.PressKey.code, shownBefore, max);
     return jump === null ? 'other' : { jumpTo: [jump] };
   }
-  return customActionOf(action)?.name === CUSTOM_ACTIONS.stepThenPlay ? 'stepThenPlay' : 'other';
+  const custom = customActionOf(action);
+  if (custom?.name === CUSTOM_ACTIONS.stepThenSlide) return stepThenSlideOf(custom.args[0] as SliderMove, doc, shownBefore);
+  return custom?.name === CUSTOM_ACTIONS.stepThenPlay ? 'stepThenPlay' : 'other';
 }
 
 /**

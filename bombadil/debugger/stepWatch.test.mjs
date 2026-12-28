@@ -145,6 +145,7 @@ describe('observe while the buttons catch up', () => {
       [ready(COUNTER, L4, 3), view(L4, 3), SAME, 'caught up'],
       [fetching(HELLO, HELLO_LINES, 1), { ...ended(HELLO_LINES), ...off }, finished(HELLO, HELLO_LINES, 1), 'the end shows before back is enabled again'],
       [finished(HELLO, HELLO_LINES, 1), ended(HELLO_LINES), SAME, 'caught up after the end'],
+      [finished(HELLO, HELLO_LINES, 0), { ...ended(HELLO_LINES, 0), ...off }, SAME, 'the end came while the slider was at step 0 (B10)'],
     ]) expectObserve(state, 'other', page, expected, `${why} (stepControlsRecover limits how long)`);
   });
 });
@@ -223,7 +224,7 @@ describe('observe breaks the model', () => {
     [finished(HELLO, HELLO_LINES, 1), 'back', { ...ended(HELLO_LINES, 0), backDisabled: false, forwardDisabled: true }, 'wrong buttons that are not both disabled'],
     [fetching(COUNTER, L3, 2), 'other', { ...view(L4, 3), active: false, forwardDisabled: true }, 'a new step and the end arrived together'],
     [finished(HELLO, HELLO_LINES, 1), 'other', { ...ended(HELLO_LINES), forwardDisabled: false }, 'forward enabled at the latest step after the end'],
-    [finished(HELLO, HELLO_LINES, 0), 'other', { ...ended(HELLO_LINES, 0), forwardDisabled: true }, 'forward disabled below the latest step after the end'],
+    [finished(COUNTER, COUNTER_LINES, 3), 'other', { ...ended(COUNTER_LINES, 3), forwardDisabled: true }, 'only forward disabled below the latest step after the end'],
     [finished(HELLO, HELLO_LINES, 0), 'other', { ...ended(HELLO_LINES, 0), backDisabled: false }, 'back enabled at index 0 after the end'],
     // a step that does nothing
     [ready(HELLO, HELLO_LINES, 1), 'forward', view(HELLO_LINES, 1), 'hello.c reads no input'],

@@ -85,10 +85,13 @@ const Controls = ({ showConsole }: { showConsole: () => void }) => {
   );
 
   const fetchNextStep = async () => {
+    const indexShown = () => useFrontendStateStore.getState().currentIndex;
+    const requestedFrom = indexShown();
     setStage('fetchingStep');
     const gotState = await requestNextStep();
     setStage(afterStepFetched);
-    if (gotState) stepForward();
+    // The slider may have moved while the step was on its way: then stay on the step chosen.
+    if (gotState && indexShown() === requestedFrom) stepForward();
   };
 
   useEffect(() => {

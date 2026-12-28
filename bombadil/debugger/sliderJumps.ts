@@ -53,3 +53,15 @@ export function jumpFromKey(code: number, value: number, max: number): number | 
       return null;
   }
 }
+
+/** A slider move made inside the page: a press at a fraction of the rail, or a key code. */
+export type SliderMove = { click: number } | { key: number };
+
+/** A press on the middle of `step`, so no neighbour is as near (unless steps are 2px apart). */
+export const pressOnStep = (step: number, latest: number): SliderMove => ({ click: step / latest });
+
+/** The steps a move made at step `value` of `max` may land on. A key the slider ignores leaves it there. */
+export function jumpsFromMove(move: SliderMove, value: number, max: number, box: SliderBox): number[] {
+  if ('click' in move) return jumpsFromPointer(box.left + box.width * move.click, box, max);
+  return [jumpFromKey(move.key, value, max) ?? value];
+}

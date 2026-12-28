@@ -16,8 +16,8 @@ import {
   type Buffering,
   type Live,
   type Plain,
-  type StepAction,
   type StepPage,
+  type WatchedAction,
 } from './stepTimeline.ts';
 
 /** The index the page moved to, if it is one of `allowed`, else the state's own. */
@@ -27,7 +27,7 @@ function settledIndex(state: Live, allowed: readonly number[], page: StepPage): 
 }
 
 /** Forward and back during a buffer. At the latest step known, forward worked only if a step had arrived by then. */
-function movedInBuffer(state: Buffering, action: StepAction, page: StepPage): Buffering {
+function movedInBuffer(state: Buffering, action: WatchedAction, page: StepPage): Buffering {
   if (action === 'back' || (action === 'forward' && state.index < latestOf(state))) return moved(state, action);
   if (action === 'forward' && page.max > state.index) {
     return withIndex(state, settledIndex(state, [state.index + 1], page));
@@ -52,7 +52,7 @@ export type EarlyStop = 'waiting' | 'broken' | 'ready';
 export const earlyStopOf = (mayWait: boolean): EarlyStop => (mayWait ? 'waiting' : 'broken');
 
 /** One moment of a buffer: the steps loaded so far and whether it is over, and how. */
-export function inBuffer(state: Buffering, action: StepAction, page: StepPage, early: EarlyStop): Live | Broken {
+export function inBuffer(state: Buffering, action: WatchedAction, page: StepPage, early: EarlyStop): Live | Broken {
   const { requestId, program, from } = state;
   const latest = latestOf(state);
   if (page.max < latest) return broken(requestId, `expected the last step to stay at ${latest} or more in a buffer, shown ${page.max}`);

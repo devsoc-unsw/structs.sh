@@ -1,78 +1,19 @@
 // @vitest-environment jsdom
 import '@/test/setup';
+import { DebuggerAnsweringStepsOnCue } from '@/test/DebuggerAnsweringStepsOnCue';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useDebuggerStore } from '@/Services/debugger/debuggerStore';
 import { useCompilerStatusStore } from '@/Services/debugger/compilerStatusStore';
-import type { Debugger, DebuggerEvents, SourceFile } from '@/Services/debugger/types';
 import { useFrontendStateStore } from '@/visualiser-debugger/Store/frontendStateStore';
 import { useGlobalStore } from '@/visualiser-debugger/Store/globalStateStore';
 import { useToastStateStore } from '@/visualiser-debugger/Store/toastStateStore';
 import { useUserFsStateStore } from '@/visualiser-debugger/Store/userFsStateStore';
 import { onboardingStore } from '@/visualiser-debugger/Store/onboardingStore';
-import type { ProgramState } from '@/visualiser-debugger/Types/programState';
 import Controls from './Controls';
 
 const BUFFER = 30;
 const FIXTURE_FILE_PATH = 'root/2521_Tut02/linked_list_delete.c';
-
-class DebuggerAnsweringStepsOnCue implements Debugger {
-  events: DebuggerEvents | null = null;
-
-  stepCalls = 0;
-
-  startedFiles: SourceFile[] = [];
-
-  private unanswered: ((gotState: boolean) => void)[] = [];
-
-  private line = 1;
-
-  setEvents(events: DebuggerEvents) {
-    this.events = events;
-  }
-
-  start(file: SourceFile) {
-    this.startedFiles.push(file);
-  }
-
-  step() {
-    this.stepCalls += 1;
-    return new Promise<boolean>((resolve) => {
-      this.unanswered.push(resolve);
-    });
-  }
-
-  get unansweredSteps() {
-    return this.unanswered.length;
-  }
-
-  emitState() {
-    if (!this.events) throw new Error('test setup: Controls never gave the debugger its events');
-    const location = {
-      fileName: 'main.c',
-      lineText: '',
-      lineNumber: this.line++,
-      function: 'main',
-    };
-    const state: ProgramState = { location, variables: {}, heap: {} };
-    this.events.state(state);
-  }
-
-  answerOldestStep(withState: boolean) {
-    const resolve = this.unanswered.shift();
-    if (!resolve) throw new Error('test setup: no step request is waiting for an answer');
-    if (withState) this.emitState();
-    resolve(withState);
-  }
-
-  sendStdin() {}
-
-  sendEOF() {}
-
-  interrupt() {}
-
-  close() {}
-}
 
 const storesControlsTouches = [
   useFrontendStateStore,
@@ -372,6 +313,62 @@ describe('play while one step is being fetched', () => {
     expect(fake.stepCalls, `${where}: step() calls`).toBe(1);
     expect(playButtonShows(), `${where}: the Play button shows`).toBe('play icon');
     expect(stepButtonsDisabled(), `${where}: disabled?`).toEqual(BOTH_ENABLED);
+  });
+});
+
+describe('moving the slider while one step is being fetched', () => {
+  const moveSliderTo = (value: number) =>
+    act(() => {
+      fireEvent.change(slider(), { target: { value } });
+    });
+
+  test.each([
+    { to: [1], lands: 1, why: 'the view stays on the step chosen' },
+    { to: [0], lands: 0, why: 'the first step works like any other' },
+    { to: [1, 3], lands: 3, why: 'the last step chosen counts' },
+    { to: [1, 4], lands: 5, why: 'back on the step it left from, the new step is shown' },
+  ])(
+    'at state 4 of 5, slider moved to $to: it lands on $lands, as $why',
+    async ({ to, lands, why }) => {
+      renderInSessionAt(4, 5);
+      await click(stepForwardButton());
+      to.forEach(moveSliderTo);
+      const where = `step forward at state 4 of 5, then the slider moved to ${to.join(', then ')}`;
+      const chosen = to[to.length - 1];
+      expect(timelinePosition(), `${where}, unanswered`).toBe(at(chosen, 5));
+      expect(stepButtonsDisabled(), `${where}, unanswered: disabled?`).toEqual(BOTH_DISABLED);
+      await waitThenAnswerStep(true, 'the step forward request');
+      expect(timelinePosition(), `${where}, answered with a state: ${why}`).toBe(at(lands, 6));
+      expect(fake.stepCalls, `${where}: step() calls`).toBe(1);
+      expect(stepButtonsDisabled(), `${where}, answered: disabled?`).toEqual({
+        back: lands === 0,
+        forward: false,
+      });
+    }
+  );
+
+  test('when the debugger answers with no state, the view stays on the step chosen', async () => {
+    renderInSessionAt(4, 5);
+    await click(stepForwardButton());
+    moveSliderTo(1);
+    await waitThenAnswerStep(false, 'the step forward request');
+    const where = 'step forward at state 4 of 5, slider moved to 1, answered with no state';
+    expect(timelinePosition(), where).toBe(at(1, 5));
+  });
+
+  test('with Play pressed too, the view stays on the step chosen and the buffer runs', async () => {
+    renderInSessionAt(4, 5);
+    await click(stepForwardButton());
+    await click(playButtonShowingIconOrSpinner());
+    moveSliderTo(1);
+    await waitThenAnswerStep(true, 'the step forward request');
+    await flushPromisesAndEffects();
+    const where = 'step forward at state 4 of 5, then Play, slider moved to 1, step answered';
+    expect(timelinePosition(), `${where}: the view`).toBe(at(1, 6));
+    expect(playButtonShows(), `${where}: the Play button shows`).toBe('spinner');
+    await answerBufferSteps(0, BUFFER);
+    await flushPromisesAndEffects();
+    expect(timelinePosition(), `${where}, buffer finished`).toBe(at(1, 6 + BUFFER));
   });
 });
 

@@ -12,8 +12,8 @@
 // or so runs an unedited known program instead. Kinds of moves not yet made
 // in the run are favoured (`untried`), so a run seldom leaves one out. While
 // a step is on its way or a check is still open (drawingExtractor.ts,
-// waitFor) they only wait, at most 6s, so no fast move loses a comparison
-// (B10). Configure stays selected and its sections open (B30, B31).
+// waitFor) they only wait, at most 6s, so no fast move loses a comparison.
+// Configure stays selected and its sections open (B30, B31).
 import { actions, extract, weighted, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
