@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { jumpFromKey, jumpsFromMove, jumpsFromPointer, pressOnStep, SLIDER_KEY_CODES as KEY } from './sliderJumps.ts';
+import { insideRail, jumpFromKey, jumpsFromMove, jumpsFromPointer, pressOnStep, SLIDER_KEY_CODES as KEY } from './sliderJumps.ts';
 
 // The slider as measured on the page at 1280x800, with 30 steps loaded.
 const BOX = { left: 517.546875, width: 672.453125 };
@@ -49,6 +49,37 @@ describe('pressOnStep', () => {
         for (const step of [0, 1, Math.round(latest / 2), latest]) {
           assert.deepEqual(jumpsFromMove(pressOnStep(step, latest), latest, latest, box), [step], `step ${step} of ${latest} on a slider ${box.width}px wide`);
         }
+      }
+    }
+  });
+});
+
+describe('insideRail', () => {
+  // The slider as measured on a desktop and on a phone. The thumb's centre is on either end at the first and last step.
+  const boxes = [BOX, { left: 24, width: 265.59375 }];
+  const pressesAt = (x, box, expected, why) => {
+    const actual = insideRail(x, box);
+    assert.ok(Math.abs(actual - expected) < 1e-6, `x ${x} on a slider from ${box.left}, ${box.width}px wide: expected a press at ${expected} (${why}), got ${actual}`);
+  };
+
+  it('is 1px inside when the thumb is at either end', () => {
+    for (const box of boxes) {
+      pressesAt(at(0, box), box, box.left + 1, 'first step, 1px inside the left end');
+      pressesAt(at(1, box), box, box.left + box.width - 1, 'last step, 1px inside the right end');
+    }
+  });
+  it('is 1px inside the nearest end from beyond it, or from less than 1px inside', () => {
+    for (const box of boxes) {
+      for (const past of [60, 0.5, -0.5]) {
+        pressesAt(at(0, box) - past, box, box.left + 1, `${past}px past the left end`);
+        pressesAt(at(1, box) + past, box, box.left + box.width - 1, `${past}px past the right end`);
+      }
+    }
+  });
+  it('is the same point when it is at least 1px inside both ends', () => {
+    for (const box of boxes) {
+      for (const x of [box.left + 1, box.left + 1.5, at(0.33, box), at(0.5, box), box.left + box.width - 1.5, box.left + box.width - 1]) {
+        pressesAt(x, box, x, 'already inside, so unchanged');
       }
     }
   });

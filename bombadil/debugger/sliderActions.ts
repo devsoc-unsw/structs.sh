@@ -4,7 +4,7 @@
 // should land (sliderJumps.ts).
 import { actions, extract, getFingerprint, type ActionTemplate, type Fingerprint } from '@antithesishq/bombadil/browser';
 import { SLIDER_INPUT } from './editorExtractor.ts';
-import { SLIDER_KEY_CODES } from './sliderJumps.ts';
+import { insideRail, SLIDER_KEY_CODES } from './sliderJumps.ts';
 import { isSliderFocused, SLIDER } from './stepExtractor.ts';
 
 type SliderGeometry =
@@ -82,7 +82,7 @@ export const sliderDrags = actions((): ActionTemplate[] => {
     { x: Math.min(g.right + OUTSIDE_PX, g.viewportWidth - 1), y: g.y },
     { x: at(0.5), y: g.y - OUTSIDE_PX },
   ];
-  const starts = [g.thumbX, ...DRAG_STARTS.map(at)];
+  const starts = [insideRail(g.thumbX, { left: g.left, width: g.right - g.left }), ...DRAG_STARTS.map(at)];
   return starts.flatMap((x) =>
     ends.map((to): ActionTemplate => ({ MouseDrag: { from: { x, y: g.y }, to, steps: 3, delayMillis: 10 } })),
   );

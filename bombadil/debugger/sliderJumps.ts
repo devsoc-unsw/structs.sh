@@ -22,6 +22,13 @@ const HALFWAY_SLACK_PX = 1;
 
 const clamp = (value: number, max: number): number => Math.min(max, Math.max(0, value));
 
+/**
+ * Where to press for a drag from `x`: `x`, kept at least a pixel inside both ends.
+ * A press on the right edge hits only while the thumb is there, and the thumb may
+ * have just moved away; a press inside hits either way.
+ */
+export const insideRail = (x: number, box: SliderBox): number => Math.min(box.left + box.width - 1, Math.max(box.left + 1, x));
+
 /** The steps a pointer pressed or released at `x` may land on: the nearest, and its neighbour near halfway. */
 export function jumpsFromPointer(x: number, box: SliderBox, max: number): number[] {
   if (max <= 0 || box.width <= 0) return [0];
