@@ -120,6 +120,9 @@ export const compilerReporting = () => {
   return { compiler, report: (status: CompilerStatus) => report(status) };
 };
 
+/** How long standbyRecorder's workers may run. */
+export const RUN_TIME_LIMIT_MS = 60_000;
+
 /**
  * A recorder like the page's: a real standby runner, with fake workers listed in
  * the order it started them.
@@ -135,7 +138,7 @@ export const standbyRecorder = () => {
     (
       wasm: Uint8Array<ArrayBuffer>,
       options: { signal: AbortSignal; input: { text: string; eof: boolean } }
-    ) => recordInWorker(wasm, { ...options, timeLimitMs: 60_000 }, standby.take),
+    ) => recordInWorker(wasm, { ...options, timeLimitMs: RUN_TIME_LIMIT_MS }, standby.take),
     { whenReady: standby.whenReady, dispose: standby.dispose }
   );
   return { recorder, workers };
