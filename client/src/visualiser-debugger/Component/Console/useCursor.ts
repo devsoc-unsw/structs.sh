@@ -10,7 +10,7 @@ const caretOf = ({ selectionStart, selectionEnd, selectionDirection }: HTMLInput
 function useCursor(
   content: string,
   inputRef: React.RefObject<HTMLInputElement | null>,
-  clearInput: () => void,
+  onEnter: () => void,
   scrollToBottom: () => void
 ) {
   const activeDebugger = useDebuggerStore((state) => state.activeDebugger);
@@ -55,7 +55,7 @@ function useCursor(
       appendConsoleChunk(`${content}\n`);
       // At an empty prompt the text stays the same, and so would the caret.
       inputRef.current?.setSelectionRange(content.length, content.length);
-      clearInput();
+      onEnter();
       scrollToBottom();
     }
 

@@ -1,51 +1,27 @@
 // The lines the console spec (2c.2) types at the prompt, built from the
-// model, and the lines it never enters because the page gets them wrong
-// (docs/bombadil-findings.md). The gates live here, in the generator only;
-// shellRun.ts says what is right. Pure.
-import { nodeAt } from './filesTree.ts';
+// model, and the few it never enters (isGated). shellRun.ts says what each
+// should do. Pure.
+import { nodeAt, parentOf } from './filesTree.ts';
 import { isForbiddenName, NAME_PIECES } from './filesNames.ts';
 import { EMPTY_TEXT, type FolderNode, type Path, type TreeNode } from './filesWatch.ts';
-import { isAlive, runLine } from './shellRun.ts';
+import { isAlive, parseLine } from './shellRun.ts';
 
-/** The verbs the page recognises by their first letters, in the order it tries them (B23). */
-const PAGE_VERBS = ['ls', 'mkdir', 'cd', 'touch', 'rm'] as const;
-
-/** Whether a line does anything at all in the model. */
-const doesSomething = (tree: FolderNode, cwd: Path, line: string): boolean => {
-  const result = runLine(tree, cwd, line);
-  return result.tree !== tree || result.cwd !== cwd || result.output !== '' || result.clears;
-};
-
-/** Whether the page gets this line wrong, so the spec never enters it. */
-export function isGated(tree: FolderNode, cwd: Path, line: string): boolean {
-  const trimmed = line.trim();
-  // B28: the page does not trim the start of the line, so a command after a space does nothing.
-  if (line.trimStart() !== line && doesSomething(tree, cwd, line)) return true;
-  if (trimmed === 'clear' || trimmed === 'pwd') return false;
-  const verb = PAGE_VERBS.find((v) => trimmed.startsWith(v));
-  if (verb === undefined) return false;
-  // B23: any line starting with a verb is that verb, and what follows `verb ` is taken literally.
-  if (verb === 'ls') return trimmed !== 'ls';
-  const arg = trimmed.slice(verb.length + 1);
-  if (!trimmed.startsWith(`${verb} `) || arg === '' || arg.trimStart() !== arg) return true;
-  switch (verb) {
-    case 'mkdir':
-      // '/' is refused without a trailing newline (B24).
-      return arg.includes('/') || isForbiddenName(arg);
-    case 'touch':
-      return !arg.includes('/') && arg.split(/\s+/).some(isForbiddenName);
-    case 'rm':
-    case 'cd':
-      // B26: findNodeByPath drops empty path segments; cd keeps slashes as typed.
-      return arg.split('/').includes('');
-    default:
-      return verb satisfies never;
-  }
+/** Whether a line would make an item with a digits-only name, whose place in the tree the model does not follow (isForbiddenName). */
+export function isGated(line: string): boolean {
+  const { verb, arg } = parseLine(line);
+  if (verb === 'mkdir') return isForbiddenName(arg);
+  return verb === 'touch' && !arg.includes('/') && arg.split(/\s+/).some(isForbiddenName);
 }
 
 export type CommandKind =
   | 'mkdir'
   | 'mkdirTaken'
+  /** A `/` in the name: refused with a message. */
+  | 'mkdirSlash'
+  /** mkdir and touch with spaces before them, or more than one before a name. */
+  | 'makeSpaced'
+  /** mkdir, touch or rm alone. */
+  | 'noOperand'
   | 'touch'
   | 'touchTwo'
   | 'touchTaken'
@@ -56,6 +32,9 @@ export type CommandKind =
   | 'rm'
   | 'rmInFolder'
   | 'rmOpenFile'
+  | 'rmSpaced'
+  /** Empty parts in the path of a file. */
+  | 'rmSlashes'
   | 'rmFolder'
   | 'rmMissing'
   | 'cd'
@@ -65,13 +44,27 @@ export type CommandKind =
   | 'cdRoot'
   | 'cdFile'
   | 'cdMissing'
+  /** cd alone. */
+  | 'cdHome'
+  | 'cdSpaced'
+  /** Empty parts in the path of a folder. */
+  | 'cdSlashes'
   | 'ls'
+  | 'lsFolder'
+  | 'lsFile'
+  | 'lsMissing'
+  | 'lsOptions'
+  /** ls, pwd and clear with spaces around them. */
+  | 'spaced'
   | 'pwd'
   | 'clear'
   | 'unknown'
+  /** A word that only starts with a command. */
+  | 'almost'
   | 'blank';
 
 const UNKNOWN = ['foo', 'cat hello.c', 'CD work'];
+const ALMOST = ['lsfoo', 'mkdirx', 'touchy a.c', 'rmdir work', 'cdwork', 'pwdx'];
 const MISSING = ['nope.c', 'ghost'];
 /** Folders below cwd this deep are named in paths. */
 const MAX_DEPTH = 2;
@@ -88,8 +81,14 @@ function itemsBelow(folder: FolderNode, depth = 1, prefix = ''): { relative: str
 /** A plain name: no spaces around it, so the line holds it as it is. */
 const isPlain = (name: string): boolean => name !== '' && name.trim() === name;
 
+/** A command with its argument, oddly spaced. */
+const spaced = (verb: string, arg: string): string[] => [`${verb}  ${arg}`, ` ${verb} ${arg} `];
+
+/** The same path with empty parts in it. */
+const slashed = (path: string): string[] => [`${path}/`, `//${path}`, ...(path.includes('/') ? [path.replace('/', '//')] : [])];
+
 /**
- * The lines worth typing, by what they should do, none of them gated.
+ * The lines worth typing, by what they should do or how they are typed, none of them gated.
  * `openFile`: the file open in the pane, or null.
  */
 export function shellCommands(tree: FolderNode, cwd: Path, openFile: Path | null): Record<CommandKind, string[]> {
@@ -109,7 +108,11 @@ export function shellCommands(tree: FolderNode, cwd: Path, openFile: Path | null
   const isDeep = (path: string): boolean => cwd !== 'root' || path.includes('/');
   // These two operands navigate even if a child has the same name.
   const isChild = (path: string): boolean => path !== 'root' && path !== '..';
-  const ok = (lines: string[]): string[] => lines.filter((line) => !isGated(tree, cwd, line));
+  const childFolders = folders.filter(isChild);
+  const childFiles = files.filter(isChild);
+  const parent = parentOf(cwd) ?? cwd;
+  const above = ['/', 'root', ...(isAlive(tree, parent) ? ['..', '../'] : [])];
+  const ok = (lines: string[]): string[] => lines.filter((line) => !isGated(line));
   const extraRmMissing = [
     ...(sampleFile ? [`${MISSING[1]}/${sampleFile}`, `${sampleFile}/x`, ...(cwd !== 'root' ? [`../${sampleFile}`] : [])] : []),
     ...(!alive ? rootFiles : []),
@@ -118,6 +121,9 @@ export function shellCommands(tree: FolderNode, cwd: Path, openFile: Path | null
   return {
     mkdir: ok(fresh.map((name) => `mkdir ${name}`)),
     mkdirTaken: ok(taken.map((name) => `mkdir ${name}`)),
+    mkdirSlash: ok(['a/b', '/x', ...folders.map((path) => `${path}/x`)].map((name) => `mkdir ${name}`)),
+    makeSpaced: ok([...fresh.flatMap((name) => spaced('mkdir', name)), ...single.flatMap((name) => spaced('touch', name))]),
+    noOperand: ok(['mkdir', 'touch', 'rm', 'mkdir ', 'touch  ', ' rm']),
     touch: ok(single.map((name) => `touch ${name}`)),
     touchTwo: ok([...fresh.filter((name) => /\s/.test(name)), ...single.slice(1).map((name, i) => `${single[i]} ${name}`)].map((names) => `touch ${names}`)),
     touchTaken: ok(taken.filter((name) => !/\s/.test(name)).map((name) => `touch ${name}`)),
@@ -126,18 +132,29 @@ export function shellCommands(tree: FolderNode, cwd: Path, openFile: Path | null
     rm: ok(files.filter((path) => !path.includes('/')).map((path) => `rm ${path}`)),
     rmInFolder: ok(files.filter((path) => path.includes('/')).map((path) => `rm ${path}`)),
     rmOpenFile: ok(open !== null && files.includes(open) ? [`rm ${open}`] : []),
-    rmFolder: ok(folders.map((path) => `rm ${path}`)),
+    rmSpaced: ok(files.flatMap((path) => spaced('rm', path))),
+    rmSlashes: ok(files.flatMap(slashed).map((path) => `rm ${path}`)),
+    rmFolder: ok(['/', ...folders, ...folders.map((path) => `${path}/`)].map((path) => `rm ${path}`)),
     rmMissing: ok([...MISSING, ...folders.map((path) => `${path}/${MISSING[0]}`), ...extraRmMissing].map((path) => `rm ${path}`)),
-    cd: ok(folders.filter((path) => isChild(path) && !isDeep(path)).map((path) => `cd ${path}`)),
-    cdDeep: ok(folders.filter((path) => isChild(path) && isDeep(path)).map((path) => `cd ${path}`)),
+    cd: ok(childFolders.filter((path) => !isDeep(path)).map((path) => `cd ${path}`)),
+    cdDeep: ok(childFolders.filter(isDeep).map((path) => `cd ${path}`)),
     cdUp: ok(['cd ..']),
     cdRoot: ok(['cd root']),
-    cdFile: ok(files.filter(isChild).map((path) => `cd ${path}`)),
+    cdFile: ok(childFiles.map((path) => `cd ${path}`)),
     cdMissing: ok([...MISSING, ...folders.flatMap((path) => [`${path}/${MISSING[1]}`, `../${path}`]), ...extraCdMissing].map((path) => `cd ${path}`)),
+    cdHome: ok(['cd', 'cd  ', ' cd']),
+    cdSpaced: ok(childFolders.flatMap((path) => spaced('cd', path))),
+    cdSlashes: ok(childFolders.flatMap(slashed).map((path) => `cd ${path}`)),
     ls: ok(['ls']),
+    lsFolder: ok([...above, ...childFolders.flatMap((path) => [path, ...slashed(path)])].map((path) => `ls ${path}`)),
+    lsFile: ok(childFiles.flatMap((path) => [path, ...slashed(path)]).map((path) => `ls ${path}`)),
+    lsMissing: ok([...MISSING, `${MISSING[1]}/`, ...folders.map((path) => `${path}/${MISSING[0]}`)].map((path) => `ls ${path}`)),
+    lsOptions: ok(['ls -l', 'ls -la', ...childFolders.map((path) => `ls -l ${path}`)]),
+    spaced: ok([' ls', 'ls  ', '  pwd', ' clear ']),
     pwd: ok(['pwd']),
     clear: ok(['clear']),
     unknown: ok(UNKNOWN),
+    almost: ok(ALMOST),
     blank: ok(['', '   ']),
   };
 }

@@ -139,13 +139,64 @@ describe('when the working folder was deleted', () => {
   });
 });
 
+describe.each([
+  { state: 'deleted', replaced: false, items: ['root/a.c'] },
+  {
+    state: 'deleted and replaced by a file called work',
+    replaced: true,
+    items: ['root/a.c', 'root/work'],
+  },
+])('when root/work was $state', ({ state, replaced, items }) => {
+  const startWithoutWork = (cwd: string) => {
+    startIn(cwd);
+    const { fileSystem } = useUserFsStateStore.getState();
+    const work = fileSystem.getDirFromPath('root/work');
+    if (!work) throw new Error('test setup: root/work not found');
+    fileSystem.deleteFile(work);
+    if (!replaced) return;
+    const file = { name: 'work', path: 'root/work', data: 'W', parentPath: 'root' };
+    if (!fileSystem.addFile({ ...file, type: 'file' })) {
+      throw new Error('test setup: could not put a file called work in root');
+    }
+  };
+
+  test.each([
+    { cwd: 'root/work', path: '/' },
+    { cwd: 'root/work', path: '///' },
+    { cwd: 'root/work/sub', path: '/' },
+  ])('in $cwd: rm $path names the root folder and deletes nothing', ({ cwd, path }) => {
+    startWithoutWork(cwd);
+    shell().removeFile(path);
+    const where = `in ${cwd}, root/work ${state}, rm ${path}`;
+    expect(printed(), `${where}: printed`).toBe(`rm: ${path}: is not a file\n`);
+    expect(stored(), `${where}: stored items`).toBe(list(items));
+  });
+
+  test.each(['..', '../'])('in root/work/sub: cd %s goes up one folder at a time', (path) => {
+    startWithoutWork('root/work/sub');
+    const where = `in root/work/sub, root/work ${state}`;
+    shell().changeDir(path);
+    expect(shell().prefix, `${where}, cd ${path}: prompt`).toBe('structs.sh/root/work % ');
+    expect(printed(), `${where}, cd ${path}: printed`).toBe('');
+    shell().changeDir(path);
+    expect(shell().prefix, `${where}, cd ${path} twice: prompt`).toBe('structs.sh/root % ');
+    expect(printed(), `${where}, cd ${path} twice: printed`).toBe('');
+  });
+
+  test.each(['root/work', 'root/work/sub'])('in %s: ls says it is gone', (cwd) => {
+    startWithoutWork(cwd);
+    shell().listFiles('');
+    expect(printed(), `in ${cwd}, root/work ${state}, plain ls: printed`).toBe(
+      'ls: .: No such file or directory\n'
+    );
+  });
+});
+
 describe('mkdir and touch in an existing folder', () => {
   test('mkdir a/b prints its message and creates nothing', () => {
     startIn('root');
     shell().createNewDir('a/b');
-    expect(printed(), 'in root, mkdir a/b: printed').toMatch(
-      /^mkdir: cannot create directory a\/b\n?$/
-    );
+    expect(printed(), 'in root, mkdir a/b: printed').toBe('mkdir: cannot create directory a/b\n');
     expect(stored(), 'in root, mkdir a/b: stored items').toBe(list(ALL));
   });
 
@@ -153,11 +204,10 @@ describe('mkdir and touch in an existing folder', () => {
     { command: 'mkdir d', run: () => shell().createNewDir('d'), items: [...ALL, 'root/d/'] },
     { command: 'touch b.c', run: () => shell().createNewFile('b.c'), items: [...ALL, 'root/b.c'] },
     { command: 'touch a.c (exists)', run: () => shell().createNewFile('a.c'), items: ALL },
-    // Console.tsx passes on what follows the first space.
     {
-      command: 'touch  b.c (two spaces)',
-      run: () => shell().createNewFile(' b.c'),
-      items: [...ALL, 'root/b.c'],
+      command: 'touch b.c   c.c',
+      run: () => shell().createNewFile('b.c   c.c'),
+      items: [...ALL, 'root/b.c', 'root/c.c'],
     },
   ])('in root, $command', ({ command, run, items }) => {
     startIn('root');
@@ -188,4 +238,155 @@ describe('cd', () => {
     expect(printed(), `in root, cd ${path}: printed`).toBe(out);
     expect(shell().prefix, `in root, cd ${path}: prompt`).toBe(prompt);
   });
+});
+
+describe('no argument', () => {
+  test.each([
+    { command: 'mkdir', run: () => shell().createNewDir(''), out: 'mkdir: missing operand\n' },
+    { command: 'touch', run: () => shell().createNewFile(''), out: 'touch: missing operand\n' },
+    { command: 'rm', run: () => shell().removeFile(''), out: 'rm: missing operand\n' },
+    { command: 'ls', run: () => shell().listFiles(''), out: 'main.c sub\n' },
+  ])('$command prints its line and changes nothing', ({ command, run, out }) => {
+    startIn('root/work');
+    run();
+    expect(printed(), `in root/work, ${command} with no argument: printed`).toBe(out);
+    expect(stored(), `in root/work, ${command} with no argument: stored items`).toBe(list(ALL));
+    expect(shell().prefix, `in root/work, ${command} with no argument: prompt`).toBe(
+      'structs.sh/root/work % '
+    );
+  });
+
+  test('cd goes to root and prints nothing', () => {
+    startIn('root/work/sub');
+    shell().changeDir('');
+    expect(shell().prefix, 'in root/work/sub, cd with no argument: prompt').toBe(
+      'structs.sh/root % '
+    );
+    expect(printed(), 'in root/work/sub, cd with no argument: printed').toBe('');
+  });
+});
+
+describe('cd drops the empty parts of a path', () => {
+  test.each([
+    { cwd: 'root', path: 'work/', to: 'root/work' },
+    { cwd: 'root', path: '//work', to: 'root/work' },
+    { cwd: 'root', path: '/work/', to: 'root/work' },
+    { cwd: 'root', path: 'work//sub', to: 'root/work/sub' },
+    { cwd: 'root/work', path: 'sub/', to: 'root/work/sub' },
+    { cwd: 'root/work', path: '/', to: 'root' },
+    { cwd: 'root/work', path: '//', to: 'root' },
+    { cwd: 'root/work', path: '/root', to: 'root' },
+    { cwd: 'root/work', path: 'root/', to: 'root' },
+    { cwd: 'root/work/sub', path: '../', to: 'root/work' },
+    { cwd: 'root', path: '../', to: 'root' },
+  ])('in $cwd: cd $path goes to $to', ({ cwd, path, to }) => {
+    startIn(cwd);
+    shell().changeDir(path);
+    expect(shell().prefix, `in ${cwd}, cd ${path}: prompt`).toBe(`structs.sh/${to} % `);
+    expect(printed(), `in ${cwd}, cd ${path}: printed`).toBe('');
+    shell().printWorkingDir();
+    expect(printed(), `in ${cwd}, cd ${path}, then pwd: printed`).toBe(`/${to}\n`);
+  });
+
+  test.each([
+    { cwd: 'root', path: 'nope/', why: 'No such file or directory' },
+    { cwd: 'root', path: '//work//nope', why: 'No such file or directory' },
+    { cwd: 'root', path: 'a.c/', why: 'Not a directory' },
+    { cwd: 'root', path: 'work/..', why: 'No such file or directory' },
+    { cwd: 'root/work', path: '../work', why: 'No such file or directory' },
+    { cwd: 'root/work', path: 'root/work', why: 'No such file or directory' },
+  ])('in $cwd: cd $path stays and quotes the path as typed', ({ cwd, path, why }) => {
+    startIn(cwd);
+    shell().changeDir(path);
+    expect(printed(), `in ${cwd}, cd ${path}: printed`).toBe(`cd: ${path}: ${why}\n`);
+    expect(shell().prefix, `in ${cwd}, cd ${path}: prompt`).toBe(`structs.sh/${cwd} % `);
+  });
+
+  test('items made after cd work/ have clean paths, and cd .. goes back to root', () => {
+    startIn('root');
+    shell().changeDir('work/');
+    shell().createNewFile('new.c');
+    shell().createNewDir('d');
+    const { fileSystem } = useUserFsStateStore.getState();
+    [
+      { name: 'new.c', item: fileSystem.getFileFromPath('root/work/new.c') },
+      { name: 'd', item: fileSystem.getDirFromPath('root/work/d') },
+    ].forEach(({ name, item }) => {
+      expect(
+        item && `path ${item.path}, parentPath ${item.parentPath}`,
+        `in root, cd work/, then ${name} made there: its path fields`
+      ).toBe(`path root/work/${name}, parentPath root/work`);
+    });
+    shell().changeDir('..');
+    expect(shell().prefix, 'in root, cd work/, then cd ..: prompt').toBe('structs.sh/root % ');
+  });
+});
+
+describe('rm drops the empty parts of a path', () => {
+  const GONE = without('root/work/main.c');
+  test.each([
+    { cwd: 'root', path: 'work//main.c', out: '', items: GONE },
+    { cwd: 'root', path: '//work/main.c', out: '', items: GONE },
+    { cwd: 'root/work', path: '/main.c', out: '', items: GONE },
+    { cwd: 'root/work', path: 'main.c/', out: '', items: GONE },
+    { cwd: 'root', path: '/', out: 'rm: /: is not a file\n', items: ALL },
+    { cwd: 'root/work', path: '/', out: 'rm: /: is not a file\n', items: ALL },
+    { cwd: 'root', path: '///', out: 'rm: ///: is not a file\n', items: ALL },
+    { cwd: 'root', path: 'work//sub/', out: 'rm: work//sub/: is not a file\n', items: ALL },
+    { cwd: 'root', path: '//gone.c', out: 'rm: //gone.c: No such file exists\n', items: ALL },
+  ])('in $cwd: rm $path', ({ cwd, path, out, items }) => {
+    startIn(cwd);
+    shell().removeFile(path);
+    expect(printed(), `in ${cwd}, rm ${path}: printed`).toBe(out);
+    expect(stored(), `in ${cwd}, rm ${path}: stored items`).toBe(list(items));
+  });
+
+  test('of the open file selects nothing', () => {
+    startIn('root', { currFocusFilePath: 'root/work/main.c', currFocusDirPath: 'root/work' });
+    shell().removeFile('work//main.c');
+    expect(
+      selection(useUserFsStateStore.getState()),
+      'root/work/main.c open, in root: rm work//main.c: selection'
+    ).toBe('file "", folder "root"');
+  });
+});
+
+describe('ls PATH', () => {
+  test.each([
+    { cwd: 'root', path: 'work', out: 'main.c sub\n' },
+    { cwd: 'root', path: 'work/', out: 'main.c sub\n' },
+    { cwd: 'root', path: '//work', out: 'main.c sub\n' },
+    { cwd: 'root', path: 'work//sub', out: '\n' },
+    { cwd: 'root/work', path: '/', out: 'a.c work\n' },
+    { cwd: 'root/work', path: 'root', out: 'a.c work\n' },
+    { cwd: 'root/work', path: '..', out: 'a.c work\n' },
+    { cwd: 'root', path: '..', out: 'a.c work\n' },
+    { cwd: 'root/work/sub', path: '../', out: 'main.c sub\n' },
+    { cwd: 'root', path: 'a.c', out: 'a.c\n' },
+    { cwd: 'root', path: 'work//main.c', out: 'work//main.c\n' },
+    { cwd: 'root', path: 'nope', out: 'ls: nope: No such file or directory\n' },
+    { cwd: 'root', path: 'sub', out: 'ls: sub: No such file or directory\n' },
+    { cwd: 'root', path: 'nope//', out: 'ls: nope//: No such file or directory\n' },
+    { cwd: 'root', path: 'a.c/x', out: 'ls: a.c/x: No such file or directory\n' },
+    { cwd: 'root/work', path: 'sub/..', out: 'ls: sub/..: No such file or directory\n' },
+  ])('in $cwd: ls $path', ({ cwd, path, out }) => {
+    startIn(cwd);
+    shell().listFiles(path);
+    expect(printed(), `in ${cwd}, ls ${path}: printed`).toBe(out);
+    expect(shell().prefix, `in ${cwd}, ls ${path}: prompt (ls never moves)`).toBe(
+      `structs.sh/${cwd} % `
+    );
+  });
+});
+
+test.each([
+  { name: 'work', what: 'a folder' },
+  { name: 'a.c', what: 'a file' },
+])('mkdir $name, taken by $what, prints a whole line and changes nothing', ({ name }) => {
+  startIn('root');
+  shell().createNewDir(name);
+  expect(printed(), `in root, mkdir ${name} (taken): printed`).toBe(
+    'failed to create a new directory, directory exists\n'
+  );
+  expect(stored(), `in root, mkdir ${name} (taken): stored items`).toBe(list(ALL));
 });

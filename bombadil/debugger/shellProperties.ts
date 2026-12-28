@@ -3,10 +3,9 @@
 // (shellWatch.ts, checked by shellChecks.ts), a session prints its own gcc
 // line, the cursor is drawn at the input's caret (draftLine.ts), and Ctrl+C
 // brings the prompt back. The tree, its storage and the pane are
-// filesProperties.ts's: commands change the same model, and treeShown accepts
-// the pane one command behind until it redraws (B25), so it also covers the
-// pane catching up. The extraction is filesExtractor.ts and
-// shellExtractor.ts.
+// filesProperties.ts's: commands change the same model, so treeShown requires
+// the pane to show what a command did at once (B25). The extraction is
+// filesExtractor.ts and shellExtractor.ts.
 import { always, eventually, next } from '@antithesishq/bombadil';
 import { filesCell, type FilesModel } from './filesExtractor.ts';
 

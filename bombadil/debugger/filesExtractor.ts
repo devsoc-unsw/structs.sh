@@ -9,7 +9,7 @@ import { extract, type Action, type State } from '@antithesishq/bombadil/browser
 import { readDebugger } from './debuggerExtractor.ts';
 import { parseSessionCommands } from './debuggerChecks.ts';
 import { aceEditorOf, clickLabel, customActionOf, editorTextOf, textHash } from './editorExtractor.ts';
-import { dialogProblem, editorAccessProblem, readTree, saveWarningProblem, storedProblem, type ShownDialog, type StorageWatch } from './filesChecks.ts';
+import { dialogProblem, editorAccessProblem, readTree, rowsDifference, saveWarningProblem, storedProblem, type ShownDialog, type StorageWatch } from './filesChecks.ts';
 import {
   clickEvents,
   FILLER_KEY,
@@ -33,11 +33,12 @@ import {
   nodeAt,
   openText,
   transition,
+  visibleRows,
   type FilesEvent,
   type FilesWatch,
   type FolderNode,
 } from './filesWatch.ts';
-import { followShell, shellModel, shownRowsProblem, type ShellModel } from './shellExtractor.ts';
+import { followShell, shellModel, type ShellModel } from './shellExtractor.ts';
 
 /** The same type with mutable arrays, as Bombadil's JSON cells need. */
 type Writable<T> = T extends readonly (infer U)[] ? Writable<U>[] : T extends object ? { -readonly [K in keyof T]: Writable<T[K]> } : T;
@@ -177,9 +178,9 @@ function editorProblem(doc: Document): string | null {
   return shown === expected ? null : `editor, ${what}: expected text ${expected}, shown ${shown}`;
 }
 
-/** The first difference in the rows shown (which may lag a command, B25). A pane missing from a rendered page is one. */
+/** The first difference in the rows shown. A pane missing from a rendered page is one. */
 function rowsProblem(doc: Document, loaded: Loaded, rows: TreeRow[] | null): string | null {
-  if (rows) return shownRowsProblem(loaded, rows);
+  if (rows) return rowsDifference(visibleRows(loaded), rows);
   return readDebugger(doc).kind === 'present' ? 'file tree: expected on the page, missing' : null;
 }
 

@@ -36,7 +36,7 @@ describe('appendText', () => {
     append(text(['x']), 'a\nb', text(['x', 'a', 'b'], true), 'b is still open');
   });
   it('an open last line is continued by the next text', () => {
-    append(text(['x', 'exists'], true), 'structs.sh/root % pwd\n', text(['x', 'existsstructs.sh/root % pwd']), 'measured: ...directory existsstructs.sh/root % pwd');
+    append(text(['x', 'exists'], true), 'structs.sh/root % pwd\n', text(['x', 'existsstructs.sh/root % pwd']), 'text goes on in the open line');
     append(text(['ab'], true), 'c', text(['abc'], true), 'still open');
     append(text(['ab'], true), '\n', text(['ab']), 'a lone newline closes it');
     append(text(['ab'], true), '\nc\n', text(['ab', 'c']), 'closed, then a new line');
@@ -104,13 +104,14 @@ describe('submitted at the prompt', () => {
       [submitted(), atPrompt({ cwd: 'root/work', shown: text([echo('root', 'cd work'), echo('root/work', 'pwd'), '/root/work']) })],
     ], 'cd changes cwd silently');
   });
-  it('a message without a newline runs on into the next echo (B24)', () => {
+  it('a message ends its line, so the next echo is on its own (B24)', () => {
+    const exists = 'failed to create a new directory, directory exists';
     play(atPrompt({ draft: 'mkdir work' }), [
-      [submitted(), atPrompt({ shown: text([echo('root', 'mkdir work'), 'failed to create a new directory, directory exists'], true) })],
-      [typed('pwd'), atPrompt({ draft: 'pwd', shown: text([echo('root', 'mkdir work'), 'failed to create a new directory, directory exists'], true) })],
-      [submitted(), atPrompt({ shown: text([echo('root', 'mkdir work'), `failed to create a new directory, directory exists${echo('root', 'pwd')}`, '/root']) })],
-    ], 'measured: ...directory existsstructs.sh/root % pwd');
-    expectNext(atPrompt({ draft: 'mkdir a/b' }), submitted(), atPrompt({ shown: text([echo('root', 'mkdir a/b'), 'mkdir: cannot create directory a/b'], true) }), 'B24: no newline either');
+      [submitted(), atPrompt({ shown: text([echo('root', 'mkdir work'), exists]) })],
+      [typed('pwd'), atPrompt({ draft: 'pwd', shown: text([echo('root', 'mkdir work'), exists]) })],
+      [submitted(), atPrompt({ shown: text([echo('root', 'mkdir work'), exists, echo('root', 'pwd'), '/root']) })],
+    ], 'every message ends with a newline');
+    expectNext(atPrompt({ draft: 'mkdir a/b' }), submitted(), atPrompt({ shown: text([echo('root', 'mkdir a/b'), 'mkdir: cannot create directory a/b']) }), 'this one too');
   });
   it('the tree comes with the event and is not kept', () => {
     const dead = without(T, 'root/work');

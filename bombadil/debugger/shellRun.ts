@@ -1,7 +1,5 @@
 // What a line entered at the console's prompt should do (2c.2), as a pure
-// function of the tree and the working folder. Where a client bug makes the
-// page wrong (B23, B24, B26 in docs/bombadil-findings.md) this says
-// what is right; the spec never types those lines.
+// function of the tree and the working folder.
 import { childPath, nodeAt, parentOf, withFolder, withoutNode } from './filesTree.ts';
 import { EMPTY_TEXT, type FolderNode, type Path, type TreeNode } from './filesWatch.ts';
 
@@ -24,13 +22,26 @@ export const isAlive = (tree: FolderNode, cwd: Path): boolean => nodeAt(tree, cw
 
 const ROOT = 'root';
 
-/** The node at `relative` below `cwd`, each part a child of the one before; an empty part misses (B22). */
-function nodeBelow(tree: FolderNode, cwd: Path, relative: string): { node: TreeNode; path: Path } | null {
-  const parts = relative.split('/');
-  if (parts.includes('')) return null;
-  const path = parts.reduce(childPath, cwd);
-  const node = nodeAt(tree, path);
-  return node && { node, path };
+/** The line's first word and what follows it, without the spaces around either; '' for none. */
+export function parseLine(line: string): { verb: string; arg: string } {
+  const [, verb = '', arg = ''] = /^(\S*)\s*([\s\S]*)$/.exec(line.trim()) ?? [];
+  return { verb, arg };
+}
+
+/** The parts of a path, the empty ones dropped (`/work//sub/`). */
+const partsOf = (path: string): string[] => path.split('/').filter((part) => part !== '');
+
+/**
+ * The folder or file cd and ls name: `/` and `root` are the root folder, `..`
+ * alone the parent (root's is root), and anything else is below `cwd`, each
+ * part a child of the one before.
+ */
+function pathNamed(cwd: Path, arg: string): Path {
+  const parts = partsOf(arg);
+  const only = parts.length === 1 ? parts[0] : null;
+  if (parts.length === 0 || only === ROOT) return ROOT;
+  if (only === '..') return parentOf(cwd) ?? cwd;
+  return parts.reduce(childPath, cwd);
 }
 
 const namesIn = (folder: FolderNode): string =>
@@ -45,24 +56,27 @@ const unchanged = (tree: FolderNode, cwd: Path, output = ''): ShellResult => ({ 
 const appended = (tree: FolderNode, cwd: Path, nodes: TreeNode[]): FolderNode =>
   nodes.length === 0 ? tree : withFolder(tree, cwd, (folder) => ({ ...folder, children: [...folder.children, ...nodes] }));
 
-function ls(tree: FolderNode, cwd: Path, arg: string): ShellResult {
-  if (!isAlive(tree, cwd)) return unchanged(tree, cwd, 'ls: .: No such file or directory\n');
-  const found = arg === '' ? { node: nodeAt(tree, cwd) } : nodeBelow(tree, cwd, arg);
-  return unchanged(tree, cwd, found?.node?.kind === 'folder' ? namesIn(found.node) : '');
+/** Lists a folder, or names a file as typed. Leading options (`-la`) are ignored. */
+function ls(tree: FolderNode, cwd: Path, rest: string): ShellResult {
+  const arg = rest.replace(/^(?:-\S*(?:\s+|$))+/, '');
+  const node = nodeAt(tree, arg === '' ? cwd : pathNamed(cwd, arg));
+  if (node?.kind === 'folder') return unchanged(tree, cwd, namesIn(node));
+  // A deleted working folder may have a file in its place.
+  if (node === null || arg === '') return unchanged(tree, cwd, `ls: ${arg || '.'}: No such file or directory\n`);
+  return unchanged(tree, cwd, `${arg}\n`);
 }
 
 function mkdir(tree: FolderNode, cwd: Path, name: string): ShellResult {
   if (name === '') return unchanged(tree, cwd, 'mkdir: missing operand\n');
-  if (name.includes('/')) return unchanged(tree, cwd, `mkdir: cannot create directory ${name}`);
-  if (name === '__proto__') return unchanged(tree, cwd, `mkdir: cannot create directory ${name}\n`);
+  if (name.includes('/') || name === '__proto__') return unchanged(tree, cwd, `mkdir: cannot create directory ${name}\n`);
   const folder = nodeAt(tree, cwd);
   if (folder?.kind !== 'folder') return unchanged(tree, cwd, `mkdir: ${name}: No such file or directory\n`);
-  if (folder.children.some((c) => c.name === name)) return unchanged(tree, cwd, 'failed to create a new directory, directory exists');
+  if (folder.children.some((c) => c.name === name)) return unchanged(tree, cwd, 'failed to create a new directory, directory exists\n');
   return unchanged(appended(tree, cwd, [{ kind: 'folder', name, children: [] }]), cwd);
 }
 
 function touch(tree: FolderNode, cwd: Path, arg: string): ShellResult {
-  if (arg === '') return unchanged(tree, cwd);
+  if (arg === '') return unchanged(tree, cwd, 'touch: missing operand\n');
   if (arg.includes('/')) return unchanged(tree, cwd, "Unable to create file: '/' cannot exists in a file name.\n");
   const rawNames = arg.split(/\s+/).filter(Boolean);
   const folder = nodeAt(tree, cwd);
@@ -74,50 +88,44 @@ function touch(tree: FolderNode, cwd: Path, arg: string): ShellResult {
   return unchanged(appended(tree, cwd, names.map((name) => ({ kind: 'file', name, text: EMPTY_TEXT }))), cwd, output);
 }
 
+/** Always below the working folder: `..` and `root` are only items of that name, but `/` is the root folder. */
 function rm(tree: FolderNode, cwd: Path, arg: string): ShellResult {
-  if (arg === '') return unchanged(tree, cwd);
-  const found = isAlive(tree, cwd) ? nodeBelow(tree, cwd, arg) : null;
-  if (!found) return unchanged(tree, cwd, `rm: ${arg}: No such file exists\n`);
-  if (found.node.kind !== 'file') return unchanged(tree, cwd, `rm: ${arg}: is not a file\n`);
-  return { tree: withoutNode(tree, found.path), cwd, output: '', clears: false, removed: found.path };
+  if (arg === '') return unchanged(tree, cwd, 'rm: missing operand\n');
+  const parts = partsOf(arg);
+  const path = parts.length === 0 ? ROOT : parts.reduce(childPath, cwd);
+  const node = nodeAt(tree, path);
+  if (node === null) return unchanged(tree, cwd, `rm: ${arg}: No such file exists\n`);
+  if (node.kind !== 'file') return unchanged(tree, cwd, `rm: ${arg}: is not a file\n`);
+  return { tree: withoutNode(tree, path), cwd, output: '', clears: false, removed: path };
 }
 
 function cd(tree: FolderNode, cwd: Path, arg: string): ShellResult {
-  if (arg === '') return unchanged(tree, cwd);
-  if (arg === '..') return unchanged(tree, parentOf(cwd) ?? cwd);
-  if (arg === ROOT) return unchanged(tree, ROOT);
-  const parts = arg.split('/').filter((part) => part !== '');
-  // B26: empty parts are dropped, and `/` alone is root.
-  if (parts.length === 0) return unchanged(tree, ROOT);
-  const missing = unchanged(tree, cwd, `cd: ${arg}: No such file or directory\n`);
-  if (!isAlive(tree, cwd)) return missing;
-  const path = parts.reduce(childPath, cwd);
+  const path = pathNamed(cwd, arg);
+  // Upwards always works, also out of a deleted folder into another.
+  if (path === ROOT || path === parentOf(cwd)) return unchanged(tree, path);
   const node = nodeAt(tree, path);
-  if (node?.kind === 'file') return unchanged(tree, cwd, `cd: ${arg}: Not a directory\n`);
-  return node ? unchanged(tree, path) : missing;
+  if (node?.kind === 'folder') return unchanged(tree, path);
+  return unchanged(tree, cwd, `cd: ${arg}: ${node ? 'Not a directory' : 'No such file or directory'}\n`);
 }
 
 /** What a line entered at the prompt (without the prompt) should do. */
 export function runLine(tree: FolderNode, cwd: Path, line: string): ShellResult {
-  const trimmed = line.trim();
-  const match = /^(\S+)(?:\s+([\s\S]*))?$/.exec(trimmed);
-  if (!match) return unchanged(tree, cwd);
-  const [, verb, rest = ''] = match;
+  const { verb, arg } = parseLine(line);
   switch (verb) {
     case 'clear':
-      return rest === '' ? { ...unchanged(tree, cwd), clears: true } : unchanged(tree, cwd);
+      return arg === '' ? { ...unchanged(tree, cwd), clears: true } : unchanged(tree, cwd);
     case 'pwd':
-      return unchanged(tree, cwd, rest === '' ? `/${cwd}\n` : '');
+      return unchanged(tree, cwd, arg === '' ? `/${cwd}\n` : '');
     case 'ls':
-      return ls(tree, cwd, rest);
+      return ls(tree, cwd, arg);
     case 'mkdir':
-      return mkdir(tree, cwd, rest);
+      return mkdir(tree, cwd, arg);
     case 'touch':
-      return touch(tree, cwd, rest);
+      return touch(tree, cwd, arg);
     case 'rm':
-      return rm(tree, cwd, rest);
+      return rm(tree, cwd, arg);
     case 'cd':
-      return cd(tree, cwd, rest);
+      return cd(tree, cwd, arg);
     default:
       return unchanged(tree, cwd);
   }

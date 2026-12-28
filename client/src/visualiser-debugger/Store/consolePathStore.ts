@@ -14,10 +14,22 @@ interface ConsolePathState {
   printWorkingDir: () => void;
   createNewDir: (newDirName: string) => void;
   changeDir: (dirPath: string) => void;
-  listFiles: () => void;
+  listFiles: (path?: string) => void;
   createNewFile: (newFileName: string) => void;
   removeFile: (fileName: string) => void;
 }
+
+/** `path` without its empty parts: `work//sub/` is `work/sub`, and `/` is ''. */
+const withoutEmptyParts = (path: string) => path.split('/').filter(Boolean).join('/');
+
+/** The folder or file that `cd` and `ls` mean by `path`. Whether it exists is for the caller to check. */
+const resolvePath = (workingDir: string, path: string): string => {
+  const target = withoutEmptyParts(path);
+  if (target === '' || target === 'root') return 'root';
+  // Cannot go further than the root directory
+  if (target === '..') return workingDir.split('/').slice(0, -1).join('/') || 'root';
+  return `${workingDir}/${target}`;
+};
 
 const useConsolePathStore = create<ConsolePathState>((set, get) => ({
   prefix: `structs.sh/root % `, // prefix path is set to root
@@ -50,7 +62,7 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
     }
 
     if (newDirName.includes('/')) {
-      appendConsoleChunks(`mkdir: cannot create directory ${newDirName}`);
+      appendConsoleChunks(`mkdir: cannot create directory ${newDirName}\n`);
       return;
     }
 
@@ -73,7 +85,7 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
     };
 
     if (!fileSystem.addDir(newFolder)) {
-      appendConsoleChunks('failed to create a new directory, directory exists');
+      appendConsoleChunks('failed to create a new directory, directory exists\n');
       return;
     }
 
@@ -84,25 +96,13 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
     const { fileSystem } = useUserFsStateStore.getState();
     const { appendConsoleChunks } = useGlobalStore.getState();
 
-    // Cannot go further than the root directory
-    if (dirPath === '..') {
-      if (currWorkingDir === 'root') return;
-
-      // Destructure the current working directory
-      const dirPathArray = currWorkingDir.split('/');
-      dirPathArray.pop();
-      const newPath = dirPathArray.join('/');
+    const newPath = resolvePath(currWorkingDir, dirPath);
+    // Going up always works, so that a deleted working folder can be left.
+    if (currWorkingDir.startsWith(`${newPath}/`)) {
       updatePrefixPath(newPath);
       return;
     }
 
-    // Update directory path to the root right away
-    if (dirPath === 'root') {
-      updatePrefixPath('root');
-      return;
-    }
-
-    const newPath = `${currWorkingDir}/${dirPath}`;
     if (fileSystem.getFileFromPath(newPath)) {
       appendConsoleChunks(`cd: ${dirPath}: Not a directory\n`);
       return;
@@ -116,14 +116,20 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
 
     updatePrefixPath(newPath);
   },
-  listFiles: () => {
+  listFiles: (path = '') => {
     const { currWorkingDir } = get();
     const { fileSystem } = useUserFsStateStore.getState();
     const { appendConsoleChunks } = useGlobalStore.getState();
 
-    const filesInCurrDir = fileSystem.getDirFromPath(currWorkingDir)?.children;
+    const target = path === '' ? currWorkingDir : resolvePath(currWorkingDir, path);
+    if (path !== '' && fileSystem.getFileFromPath(target)) {
+      appendConsoleChunks(`${path}\n`);
+      return;
+    }
+
+    const filesInCurrDir = fileSystem.getDirFromPath(target)?.children;
     if (filesInCurrDir === undefined) {
-      appendConsoleChunks('ls: .: No such file or directory\n');
+      appendConsoleChunks(`ls: ${path || '.'}: No such file or directory\n`);
       return;
     }
     let filelist = '';
@@ -142,6 +148,11 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
     const { appendConsoleChunks } = useGlobalStore.getState();
 
     // Error handling
+    if (newFileName.length === 0) {
+      appendConsoleChunks('touch: missing operand\n');
+      return;
+    }
+
     if (newFileName.includes('/')) {
       appendConsoleChunks(`Unable to create file: '/' cannot exists in a file name.\n`);
       return;
@@ -172,7 +183,13 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
     const { fileSystem, currFocusFilePath, resetRootPaths } = useUserFsStateStore.getState();
     const { appendConsoleChunks } = useGlobalStore.getState();
 
-    const filePath = `${currWorkingDir}/${fileName}`;
+    if (fileName.length === 0) {
+      appendConsoleChunks('rm: missing operand\n');
+      return;
+    }
+
+    const target = withoutEmptyParts(fileName);
+    const filePath = target === '' ? 'root' : `${currWorkingDir}/${target}`;
     // Check if file exists
     const fileToBeDeleted = fileSystem.getFileFromPath(filePath);
     if (!fileToBeDeleted) {

@@ -9,9 +9,8 @@
 // compiling they only wait; in a session only Ctrl+C, a reload or a wait, and
 // after Ctrl+C only a wait until the prompt is back (a reload would hide a
 // lost prompt).
-// Gates for client bugs are in shellCommands.ts; the pane's are
-// filesActions.ts's, and a row the pane still shows after rm is never clicked
-// (B25).
+// The lines never entered are in shellCommands.ts; the pane's gates are
+// filesActions.ts's.
 import { actions, weighted, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import { reload } from '@antithesishq/bombadil/browser/defaults/actions';
 import type { ActionGenerator } from '@antithesishq/bombadil';
@@ -45,14 +44,17 @@ type Prompt = Extract<ShellWatch, { status: 'prompt' }>;
 const MAX_ROWS = 9;
 /** Items in the working folder before rm is likelier than making more. */
 const CROWDED = 8;
-const MAKING: readonly CommandKind[] = ['mkdir', 'touch', 'touchTwo'];
-const REMOVING: readonly CommandKind[] = ['rm', 'rmInFolder', 'rmOpenFile'];
+const MAKING: readonly CommandKind[] = ['mkdir', 'touch', 'touchTwo', 'makeSpaced'];
+const REMOVING: readonly CommandKind[] = ['rm', 'rmInFolder', 'rmOpenFile', 'rmSpaced', 'rmSlashes'];
 /** Typed after a command now and then, then erased with Backspace. */
 const STRAY = '#';
 
 const KIND_WEIGHTS: readonly [CommandKind, number][] = [
   ['mkdir', 6],
   ['mkdirTaken', 4],
+  ['mkdirSlash', 2],
+  ['makeSpaced', 3],
+  ['noOperand', 3],
   ['touch', 7],
   ['touchTwo', 2],
   ['touchTaken', 1],
@@ -61,6 +63,8 @@ const KIND_WEIGHTS: readonly [CommandKind, number][] = [
   ['rm', 4],
   ['rmInFolder', 4],
   ['rmOpenFile', 4],
+  ['rmSpaced', 1],
+  ['rmSlashes', 2],
   ['rmFolder', 2],
   ['rmMissing', 1],
   ['cd', 10],
@@ -69,10 +73,19 @@ const KIND_WEIGHTS: readonly [CommandKind, number][] = [
   ['cdRoot', 1],
   ['cdFile', 1],
   ['cdMissing', 1],
-  ['ls', 7],
+  ['cdHome', 2],
+  ['cdSpaced', 2],
+  ['cdSlashes', 5],
+  ['ls', 5],
+  ['lsFolder', 4],
+  ['lsFile', 2],
+  ['lsMissing', 2],
+  ['lsOptions', 2],
+  ['spaced', 3],
   ['pwd', 2],
   ['clear', 2],
-  ['unknown', 2],
+  ['unknown', 1],
+  ['almost', 3],
   ['blank', 1],
 ];
 
@@ -93,9 +106,9 @@ const openFile = (watch: Loaded): Path | null => (watch.selection.status === 'fi
 
 const commandsOf = (watch: Loaded, shell: Prompt) => shellCommands(watch.tree, shell.cwd, openFile(watch));
 
-/** File rows the model still has (B25: a removed file's row stays until the pane redraws), other than the open one. */
+/** File rows other than the open one. */
 const otherFiles = (watch: Loaded, pick: (path: Path) => boolean = () => true) =>
-  rowClicks((row) => row.kind === 'file' && row.path !== openFile(watch) && nodeAt(watch.tree, row.path) !== null && pick(row.path));
+  rowClicks((row) => row.kind === 'file' && row.path !== openFile(watch) && pick(row.path));
 
 /**
  * A half-typed or whole line: Enter once it is a command not gated, wherever
@@ -108,7 +121,7 @@ function draftActions(watch: Loaded, shell: Prompt): ActionGenerator<ActionTempl
   const whole = lines.includes(draft);
   const rests = lines.filter((line) => line.length > draft.length && line.startsWith(draft)).map((line) => line.slice(draft.length));
   const canGoOn = whole || rests.length > 0;
-  const sendable = !isGated(watch.tree, shell.cwd, draft);
+  const sendable = !isGated(draft);
   return weighted([
     [whole ? 30 : sendable && rests.length === 0 ? 2 : 0, enter],
     [rests.length > 0 && caret === draft.length ? 20 : 0, inConsole(() => rests.map(typeText))],
@@ -151,7 +164,7 @@ function paneActions(watch: Loaded, shell: Prompt): [number, ActionGenerator<Act
   // B21: a file named `.` or `..` never compiles.
   const compiles = text !== null && VALID_TEXTS.includes(text) && !FOLDER_NAMES.includes(name) && !isCompilerLoading();
   return [
-    [tooMany ? 1 : 4, rowClicks((r) => r.kind === 'folder' && !expanded.includes(r.path) && nodeAt(watch.tree, r.path) !== null)],
+    [tooMany ? 1 : 4, rowClicks((r) => r.kind === 'folder' && !expanded.includes(r.path))],
     [tooMany ? 8 : 1, rowClicks((r) => r.kind === 'folder' && expanded.includes(r.path) && r.path !== 'root')],
     // Selecting the working folder, so the pane creates where the console lists.
     [here ? 0 : folderMode ? 20 : 6, rowClicks((r) => r.path === shell.cwd && r.path !== 'root')],

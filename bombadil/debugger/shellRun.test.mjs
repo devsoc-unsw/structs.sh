@@ -1,15 +1,14 @@
 // shellRun.ts: what a line entered at the console's prompt does to the file
-// tree, the working folder (cwd) and the console (2c.2). The measured facts hold
-// except where a bug makes the page wrong; there these tests say what is right:
-// B22 (rm, ls PATH and cd find exactly the path named), B23 (verbs are whole
-// words; whitespace around arguments is ignored), B24 (mkdir a/b creates
-// nothing), B26 (cd drops empty path parts), B14 (a working folder deleted in
-// the pane: only pwd, clear, cd .. and cd root do anything). `output` is exactly
-// what the page prints after the echo, newlines included.
+// tree, the working folder (cwd) and the console (2c.2): verbs are whole words
+// and spaces around arguments are ignored (B23, B28), every message ends its line
+// (B24), rm, ls PATH and cd find exactly the path named (B22) and drop its empty
+// parts (B26), and in a working folder deleted in the pane nothing can be made
+// (B14). `output` is exactly what the page prints after the echo, newlines
+// included.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { EMPTY_TEXT } from './filesWatch.ts';
-import { isAlive, promptOf, runLine } from './shellRun.ts';
+import { isAlive, parseLine, promptOf, runLine } from './shellRun.ts';
 import { file, folder, root, without, withChild } from './filesWatchTestKit.mjs';
 import { deepFreeze, expectCall, SHELL_TREE as T, show } from './shellTestKit.mjs';
 
@@ -32,7 +31,9 @@ const NOT_A_FILE = (path) => `rm: ${path}: is not a file\n`;
 const NO_SUCH_FILE = (path) => `rm: ${path}: No such file exists\n`;
 const NO_SUCH = (path) => `cd: ${path}: No such file or directory\n`;
 const NOT_A_DIR = (path) => `cd: ${path}: Not a directory\n`;
-const EXISTS = 'failed to create a new directory, directory exists';
+const EXISTS = 'failed to create a new directory, directory exists\n';
+const NOT_LISTED = (path) => `ls: ${path}: No such file or directory\n`;
+const MISSING = (verb) => `${verb}: missing operand\n`;
 const SLASH_IN_FILE = 'Unable to create file: \'/\' cannot exists in a file name.\n';
 
 describe('names shared with Object.prototype and root', () => {
@@ -63,6 +64,16 @@ describe('promptOf', () => {
     for (const [cwd, prompt] of [['root', 'structs.sh/root % '], ['root/work/sub', 'structs.sh/root/work/sub % '], ['root/my dir', 'structs.sh/root/my dir % ']]) {
       expectCall('promptOf', promptOf, [cwd], prompt, 'measured: the input holds structs.sh/<cwd> % before the draft');
     }
+  });
+});
+
+describe('parseLine', () => {
+  it('splits a line into its first word and the rest, without the spaces around either', () => {
+    const lines = [
+      ['ls', 'ls', ''], ['  pwd ', 'pwd', ''], ['mkdir  d', 'mkdir', 'd'], [' mkdir  b  c ', 'mkdir', 'b  c'], ['touch\ta.c', 'touch', 'a.c'],
+      ['lsfoo', 'lsfoo', ''], ['', '', ''], ['   ', '', ''],
+    ];
+    for (const [line, verb, arg] of lines) expectCall('parseLine', parseLine, [line], { verb, arg }, 'the first word is the command, the rest its argument (B23, B28)');
   });
 });
 
@@ -108,13 +119,31 @@ describe('ls', () => {
     expectRun(T, 'root/work', 'ls sub', result(T, 'root/work', { output: 'deep.c\n' }), 'relative to cwd');
     expectRun(T, 'root', 'ls   empty  ', result(T, 'root', { output: '\n' }), 'whitespace around the argument is ignored; an empty folder prints the newline');
   });
-  it('ls PATH prints nothing when the path is not exactly a folder', () => {
-    const misses = [
-      ['ls nope', 'missing'], ['ls top.c', 'a file'], ['ls work/', 'an empty part misses (B26)'], ['ls //work', 'empty parts miss'],
-      ['ls nope/sub', 'B22: a missing part is not skipped'], ['ls .', 'no item called .'], ['ls work/..', 'no item called .. in work'],
+  it('ls PATH finds the path as cd does: empty parts dropped, `/` and root the root folder, .. alone the parent (B26)', () => {
+    const cases = [
+      ['root', 'ls work/', 'hello.c counter.c sub\n'], ['root', 'ls //work', 'hello.c counter.c sub\n'], ['root', 'ls work//sub', 'deep.c\n'],
+      ['root/work', 'ls /', ROOT_NAMES], ['root/work', 'ls root', ROOT_NAMES], ['root/work', 'ls ..', ROOT_NAMES], ['root', 'ls ..', ROOT_NAMES],
+      ['root/work/sub', 'ls ../', 'hello.c counter.c sub\n'], ['root', 'ls my dir', 'inner.c\n'],
     ];
-    for (const [line, why] of misses) expectNothing(T, 'root', line, why);
-    expectNothing(T, 'root/work', 'ls ../lists', '.. is only an item of that name, never the parent (B22)');
+    for (const [cwd, line, output] of cases) expectRun(T, cwd, line, result(T, cwd, { output }), 'the folder at that path is listed; ls never moves');
+  });
+  it('ls PATH of a file prints the argument as typed', () => {
+    for (const path of ['top.c', 'work/hello.c', 'work//hello.c', '/top.c', 'my file.c']) {
+      expectRun(T, 'root', `ls ${path}`, result(T, 'root', { output: `${path}\n` }), 'a file is named, not listed');
+    }
+  });
+  it('ls PATH of anything missing says so, the argument as typed', () => {
+    const misses = [
+      ['root', 'nope', 'missing'], ['root', 'nope/', 'missing, the slash kept in the message'], ['root', 'nope/sub', 'B22: a missing part is not skipped'], ['root', '.', 'no item called .'],
+      ['root', 'work/..', 'no item called .. in work'], ['root', 'top.c/x', 'below a file'], ['root/work', '../lists', '.. is the parent only when alone (B22)'], ['root/work', 'root/work', 'root is the root folder only when alone'],
+    ];
+    for (const [cwd, path, why] of misses) expectRun(T, cwd, `ls ${path}`, result(T, cwd, { output: NOT_LISTED(path) }), why);
+  });
+  it('leading options are ignored', () => {
+    for (const line of ['ls -la', 'ls -l -a', 'ls  -l ']) expectRun(T, 'root', line, result(T, 'root', { output: ROOT_NAMES }), 'only options: the working folder');
+    expectRun(T, 'root', 'ls -l work', result(T, 'root', { output: 'hello.c counter.c sub\n' }), 'the path comes after the options');
+    expectRun(T, 'root', 'ls  -l  -a  nope', result(T, 'root', { output: NOT_LISTED('nope') }), 'the message names the path, not the options');
+    expectRun(T, 'root', 'ls work -l', result(T, 'root', { output: NOT_LISTED('work -l') }), 'only leading words are options');
   });
   it('lsfoo is an unknown command, not ls (B23)', () => {
     expectNothing(T, 'root', 'lsfoo', 'B23: a verb counts only as a whole word');
@@ -133,18 +162,18 @@ describe('mkdir', () => {
     expectRun(T, 'root', 'mkdir   b   c   ', result(withChild(T, 'root', newFolder('b   c')), 'root'), 'whitespace inside the name is kept, around it dropped');
     expectRun(T, 'root', 'mkdir  d', result(withChild(T, 'root', newFolder('d')), 'root'), 'B23: two spaces after mkdir still name "d", not " d"');
   });
-  it('a taken name (folder or file) prints the measured message with no newline and creates nothing', () => {
-    expectRun(T, 'root', 'mkdir work', result(T, 'root', { output: EXISTS }), 'measured: a folder of that name exists; B24: the message does not end its line');
-    expectRun(T, 'root', 'mkdir top.c', result(T, 'root', { output: EXISTS }), 'measured: a file of that name exists too');
+  it('a taken name (folder or file) prints a message and creates nothing (B24)', () => {
+    expectRun(T, 'root', 'mkdir work', result(T, 'root', { output: EXISTS }), 'a folder of that name exists');
+    expectRun(T, 'root', 'mkdir top.c', result(T, 'root', { output: EXISTS }), 'a file of that name exists');
     expectRun(T, 'root/work', 'mkdir sub', result(T, 'root/work', { output: EXISTS }), 'taken in cwd');
   });
-  it('a name with "/" prints "mkdir: cannot create directory NAME" with no newline and creates nothing (B24)', () => {
+  it('a name with "/" prints "mkdir: cannot create directory NAME" and creates nothing (B24)', () => {
     for (const name of ['a/b', '/x', 'x/', 'work/new']) {
-      expectRun(T, 'root', `mkdir ${name}`, result(T, 'root', { output: `mkdir: cannot create directory ${name}` }), 'B24: the page creates the folder all the same; right is to create nothing');
+      expectRun(T, 'root', `mkdir ${name}`, result(T, 'root', { output: `mkdir: cannot create directory ${name}\n` }), 'refused, and the message ends its line');
     }
   });
   it('mkdir alone prints "mkdir: missing operand" and a newline (B23)', () => {
-    for (const line of ['mkdir', 'mkdir   ', '  mkdir']) expectRun(T, 'root', line, result(T, 'root', { output: 'mkdir: missing operand\n' }), 'B23: the page creates a folder called mkdir instead');
+    for (const line of ['mkdir', 'mkdir   ', '  mkdir']) expectRun(T, 'root', line, result(T, 'root', { output: MISSING('mkdir') }), 'no folder called mkdir (B23)');
   });
   it('mkdirx is an unknown command (B23)', () => {
     expectNothing(T, 'root', 'mkdirx', 'B23: a verb counts only as a whole word');
@@ -166,7 +195,7 @@ describe('touch', () => {
     expectNothing(T, 'root', 'touch top.c hello.c', 'every name is taken; same tree object');
   });
   it('whitespace around and between names is ignored (B23)', () => {
-    expectRun(T, 'root', 'touch  a.c', result(withChild(T, 'root', newFile('a.c')), 'root'), 'B23: the page also makes a file with an empty name');
+    expectRun(T, 'root', 'touch  a.c', result(withChild(T, 'root', newFile('a.c')), 'root'), 'no file with an empty name');
     expectRun(T, 'root', 'touch   a.c    b.c  ', result(withChild(withChild(T, 'root', newFile('a.c')), 'root', newFile('b.c')), 'root'), 'no empty names from runs of spaces');
   });
   it('a "/" anywhere prints the measured message and creates nothing at all', () => {
@@ -174,8 +203,11 @@ describe('touch', () => {
       expectRun(T, 'root', line, result(T, 'root', { output: SLASH_IN_FILE }), 'measured: the whole command is refused, other names too');
     }
   });
-  it('touch alone and touchy do nothing (B23)', () => {
-    for (const line of ['touch', 'touch   ', 'touchy', 'touchy a.c']) expectNothing(T, 'root', line, 'B23: the page creates an item called touch or touchy');
+  it('touch alone prints "touch: missing operand" (B23)', () => {
+    for (const line of ['touch', 'touch   ', ' touch']) expectRun(T, 'root', line, result(T, 'root', { output: MISSING('touch') }), 'no file called touch');
+  });
+  it('touchy is an unknown command (B23)', () => {
+    for (const line of ['touchy', 'touchy a.c']) expectNothing(T, 'root', line, 'B23: a verb counts only as a whole word');
   });
 });
 
@@ -200,16 +232,25 @@ describe('rm', () => {
     ];
     for (const [cwd, path, why] of misses) expectRun(T, cwd, `rm ${path}`, result(T, cwd, { output: NO_SUCH_FILE(path) }), `B22 (${why}): removes nothing`);
   });
-  it('an empty path part misses (B26)', () => {
-    for (const path of ['work//hello.c', '/top.c', 'work/hello.c/', '//top.c']) expectRun(T, 'root', `rm ${path}`, result(T, 'root', { output: NO_SUCH_FILE(path) }), 'an empty part names nothing');
+  it('empty path parts are dropped, and messages keep them (B26)', () => {
+    for (const [path, removed] of [['work//hello.c', 'root/work/hello.c'], ['/top.c', 'root/top.c'], ['work/hello.c/', 'root/work/hello.c'], ['//top.c', 'root/top.c']]) {
+      expectRun(T, 'root', `rm ${path}`, result(without(T, removed), 'root', { removed }), `the file at ${removed} goes`);
+    }
+    expectRun(T, 'root', 'rm work//', result(T, 'root', { output: NOT_A_FILE('work//') }), 'a folder');
+    expectRun(T, 'root', 'rm //nope.c', result(T, 'root', { output: NO_SUCH_FILE('//nope.c') }), 'missing');
+    for (const cwd of ['root', 'root/work']) expectRun(T, cwd, 'rm /', result(T, cwd, { output: NOT_A_FILE('/') }), '/ is the root folder');
   });
   it('.. and . are only items of that name', () => {
     const tree = deepFreeze(root(file('..'), folder('.', file('x.c')), file('x.c')));
     expectRun(tree, 'root', 'rm ..', result(without(tree, 'root/..'), 'root', { removed: 'root/..' }), 'a file called .. is a file like any other');
     expectRun(tree, 'root', 'rm ./x.c', result(without(tree, 'root/./x.c'), 'root', { removed: 'root/./x.c' }), 'a folder called . holds its own x.c; root/x.c stays');
+    for (const path of ['..', 'root', 'root/top.c']) expectRun(T, 'root/work', `rm ${path}`, result(T, 'root/work', { output: NO_SUCH_FILE(path) }), 'only cd and ls take .. as the parent and root as the root folder');
   });
-  it('rm alone and rmdir do nothing (B23)', () => {
-    for (const line of ['rm', 'rm   ', 'rmdir work', 'rmx top.c']) expectNothing(T, 'root', line, 'B23: the page answers about rm, rmdir work or rmx');
+  it('rm alone prints "rm: missing operand" (B23)', () => {
+    for (const line of ['rm', 'rm   ', ' rm']) expectRun(T, 'root', line, result(T, 'root', { output: MISSING('rm') }), 'no file is named');
+  });
+  it('rmdir is an unknown command (B23)', () => {
+    for (const line of ['rmdir work', 'rmx top.c']) expectNothing(T, 'root', line, 'B23: a verb counts only as a whole word');
   });
 });
 
@@ -244,11 +285,17 @@ describe('cd', () => {
     for (const [cwd, path] of misses) expectRun(T, cwd, `cd ${path}`, result(T, cwd, { output: NO_SUCH(path) }), 'measured; B22: no part is skipped, .. only as the whole argument');
   });
   it('empty path parts are dropped: the new cwd is the clean path (B26)', () => {
-    const cases = [['root', 'cd work/', 'root/work'], ['root', 'cd //work', 'root/work'], ['root', 'cd work//sub', 'root/work/sub'], ['root/work', 'cd sub/', 'root/work/sub'], ['root', 'cd /', 'root']];
-    for (const [cwd, line, next] of cases) expectRun(T, cwd, line, result(T, next), 'B26: the page keeps the slashes in cwd (structs.sh/root///work/)');
+    const cases = [['root', 'cd work/', 'root/work'], ['root', 'cd //work', 'root/work'], ['root', 'cd work//sub', 'root/work/sub'], ['root/work', 'cd sub/', 'root/work/sub'], ['root', 'cd /', 'root'],
+      ['root/work/sub', 'cd /', 'root'], ['root/work/sub', 'cd ../', 'root/work'], ['root/work', 'cd /root/', 'root']];
+    for (const [cwd, line, next] of cases) expectRun(T, cwd, line, result(T, next), 'no slashes are kept in cwd');
+    expectRun(T, 'root', 'cd top.c/', result(T, 'root', { output: NOT_A_DIR('top.c/') }), 'the message quotes the path as typed');
   });
-  it('cd alone, cdwork and CD do nothing (B23)', () => {
-    for (const line of ['cd', 'cd   ', 'cdwork', 'CD work']) expectNothing(T, 'root/work', line, 'B23: the page answers about cd; CD is not cd');
+  it('cd alone goes to root and prints nothing (B23)', () => {
+    for (const line of ['cd', 'cd   ', ' cd']) expectRun(T, 'root/work/sub', line, result(T, 'root'), 'as in a terminal, cd alone goes home');
+    expectNothing(T, 'root', 'cd', 'already in root');
+  });
+  it('cdwork and CD are unknown commands (B23)', () => {
+    for (const line of ['cdwork', 'cdx work', 'CD work']) expectNothing(T, 'root/work', line, 'B23: a verb counts only as a whole word; CD is not cd');
   });
 });
 
@@ -268,7 +315,7 @@ describe('a working folder deleted in the pane (B14 fixed)', () => {
     expectRun(DEAD, 'root/work', 'clear', result(DEAD, 'root/work', { clears: true }), 'clear works anywhere');
     expectRun(DEAD, DEEP, 'cd ..', result(DEAD, 'root/work'), 'cd .. drops the last part, even into another dead folder');
     expectRun(DEAD, 'root/work', 'cd ..', result(DEAD, 'root'), 'cd .. reaches a live folder again');
-    expectRun(DEAD, DEEP, 'cd root', result(DEAD, 'root'), 'cd root always works');
+    for (const line of ['cd root', 'cd', 'cd /']) expectRun(DEAD, DEEP, line, result(DEAD, 'root'), 'root is always there');
   });
   it('ls, touch and mkdir print not-found messages and change nothing', () => {
     expectRun(DEAD, 'root/work', 'ls', result(DEAD, 'root/work', { output: 'ls: .: No such file or directory\n' }), 'ls in a dead folder');
@@ -276,7 +323,31 @@ describe('a working folder deleted in the pane (B14 fixed)', () => {
     expectRun(DEAD, 'root/work', 'touch a.c b.c', result(DEAD, 'root/work', { output: 'touch: a.c: No such file or directory\ntouch: b.c: No such file or directory\n' }), 'touch multiple in a dead folder');
     expectRun(DEAD, 'root/work', 'touch a/b', result(DEAD, 'root/work', { output: SLASH_IN_FILE }), 'slash check comes before dead-folder check');
     expectRun(DEAD, 'root/work', 'mkdir d', result(DEAD, 'root/work', { output: 'mkdir: d: No such file or directory\n' }), 'mkdir in a dead folder');
-    expectRun(DEAD, 'root/work', 'mkdir a/b', result(DEAD, 'root/work', { output: 'mkdir: cannot create directory a/b' }), 'slash check comes before dead-folder check');
+    expectRun(DEAD, 'root/work', 'mkdir a/b', result(DEAD, 'root/work', { output: 'mkdir: cannot create directory a/b\n' }), 'slash check comes before dead-folder check');
+  });
+  it('ls PATH still finds what is above the dead folder', () => {
+    const names = 'lists empty hello.c top.c my file.c my dir\n';
+    for (const line of ['ls ..', 'ls /', 'ls root']) expectRun(DEAD, 'root/work', line, result(DEAD, 'root/work', { output: names }), 'root is there');
+    expectRun(DEAD, DEEP, 'ls ..', result(DEAD, DEEP, { output: NOT_LISTED('..') }), 'the parent is deleted too');
+    expectRun(DEAD, 'root/work', 'ls sub', result(DEAD, 'root/work', { output: NOT_LISTED('sub') }), 'nothing exists in a dead folder');
+  });
+  it('rm of the root folder, cd .. and ls do not care whether a file took its place', () => {
+    const replaced = withChild(DEAD, 'root', file('work', 'W'));
+    for (const [tree, what] of [[DEAD, 'root/work is deleted'], [replaced, 'a file called work took its place']]) {
+      for (const path of ['/', '///']) {
+        for (const cwd of ['root/work', DEEP]) expectRun(tree, cwd, `rm ${path}`, result(tree, cwd, { output: NOT_A_FILE(path) }), `${path} is always the root folder; ${what}`);
+      }
+      for (const line of ['cd ..', 'cd ../']) {
+        expectRun(tree, DEEP, line, result(tree, 'root/work'), `up one folder; ${what}`);
+        expectRun(tree, 'root/work', line, result(tree, 'root'), `up to root; ${what}`);
+      }
+      for (const line of ['ls', 'ls -la']) {
+        for (const cwd of ['root/work', DEEP]) expectRun(tree, cwd, line, result(tree, cwd, { output: NOT_LISTED('.') }), `the working folder is gone; ${what}`);
+      }
+    }
+  });
+  it('a missing operand is said first', () => {
+    for (const verb of ['mkdir', 'touch', 'rm']) expectRun(DEAD, 'root/work', verb, result(DEAD, 'root/work', { output: MISSING(verb) }), 'nothing was named');
   });
   it('rm and cd print their not-found messages and change nothing', () => {
     for (const path of ['top.c', 'hello.c', 'lists/linked_list.c']) {

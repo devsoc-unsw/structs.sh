@@ -464,7 +464,11 @@ both before fuzzing deeper debugger workflows.
       the working folder, files and folders in it or below (also through a
       folder path, and the open file), folders for `rm`, files for `cd`,
       missing names, `cd ..` and `cd root`, `ls`, `pwd`, `clear`, unknown
-      words (`foo`, `cat hello.c`, `CD work`) and blank lines. A command is
+      words (`foo`, `cat hello.c`, `CD work`) and blank lines. They also come
+      oddly spaced or after a space (B23, B28), without an argument, as words
+      that only start with a command (`lsfoo`), and with empty path parts
+      (`cd work/`, B26); `ls` also takes a folder, a file, a missing item or
+      options, and `mkdir` a name with `/` (B24). A command is
       typed whole, in two texts, or with a stray letter erased by Backspace,
       and Enter waits until it is whole. In between it clicks folder and file
       rows, creates and deletes in the pane (so items made in one place show
@@ -476,15 +480,14 @@ both before fuzzing deeper debugger workflows.
       the caret with ArrowLeft and ArrowRight or erases a character with
       Delete, and presses Enter from the middle of the line (B12).
     - Pure models: `shellRun.ts` (what a line should do to the tree and the
-      working folder, and what it prints; where a client bug makes the page
-      wrong it says what is right), `shellWatch.ts` (`prompt`, `compiling`,
-      `running`, `stopping`: the working folder, the draft and the console's lines, a
-      last line without a newline continued by the next text) and
-      `treeLag.ts` (the pane one command behind until it redraws, B25);
+      working folder, and what it prints) and `shellWatch.ts` (`prompt`,
+      `compiling`, `running`, `stopping`: the working folder, the draft and
+      the console's lines, a last line without a newline continued by the
+      next text);
       `shellChecks.ts` compares the console's input, mirror and lines, and a
       session's gcc line. `filesWatch.ts` gains `shellRan` (the tree
       replaced; `rm` of the open file leaves it selected, as Delete does,
-      B14). `shellExtractor.ts` keeps the shell watch and the lag, and
+      B14). `shellExtractor.ts` keeps the shell watch, and
       `filesExtractor.ts` calls it after the pane's events, so commands and
       the pane change one model of the tree.
     - Properties (`bombadil/debugger/shellProperties.ts`): at the prompt and
@@ -496,13 +499,11 @@ both before fuzzing deeper debugger workflows.
       input's caret, at the prompt where the keys typed put it
       (`consoleCaretShown`, B12); after Ctrl+C the prompt is
       back within 2s (`promptReturns`).
-      Every file manager property applies; `treeShown` accepts the pane one
-      command behind until it redraws, so it also covers the pane catching
-      up.
+      Every file manager property applies; `treeShown` requires the pane to
+      show what a command did at once (B25).
     - `touch` and `mkdir` exercise object property names and reject `__proto__`.
-      Gates in the generator only (`shellCommands.ts`): B23,
-      B24, B26 and B28; it never clicks a row the pane still shows after `rm`
-      (B25). B27 and the missing newlines of B24 are expected by the model.
+      The generator (`shellCommands.ts`) never makes an item with a
+      digits-only name, because of key ordering. The model expects B27.
     - Run it as a seventh entry in the `bombadil-debugger` matrix.
   - **2c.3. `Configure` annotations. (Done in #202.)**
     - The client has only two roles, Linked List Node and Not Visualized:

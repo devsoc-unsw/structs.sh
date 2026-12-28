@@ -14,6 +14,7 @@ import AddIcon from '@mui/icons-material/Add';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
 import { useUserFsStateStore } from '@/visualiser-debugger/Store/userFsStateStore';
 import { useSaveStatusStore } from '@/visualiser-debugger/Store/saveStatusStore';
+import { useTreeVersionStore } from '@/visualiser-debugger/Store/treeVersionStore';
 import Folder from './Folder';
 import './css/WorkspaceSelector.css';
 import { IFileDirNode, IFileFileNode, IFileType } from './FS/IFileSystem';
@@ -29,7 +30,8 @@ const WorkspaceSelector = ({ onOpenFile }: { onOpenFile?: () => void }) => {
     useUserFsStateStore();
   const saveStatus = useSaveStatusStore((state) => state.status);
   const [dialog, dispatchDialog] = useReducer(transitionDialog, CLOSED_DIALOG);
-  const [, forceRerender] = useReducer((x) => x + 1, 0);
+  // The tree is changed in place, so this is what redraws it.
+  useTreeVersionStore((state) => state.version);
   const fileButtonStyle = {
     width: 'var(--file-action-size, 30px)',
     height: 'var(--file-action-size, 30px)',
@@ -115,7 +117,6 @@ const WorkspaceSelector = ({ onOpenFile }: { onOpenFile?: () => void }) => {
         } else {
           resetRootPaths();
         }
-        forceRerender();
         handleClose();
         return;
       }

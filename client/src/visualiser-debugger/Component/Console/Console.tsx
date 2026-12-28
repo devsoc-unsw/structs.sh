@@ -6,22 +6,14 @@ import { useGlobalStore } from '@/visualiser-debugger/Store/globalStateStore';
 import { useFrontendStateStore } from '@/visualiser-debugger/Store/frontendStateStore';
 import useConsolePathStore from '@/visualiser-debugger/Store/consolePathStore';
 import CustomCaret from './CustomCaret';
+import { runCommand } from './runCommand';
 
 type ConsoleProp = {
   scrollToBottom: () => void;
 };
 
 const Console = ({ scrollToBottom }: ConsoleProp) => {
-  const {
-    prefix,
-    clearConsole,
-    printWorkingDir,
-    createNewDir,
-    changeDir,
-    listFiles,
-    createNewFile,
-    removeFile,
-  } = useConsolePathStore();
+  const prefix = useConsolePathStore((state) => state.prefix);
   const [input, setInput] = useState(prefix);
   const inputElement = useRef<HTMLInputElement>(null);
 
@@ -31,42 +23,6 @@ const Console = ({ scrollToBottom }: ConsoleProp) => {
   useEffect(() => {
     setInput(isSessionActive ? '' : prefix);
   }, [isSessionActive, prefix]);
-
-  // Every time when user add input to console, check the corresponding command
-  useEffect(() => {
-    if (consoleChunks.length <= 0) return;
-    const consoleIndex = consoleChunks.length - 1;
-    if (!consoleChunks[consoleIndex].startsWith(prefix)) return;
-
-    // Running user command
-    const command = consoleChunks[consoleIndex].trim().replace(`${prefix}`, '');
-    if (command === 'clear') clearConsole();
-    else if (command === 'pwd') printWorkingDir();
-    else if (command.startsWith('ls')) listFiles();
-    else if (command.startsWith('mkdir')) {
-      const dirName = command.replace('mkdir ', '');
-      createNewDir(dirName);
-    } else if (command.startsWith('cd')) {
-      const dirPath = command.replace('cd ', '');
-      changeDir(dirPath);
-    } else if (command.startsWith('touch')) {
-      const fileName = command.replace('touch ', '');
-      createNewFile(fileName);
-    } else if (command.startsWith('rm')) {
-      const fileName = command.replace('rm ', '');
-      removeFile(fileName);
-    }
-  }, [
-    consoleChunks,
-    changeDir,
-    clearConsole,
-    createNewDir,
-    createNewFile,
-    listFiles,
-    prefix,
-    printWorkingDir,
-    removeFile,
-  ]);
 
   const handleInput = async (currInput: string) => {
     if (isSessionActive) {
@@ -80,13 +36,15 @@ const Console = ({ scrollToBottom }: ConsoleProp) => {
     }
   };
 
-  const clearInput = () => {
+  const handleEnter = () => {
     if (isSessionActive) {
       setInput('');
       return;
     }
 
-    setInput(prefix);
+    runCommand(input.slice(prefix.length));
+    // The command may have changed the working folder.
+    setInput(useConsolePathStore.getState().prefix);
   };
 
   const focus = () => {
@@ -120,7 +78,7 @@ const Console = ({ scrollToBottom }: ConsoleProp) => {
         <CustomCaret
           input={input}
           handleInput={handleInput}
-          clearInput={clearInput}
+          onEnter={handleEnter}
           scrollToBottom={scrollToBottom}
           inputRef={inputElement}
         />

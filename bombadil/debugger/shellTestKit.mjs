@@ -1,5 +1,5 @@
-// Helpers shared by the console shell unit tests (2c.2): shellRun, shellWatch,
-// shellChecks and treeLag. Inputs are deep-frozen, so a function that mutates
+// Helpers shared by the console shell unit tests (2c.2): shellRun, shellWatch
+// and shellChecks. Inputs are deep-frozen, so a function that mutates
 // them throws. Trees come from filesWatchTestKit.mjs: folders hold their
 // children in stored order, a file's text is opaque.
 import assert from 'node:assert/strict';

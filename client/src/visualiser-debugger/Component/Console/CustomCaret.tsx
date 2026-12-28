@@ -4,7 +4,7 @@ import styles from '../../../styles/CustomCaret.module.css';
 type CustomCaretProps = {
   input: string;
   handleInput: (currInput: string) => void;
-  clearInput: () => void;
+  onEnter: () => void;
   scrollToBottom: () => void;
   inputRef: React.RefObject<HTMLInputElement | null>;
 };
@@ -12,14 +12,14 @@ type CustomCaretProps = {
 const CustomCaret = ({
   input,
   handleInput,
-  clearInput,
+  onEnter,
   scrollToBottom,
   inputRef,
 }: CustomCaretProps) => {
   const { handleOnBlur, handleKeyDown, cursorPosition, paused } = useCursor(
     input,
     inputRef,
-    clearInput,
+    onEnter,
     scrollToBottom
   );
 

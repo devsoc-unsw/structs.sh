@@ -1,5 +1,6 @@
 import { IFileDirNode, IFileFileNode, IFileSystem, INITIAL_LOCAL_STORAGE_FS } from './IFileSystem';
 import { useSaveStatusStore } from '../../../Store/saveStatusStore';
+import { useTreeVersionStore } from '../../../Store/treeVersionStore';
 
 const isValidEntryName = (name: string): boolean =>
   name.length > 0 && !name.includes('/') && name !== '__proto__';
@@ -58,7 +59,7 @@ export class LocalStorageFS implements IFileSystem {
       return false;
     }
     dir.children[file.name] = file;
-    this.saveChanges();
+    this.itemsChanged();
     return true;
   }
 
@@ -71,7 +72,7 @@ export class LocalStorageFS implements IFileSystem {
       return false;
     }
     parentDir.children[dir.name] = dir;
-    this.saveChanges();
+    this.itemsChanged();
     return true;
   }
 
@@ -80,7 +81,7 @@ export class LocalStorageFS implements IFileSystem {
     const parent = this.getDirFromPath(file.parentPath);
     if (parent && Object.hasOwn(parent.children, file.name)) {
       delete parent.children[file.name];
-      this.saveChanges();
+      this.itemsChanged();
     }
   }
 
@@ -96,6 +97,11 @@ export class LocalStorageFS implements IFileSystem {
 
   getRootDirectory(): IFileDirNode {
     return this.root;
+  }
+
+  private itemsChanged(): void {
+    this.saveChanges();
+    useTreeVersionStore.setState(({ version }) => ({ version: version + 1 }));
   }
 
   /** Saves the tree to `localStorage`. When storage is full the tree stays in memory for the session. */

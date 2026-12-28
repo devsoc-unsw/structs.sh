@@ -113,7 +113,7 @@ and remove any temporary action-generator workaround recorded below.
     - Names every object has (`constructor`, `toString`, `__proto__`): `File already exists.`
     - *Console (2c.2):* `touch root` at the prompt in `root` stores a file called `root`; `ls` there then lists nothing, and the next `touch`, `mkdir` or `rm` blanks the whole page (uncaught TypeError, empty body), again after every reload, as the file stays stored and the pane cannot delete it either. `mkdir root` in `root` sends everything made at the prompt in `root` into it.
   - **Root cause:** names are used as keys of plain objects and as path segments without checks; `findNodeByPath` splits on `/` and skips a segment called `root`.
-  - **Fix:** The pane and shell now exercise `root`, `constructor`, `toString` and `hasOwnProperty`. The pane must reject `/` and `__proto__` without closing Create. `touch` and `mkdir` reject `__proto__` with an error. Other operands of `touch` still work. The generator skips digits-only names because JavaScript orders integer keys before other keys. The `mkdir` slash case still waits on B24.
+  - **Fix:** The pane and shell now exercise `root`, `constructor`, `toString` and `hasOwnProperty`. The pane must reject `/` and `__proto__` without closing Create. `touch` and `mkdir` reject `__proto__` with an error. Other operands of `touch` still work. The generator skips digits-only names because JavaScript orders integer keys before other keys. `mkdir a/b` is typed too since B24 was fixed.
 
 - **B18. Text typed with no file open is saved as the root folder's `data`.** (Fixed in #262.)
   - **Found by:** `2c.1` probes on `/debugger`; with the gate removed, `treeStored` (`root: expected a folder without data`) and `openFileShown` fail at once in a live `debugger-files` run.
@@ -139,31 +139,31 @@ and remove any temporary action-generator workaround recorded below.
 
 - **B22. [Fixed in #245] `rm` deletes a file that was not named.** (Work is lost, as serious as B14.)
   - **Found by:** `2c.2` probes on `/debugger`; with the gate removed, `treeStored` and `consoleShown` fail at once in a live `debugger-shell` run (`rm nope/main` removed `root/main` and printed nothing; `rm ../counter.c` removed `counter.c` from the working folder).
-  - **Fix:** #245 made `LocalStorageFS.findNodeByPath` exact (no skipped segments) and fixed `rm` on missing paths to print `rm: <name>: No such file exists`. Removed the `throughFolders` and `misnamedByCd` gates in `shellCommands.ts` (empty path segments remain gated with B26).
+  - **Fix:** #245 made `LocalStorageFS.findNodeByPath` exact (no skipped segments) and fixed `rm` on missing paths to print `rm: <name>: No such file exists`. Removed the `throughFolders` and `misnamedByCd` gates in `shellCommands.ts`.
 
-- **B23. Commands are recognised by their first letters, and a missing or oddly spaced name is taken literally.**
+- **B23. Commands are recognised by their first letters, and a missing or oddly spaced name is taken literally.** (Fixed in #301.)
   - **Found by:** `2c.2` probes on `/debugger`; with the gate removed, a live `debugger-shell` run fails at once: `mkdir` alone (`consoleShown`: expected `mkdir: missing operand`, and `treeStored`: a folder called `mkdir`), `touch  a` (`treeStored`: a file with an empty name) and `rmdir x` (`consoleShown`: `rm: rmdir x: is not a file` shown).
   - **Repro:** at the prompt, `mkdir` and `touch` alone create an item called `mkdir` or `touch` (so `mkdir: missing operand` can never show); `touchy` creates `touchy`; `lsfoo` lists; `rmdir work` answers `rm: rmdir work: is not a file`; `rm` and `cd` alone answer about `rm` and `cd`; `touch  a.c` (two spaces) also creates a file with an empty name; `mkdir  d` creates ` d`; `ls work` lists the working folder, not `work`.
   - **Root cause:** `Console.tsx` tests `command.startsWith('ls')` (and `mkdir`, `cd`, `touch`, `rm`) and takes the argument as `command.replace('mkdir ', '')`, so the verb need not be a whole word and a line without the space keeps the verb as its argument; `listFiles` takes no argument.
-  - **Temporary gate:** `bombadil/debugger/shellCommands.ts` (`isGated`): none of these is entered; `ls` only alone. `shellRun.ts` takes verbs as whole words, ignores spaces around arguments and lists `ls PATH`. Remove the gate when fixing B23.
+  - **Fix:** a command is the whole first word of the line, and its argument what follows it, without the spaces around it. `mkdir`, `touch` and `rm` alone say `missing operand`, `cd` alone goes to `root`, and `ls PATH` lists a folder or names a file. `shellCommands.ts` types such lines: oddly spaced, without an argument, words that only start with a command, `ls` with a path or options.
 
-- **B24. `mkdir` error messages lack a trailing newline (folder creation on `mkdir a/b` fixed in #245).**
+- **B24. `mkdir` error messages lack a trailing newline (folder creation on `mkdir a/b` fixed in #245).** (Fixed in #301.)
   - **Found by:** `2c.2` probes on `/debugger`.
   - **Repro:** neither `mkdir` error message (`mkdir: cannot create directory ...`, `failed to create a new directory, directory exists`) ends its line, so the next prompt runs on in the same line (`...directory existsstructs.sh/root % pwd`). (#245 added the missing `return`, so `mkdir a/b` no longer creates `a/b`.)
   - **Root cause:** `consolePathStore.createNewDir` omits `\n` on both error messages.
-  - **Temporary gate:** `bombadil/debugger/shellCommands.ts` (`isGated`): no `/` in a `mkdir` name (also refused by `isForbiddenName`). The missing newline is not gated: `shellRun.ts` prints both messages without one, as the page does. When fixing the rest of B24, end both messages with `\n` in `shellRun.ts` and its tests.
+  - **Fix:** every message ends its line. `shellRun.ts` expects it, and `shellCommands.ts` types `mkdir a/b`.
 
-- **B25. The file pane is one command behind the console.**
+- **B25. The file pane is one command behind the console.** (Fixed in #301.)
   - **Found by:** `2c.2` probes on `/debugger`.
   - **Repro:** at the prompt, `touch a.c`: the pane lacks `a.c` until it redraws; after `rm a.c` it still shows `a.c`. It redraws when the console gets more text (any further line entered, even an empty one, or the output of the same command), when a file row is clicked, a folder expanded, a dialog opened or closed, the theme toggled, or Compile clicked; collapsing a folder may not redraw the rest. Only the last command that changed the tree and printed nothing can be missing. Clicking the row of a file just removed opens nothing, and typing then is saved as its folder's `data` (as B18 does to `root`).
   - **Root cause:** `Console.tsx` runs the command in an effect after the render that shows its echo, and `consolePathStore` changes `LocalStorageFS` in place without updating any store, so nothing redraws the pane after the command.
-  - **Temporary gate:** none for the pane: `treeLag.ts` lets `treeShown` accept the tree before the last command until the next redraw. `bombadil/debugger/shellActions.ts` never clicks a row the model no longer has. When fixing B25, remove the lag from `shownRowsProblem` (`shellExtractor.ts`) and that filter.
+  - **Fix:** the pane follows every item added or deleted through `LocalStorageFS`. `treeLag.ts` is gone: `treeShown` requires the pane to match the tree right after each command.
 
-- **B26. `cd` keeps slashes as typed.**
+- **B26. `cd` keeps slashes as typed.** (Fixed in #301.)
   - **Found by:** `2c.2` probes on `/debugger`; with the gate removed, `consoleShown` fails at once in a live `debugger-shell` run (`cd <b>x/` in `root/work`: expected the prompt `structs.sh/root/work/<b>x % `, shown `structs.sh/root/work/<b>x/ % `).
   - **Repro:** `cd work/`, `cd //work`, `cd /` and `cd work//sub` give prompts like `structs.sh/root///work/ % `; items made there are stored with paths like `root///work//t`, and `cd ..` only drops a slash.
   - **Root cause:** `consolePathStore.changeDir` checks the path with `findNodeByPath` and `doesDirExists`, which drop empty segments, but keeps `${currWorkingDir}/${dirPath}` as typed.
-  - **Temporary gate:** `bombadil/debugger/shellCommands.ts` (`isGated`): no `cd` path with an empty part. `shellRun.ts` drops empty parts (`cd /` is `root`). Remove the gate when fixing B26.
+  - **Fix:** `cd`, `ls` and `rm` drop the empty parts of a path, and `cd /` goes to `root`. `shellCommands.ts` types such paths.
 
 - **B27. The console's messages and argument handling are inconsistent.** (Minor.)
   - **Found by:** `2c.2` probes on `/debugger`.
@@ -171,11 +171,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `Console.tsx` ignores unknown commands; `createNewFile` splits its argument at spaces and `createNewDir` does not.
   - **Temporary gate:** none. `shellRun.ts` expects it. When fixing B27, change `shellRun.ts` and its tests to the new messages.
 
-- **B28. A command after a leading space does nothing.** (Minor.)
+- **B28. A command after a leading space does nothing.** (Fixed in #301.)
   - **Found by:** `2c.2` implementation, by a probe on the production build; with the gate removed, `consoleShown` fails in a live `debugger-shell` run (` pwd`: expected `/root`, shown nothing).
   - **Repro:** at the prompt type ` ls`, `  pwd` or ` mkdir sp` and Enter: the line is echoed and nothing else happens; without the space each works.
   - **Root cause:** `Console.tsx` trims the whole console chunk (prompt and line) and then removes the prompt with its trailing space, so the line keeps its leading spaces and no `startsWith` matches.
-  - **Temporary gate:** `bombadil/debugger/shellCommands.ts` (`isGated`): a line starting with a space is entered only when it would do nothing anyway. `shellRun.ts` trims the line. Remove the gate when fixing B28.
+  - **Fix:** the line is trimmed before its command is read. `shellCommands.ts` types commands after a space.
 
 - **B29. A type set to Not Visualized is still drawn.**
   - **Found by:** `2c.3` probes on `/debugger`; with the gate removed, `drawingShown` fails in a live `debugger-configure` run (`struct item` Not Visualized: expected only `0x0<-solo`, drawn also `10<-list`, `20`, `30<-last`).
