@@ -64,7 +64,7 @@ function commit(paths, command) {
 before(() => {
   mkdirSync(repo);
   git('init', '-q', '-b', 'main', '--template=');
-  symlinkSync(scriptsDir, join(repo, 'scripts'));
+  symlinkSync(scriptsDir, join(repo, 'scripts'), 'junction'); // Windows lets any user make a junction.
   commit(['client/a.ts', 'docs/b.md']);
   git('tag', 'start');
 });
@@ -112,8 +112,8 @@ const workflow = readFileSync(join(scriptsDir, '../.github/workflows/e2e.yml'), 
 const job = (name) => read(read(workflow, 'jobs'), name);
 const stepsOf = (name) => (read(job(name), 'steps') ?? '').split(/^- /m).slice(1).map((step) => step.replace(/^ {2}/gm, ''));
 
-function onlyRunStep(name) {
-  const [step, ...others] = stepsOf(name).filter((each) => read(each, 'run'));
+function onlyRunStep(name, condition) {
+  const [step, ...others] = stepsOf(name).filter((each) => read(each, 'run') && read(each, 'if') === condition);
   const script = read(step, 'run');
   assert.ok(script && !others.length && !script.includes('${{'),
     `job ${name}: expected one step with run:, its script free of \${{ }}, received ${fmt(script)} and ${others.length} more`);
@@ -137,6 +137,8 @@ function assertNeeds(name, expected) {
 }
 
 const TEXT_EDIT = "github.event.action == 'edited' && !github.event.changes.base";
+
+const TESTED = `\${{ !(${TEXT_EDIT}) }}`;
 
 describe('e2e.yml: triggers', () => {
   it('runs when a PR is opened, reopened, pushed to or edited', () => {
@@ -227,15 +229,25 @@ describe('e2e.yml: jobs that depend on changes', () => {
 });
 
 describe('e2e.yml: required check e2e', () => {
-  it('has another name on a title or description edit', () => {
-    assertText('e2e, name', read(job('e2e'), 'name'), `\${{ ${TEXT_EDIT} && 'e2e (not rerun)' || 'e2e' }}`);
+  // GitHub reads the check from the newest run of the workflow, so a run without it blocks the PR.
+  it('has the same name on a title or description edit', () => {
+    assertText('e2e, name', read(job('e2e'), 'name'), 'e2e');
+  });
+
+  it('repeats the result of the run that tested the commit on a title or description edit', () => {
+    assertText('run-name', read(workflow, 'run-name'), `\${{ ${TEXT_EDIT} && 'E2E (text edit)' || github.event.pull_request && format('E2E {0} - {1}', github.event.pull_request.number, github.event.pull_request.title) || 'E2E' }}`);
+    const { step, script } = onlyRunStep('e2e', TEXT_EDIT);
+    assertText('e2e, text edit script', script, 'node scripts/e2e-tested-result.mjs "$HEAD_SHA" "$PR"');
+    assertEnv('e2e', step, { HEAD_SHA: 'github.event.pull_request.head.sha', PR: 'github.event.pull_request.number', GITHUB_TOKEN: 'github.token' });
+    assertText('e2e, text edit continue-on-error', read(step, 'continue-on-error'), undefined);
+    const permissions = read(job('e2e'), 'permissions');
+    for (const scope of ['actions', 'contents']) assertText(`e2e, permission ${scope}`, read(permissions, scope), 'read');
   });
 
   it('always runs and reads the results of the other jobs', () => {
-    const { step } = onlyRunStep('e2e');
+    const { step } = onlyRunStep('e2e', TESTED);
     assertNeeds('e2e', ['changes', 'e2e-release', 'e2e-shard']);
     assertText('e2e, if', read(job('e2e'), 'if'), 'always()');
-    assertText('e2e, step if', read(step, 'if'), undefined);
     for (const yaml of [job('e2e'), step]) assertText('e2e, continue-on-error', read(yaml, 'continue-on-error'), undefined);
     assertEnv('e2e', step, {
       CHANGES: 'needs.changes.result', NEEDED: 'needs.changes.outputs.needed',
@@ -257,7 +269,7 @@ describe('e2e.yml: required check e2e', () => {
       const { stdout, stderr } = spawnSync('bash', ['-c', EVERY_COMBINATION], {
         encoding: 'utf8',
         env: {
-          PATH: env.PATH, SCRIPT: onlyRunStep('e2e').script, STATES: 'success failure cancelled skipped',
+          PATH: env.PATH, SCRIPT: onlyRunStep('e2e', TESTED).script, STATES: 'success failure cancelled skipped',
           ...(NEEDED === undefined ? {} : { NEEDED }),
         },
       });

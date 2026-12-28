@@ -1,11 +1,15 @@
 name: E2E
+# scripts/e2e-tested-result.mjs finds the runs that tested a PR by this name. The
+# number comes before the title, so no title can pass for another kind of run.
+run-name: ${{ github.event.action == 'edited' && !github.event.changes.base && 'E2E (text edit)' || github.event.pull_request && format('E2E {0} - {1}', github.event.pull_request.number, github.event.pull_request.title) || 'E2E' }}
 
 on:
   pull_request:
     # edited re-runs E2E when the PR is retargeted, as the new base can add app
     # changes to a PR that skipped it. Editing only the title or description
-    # also starts this workflow: that run tests nothing, cancels nothing, and
-    # names its last job differently so it can't stand in for the e2e check.
+    # also starts this workflow: that run tests nothing and cancels nothing. Its
+    # e2e job waits for the run that tested the commit and repeats its result,
+    # as GitHub reads the required check from the newest run.
     types: [opened, reopened, synchronize, edited]
   workflow_dispatch:
 
@@ -141,12 +145,28 @@ jobs:
           retention-days: 7
 
   e2e:
-    name: ${{ github.event.action == 'edited' && !github.event.changes.base && 'e2e (not rerun)' || 'e2e' }}
+    name: e2e
     needs: [changes, e2e-shard, e2e-release]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event.action == 'edited' && !github.event.changes.base
+
+      - name: Repeat the result of the run that tested this commit
+        if: github.event.action == 'edited' && !github.event.changes.base
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/e2e-tested-result.mjs "$HEAD_SHA" "$PR"
+
       - name: Check every shard and the release image passed, or weren't needed
+        if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
         env:
           CHANGES: ${{ needs.changes.result }}
           NEEDED: ${{ needs.changes.outputs.needed }}
