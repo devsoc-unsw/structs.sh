@@ -84,7 +84,6 @@ describe('observe a buffer as it goes on (rule 4)', () => {
   });
   it('keeps the index, the line and the buttons as they were, and breaks on anything else', () => {
     table([
-      [B, 'other', spin(15, 2, { variables: ['x'] }), buffering(LONG, K(15, 5), 2, 5), 'variables are not compared below the latest step (B9)'],
       [B, 'other', spin(15, 3), BROKEN, 'the index moved by itself'],
       [B, 'other', spin(15, 2, { line: 4 }), BROKEN, `step 2 was seen on line ${LONG_LINES[2]}`],
       [B, 'other', spin(15, 2, { line: null }), BROKEN, 'step 2 lost its line'],
@@ -96,6 +95,38 @@ describe('observe a buffer as it goes on (rule 4)', () => {
       [buffering(LONG, L(10), 9, 5), 'other', spin(10, 9, { forwardDisabled: false }), BROKEN, 'forward enabled at the latest step'],
       [buffering(LONG, L(9), 8, 5), 'other', spin(10, 8, { forwardDisabled: true }), BROKEN, 'a step arrived, yet forward is still disabled'],
       [buffering(LONG, L(10), 9, 5), 'other', spin(15, 9), buffering(LONG, K(15, 10), 9, 5), 'more steps arrived: forward enabled again'],
+    ]);
+  });
+});
+
+describe('observe the variables in a buffer', () => {
+  /** `steps` as the watch knows them, with the list of the step at `index`. */
+  const listed = (steps, index, variables) => steps.map((line, i) => (i === index ? { line, variables } : line));
+  const X = { variables: ['x'] };
+  const XY = { variables: ['x', 'y'] };
+  const B = buffering(LONG, listed(K(10, 5), 2, ['x']), 2, 5);
+  it('holds the list of the step shown while steps load behind it', () => {
+    table([
+      [B, 'other', spin(15, 2, X), buffering(LONG, listed(K(15, 5), 2, ['x']), 2, 5), 'step 2 still lists x, and the loaded steps have no list yet'],
+      [B, 'other', at(35, 2, X), ready(LONG, listed(K(35, 5), 2, ['x']), 2), 'the buffer completed'],
+      [B, 'other', spin(15, 2, XY), BROKEN, 'step 2 had x, a loaded step\'s list is shown (B9)'],
+      [B, 'other', at(35, 2, XY), BROKEN, 'the buffer completed and the list became the latest step\'s (B9)'],
+      [B, 'other', ended(L(20), 2), finished(LONG, listed(K(20, 5), 2, ['x']), 2), 'the program ended, the list is not on screen'],
+    ]);
+  });
+  it('fills in the step shown, never a loaded one', () => {
+    table([
+      [buffering(LONG, K(10, 5), 2, 5), 'other', spin(15, 2, X), buffering(LONG, listed(K(15, 5), 2, ['x']), 2, 5), 'the list of step 2 seen for the first time'],
+      [buffering(LONG, K(20, 5), 4, 5), 'forward', spin(25, 5, X), buffering(LONG, listed(K(25, 6), 5, ['x']), 5, 5), 'forward onto a loaded step shows its line and list'],
+      [fetchingThenPlay(LONG, L(5), 4), 'other', spin(16, 5, X), buffering(LONG, listed(K(16, 6), 5, ['x']), 5, 6), 'the fetched step\'s list, with 10 loaded after it'],
+    ]);
+  });
+  it('allows only an empty list while no step is shown', () => {
+    table([
+      [ready(LONG, [], -1), 'play', spin(10, -1, { variables: [] }), buffering(LONG, K(10, 0), -1, 0), 'Play on a fresh session lists nothing'],
+      [ready(LONG, [], -1), 'play', at(30, -1, { variables: [] }), ready(LONG, K(30, 0), -1), 'nor once 30 steps are loaded'],
+      [ready(LONG, [], -1), 'play', spin(10, -1, X), BROKEN, 'a loaded step\'s variable is listed (B9)'],
+      [ready(LONG, [], -1), 'play', at(30, -1, { ...X, index: 0 }), BROKEN, 'the slider says 0 (B11), but no step is shown yet'],
     ]);
   });
 });
@@ -368,7 +399,7 @@ describe('observe steps shown for the first time (rule 1)', () => {
     s = expectObserve(ready(LONG, K(35, upTo(5, 10)), 10), 'back', at(35, 9), ready(LONG, K(35, upTo(5, 9, 10)), 9), 'back into a hole');
     expectObserve(s, { jumpTo: [9] }, at(35, 9, { line: 3 }), BROKEN, `step 9 was first shown on line ${LONG_LINES[9]}`);
   });
-  it('fills in the variables at the latest step (B9)', () => {
+  it('fills in the variables, then holds them', () => {
     const steps = K(20, upTo(5, 19)).map((line, i) => (i === 19 ? { line, variables: ['n'] } : line));
     const s = expectObserve(finished(LONG, K(20, 5), 18), 'forward', { ...ended(L(20), 19), variables: ['n'] }, finished(LONG, steps, 19), 'the latest step shown for the first time');
     expectObserve(s, 'other', { ...ended(L(20), 19), variables: ['m'] }, BROKEN, 'step 19 was first shown with n');

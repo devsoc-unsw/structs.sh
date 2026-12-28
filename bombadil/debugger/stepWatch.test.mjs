@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { endLineOf, mergeRuns, NO_SESSION } from './stepWatch.ts';
 import {
-  BLANK, BROKEN, broken, busy, COUNTER, COUNTER_LINES, deepFreeze, ended, expectObserve, fetching, finished,
-  HELLO, HELLO_LINES, ready, SAME, session, show, SUM, SUM_LINES, view, waiting,
+  BLANK, BROKEN, broken, busy, COUNTER, COUNTER_LINES, deepFreeze, ended, expectObserve, fetching, fetchingThenPlay,
+  finished, HELLO, HELLO_LINES, ready, SAME, session, show, stopped, SUM, SUM_LINES, view, waiting,
 } from './stepWatchTestKit.mjs';
 
 // Pages are built by view() and its variants, which show no spinner (buffering: false).
@@ -159,7 +159,8 @@ describe('observe while the page moves to a step that has arrived', () => {
     for (const [state, action, page, expected, why] of [
       [ready(COUNTER, L3, 2), 'forward', added(), fetching(COUNTER, L3, 2), 'the last step went up, the index not yet'],
       [fetching(COUNTER, L3, 2), 'other', added(), SAME, 'the same while fetching'],
-      [fetching(COUNTER, [2, 3, { line: 4, variables: ['int i'] }], 2), 'other', added({ variables: ['int j'] }), SAME, 'the variables shown are the new step\'s'],
+      [fetching(COUNTER, [2, 3, { line: 4, variables: ['int i'] }], 2), 'other', added({ variables: ['int j'] }), SAME, 'the variables shown are not compared in this moment'],
+      [fetching(COUNTER, L3, 2), 'other', added({ variables: ['int j'] }), SAME, 'step 2\'s list is not known, and what shows in this moment is not remembered as its own'],
       [ready(COUNTER, [], -1), 'forward', firstAdded(), fetching(COUNTER, [], -1), 'the first step: no line yet'],
       [fetching(COUNTER, [], -1), 'other', firstAdded({ index: -1 }), SAME, 'the first step, index not yet shown as 0'],
     ]) expectObserve(state, action, page, expected, why);
@@ -235,46 +236,79 @@ describe('observe breaks the model', () => {
   });
 });
 
-describe('observe compares variables only at the latest step', () => {
+describe('observe compares the variables of the step shown', () => {
   const T = ['total'];
   const TI = ['total', 'i'];
   const IT = ['i', 'total'];
   const v = (line, variables) => ({ line, variables });
-  const KNOWN = [v(2, null), v(3, T), v(4, TI)];
-  const UNSEEN = [v(2, null), v(3, T), v(4, null)];
+  const KNOWN = [v(2, []), v(3, T), v(4, TI)];
+  const UNSEEN = [v(2, null), v(3, null), v(4, null)];
   const withVars = (page, variables) => ({ ...page, variables });
+  /** `steps` with the list of the step at `index` filled in. */
+  const filled = (steps, index, variables) => steps.map((step, i) => (i === index ? { ...step, variables } : step));
+  const table = (rows) => rows.forEach((row) => expectObserve(...row));
   it('remembers a new step\'s variables, null included', () => {
-    expectObserve(ready(COUNTER, KNOWN.slice(0, 2), 1), 'forward', withVars(view(KNOWN, 2), TI), ready(COUNTER, KNOWN, 2), 'the new step showed total, i');
-    expectObserve(ready(COUNTER, KNOWN.slice(0, 2), 1), 'forward', view(UNSEEN, 2), ready(COUNTER, UNSEEN, 2), 'the list was not on screen');
+    table([
+      [ready(COUNTER, KNOWN.slice(0, 2), 1), 'forward', withVars(view(KNOWN, 2), TI), ready(COUNTER, KNOWN, 2), 'the new step showed total, i'],
+      [ready(COUNTER, KNOWN.slice(0, 2), 1), 'forward', view(KNOWN, 2), ready(COUNTER, filled(KNOWN, 2, null), 2), 'the list was not on screen'],
+    ]);
   });
-  it('compares at the latest step when both are known, in order', () => {
-    for (const [state, action, page, expected, why] of [
-      [ready(COUNTER, KNOWN, 2), 'other', withVars(view(KNOWN, 2), TI), SAME, 'the same list'],
-      [ready(COUNTER, KNOWN, 2), 'other', view(KNOWN, 2), SAME, 'the list is not on screen'],
-      [ready(COUNTER, KNOWN, 2), 'other', withVars(view(KNOWN, 2), T), BROKEN, 'total, i was seen, total shown'],
+  it('accepts the list remembered for the step shown, at the latest step and before it', () => {
+    table([
+      [ready(COUNTER, KNOWN, 2), 'other', withVars(view(KNOWN, 2), TI), SAME, 'step 2 had total, i'],
+      [ready(COUNTER, KNOWN, 2), 'back', withVars(view(KNOWN, 1), T), ready(COUNTER, KNOWN, 1), 'back to step 1, which had total'],
+      [ready(COUNTER, KNOWN, 1), 'back', withVars(view(KNOWN, 0), []), ready(COUNTER, KNOWN, 0), 'back to step 0, which had none'],
+      [ready(COUNTER, KNOWN, 0), 'forward', withVars(view(KNOWN, 1), T), ready(COUNTER, KNOWN, 1), 'forward to step 1 again'],
+      [ready(COUNTER, KNOWN, 2), { jumpTo: [0] }, withVars(view(KNOWN, 0), []), ready(COUNTER, KNOWN, 0), 'the slider jumped to step 0, which had none'],
+      [ready(COUNTER, KNOWN, 1), 'other', view(KNOWN, 1), SAME, 'the list is not on screen: nothing to compare, and total is still remembered'],
+    ]);
+  });
+  it('breaks on another list than the step shown had, in every live status', () => {
+    table([
+      [ready(COUNTER, KNOWN, 2), 'other', withVars(view(KNOWN, 2), T), BROKEN, 'total, i was seen at the latest step, total shown'],
       [ready(COUNTER, KNOWN, 2), 'other', withVars(view(KNOWN, 2), IT), BROKEN, 'order matters'],
-      [ready(COUNTER, KNOWN, 1), 'forward', withVars(view(KNOWN, 2), T), BROKEN, 'forward onto the latest step showed another list'],
-      [fetching(COUNTER, KNOWN, 2), 'other', withVars(busy(KNOWN), TI), SAME, 'the same list while fetching'],
+      [ready(COUNTER, KNOWN, 1), 'forward', withVars(view(KNOWN, 2), T), BROKEN, 'forward onto the latest step showed the list of the step before'],
+      [ready(COUNTER, KNOWN, 2), 'back', withVars(view(KNOWN, 1), TI), BROKEN, 'back to step 1 still showed the latest step\'s list (B9)'],
+      [ready(COUNTER, KNOWN, 1), 'other', withVars(view(KNOWN, 1), TI), BROKEN, 'step 1 had total, the latest step\'s list is shown (B9)'],
+      [ready(COUNTER, KNOWN, 0), 'forward', withVars(view(KNOWN, 1), []), BROKEN, 'forward to step 1 showed an empty list, it had total'],
+      [ready(COUNTER, KNOWN, 2), { jumpTo: [0] }, withVars(view(KNOWN, 0), TI), BROKEN, 'a jump to step 0, which had none, showed the latest step\'s list (B9)'],
       [fetching(COUNTER, KNOWN, 2), 'other', withVars(busy(KNOWN), []), BROKEN, 'an empty list while fetching'],
+      [fetchingThenPlay(COUNTER, KNOWN, 2), 'other', withVars(busy(KNOWN), T), BROKEN, 'another list while fetching before Play'],
+      [waiting(COUNTER, KNOWN, 1), 'other', withVars(view(KNOWN, 1), TI), BROKEN, 'an earlier step while the program waits for input'],
       [finished(COUNTER, KNOWN, 2), 'other', withVars(ended(KNOWN), T), BROKEN, 'another list after the end'],
-    ]) expectObserve(state, action, page, expected, why);
+      [finished(COUNTER, KNOWN, 1), 'other', withVars(ended(KNOWN, 1), TI), BROKEN, 'an earlier step after the end'],
+      [stopped(COUNTER, KNOWN, 2), 'back', withVars(ended(KNOWN, 1), TI), BROKEN, 'an earlier step after Ctrl+C'],
+    ]);
   });
-  it('fills in a list not seen before at the latest step', () => {
-    const filled = [...UNSEEN.slice(0, 2), v(4, TI)];
-    expectObserve(ready(COUNTER, UNSEEN, 2), 'other', withVars(view(UNSEEN, 2), TI), ready(COUNTER, filled, 2), 'the latest step\'s list appeared');
-    expectObserve(ready(COUNTER, UNSEEN, 1), 'forward', withVars(view(UNSEEN, 2), TI), ready(COUNTER, filled, 2), 'forward onto the latest step showed its list');
-    expectObserve(fetching(COUNTER, UNSEEN, 2), 'other', withVars(busy(UNSEEN), TI), fetching(COUNTER, filled, 2), 'the list appeared while fetching');
-    const s = expectObserve(ready(COUNTER, UNSEEN, 2), 'other', withVars(view(UNSEEN, 2), TI), ready(COUNTER, filled, 2), 'first seen');
-    expectObserve(s, 'other', withVars(view(UNSEEN, 2), IT), BROKEN, 'filled in as total, i, now shown as i, total');
+  it('fills in a list not seen before, for the step shown only', () => {
+    table([
+      [ready(COUNTER, UNSEEN, 2), 'other', withVars(view(UNSEEN, 2), TI), ready(COUNTER, filled(UNSEEN, 2, TI), 2), 'the latest step\'s list appeared'],
+      [ready(COUNTER, UNSEEN, 0), 'other', withVars(view(UNSEEN, 0), []), ready(COUNTER, filled(UNSEEN, 0, []), 0), 'step 0\'s empty list appeared: empty is a list'],
+      [ready(COUNTER, UNSEEN, 2), 'back', withVars(view(UNSEEN, 1), T), ready(COUNTER, filled(UNSEEN, 1, T), 1), 'back onto step 1 showed its list'],
+      [ready(COUNTER, UNSEEN, 2), { jumpTo: [0] }, withVars(view(UNSEEN, 0), T), ready(COUNTER, filled(UNSEEN, 0, T), 0), 'a jump to step 0 showed its list'],
+      [fetching(COUNTER, UNSEEN, 2), 'other', withVars(busy(UNSEEN), TI), fetching(COUNTER, filled(UNSEEN, 2, TI), 2), 'the list appeared while fetching'],
+      [waiting(COUNTER, UNSEEN, 1), 'other', withVars(view(UNSEEN, 1), T), waiting(COUNTER, filled(UNSEEN, 1, T), 1), 'an earlier step while waiting for input'],
+      [finished(COUNTER, UNSEEN, 1), 'other', withVars(ended(UNSEEN, 1), T), finished(COUNTER, filled(UNSEEN, 1, T), 1), 'an earlier step after the end'],
+    ]);
   });
-  it('does not compare at earlier steps (gate for B9)', () => {
-    for (const [state, action, page, expected, why] of [
-      [ready(COUNTER, KNOWN, 1), 'other', withVars(view(KNOWN, 1), TI), SAME, 'step 1 had total; the page shows the latest step\'s list'],
-      [ready(COUNTER, KNOWN, 2), 'back', withVars(view(KNOWN, 1), TI), ready(COUNTER, KNOWN, 1), 'back shows the latest step\'s list'],
-      [ready(COUNTER, KNOWN, 0), 'forward', withVars(view(KNOWN, 1), []), ready(COUNTER, KNOWN, 1), 'step 1 is not the latest'],
-      [finished(COUNTER, KNOWN, 1), 'other', withVars(ended(KNOWN, 1), IT), SAME, 'an earlier step after the end'],
-      [ready(COUNTER, KNOWN, 0), 'other', withVars(view(KNOWN, 0), TI), SAME, 'step 0 was never seen with a list: the latest step\'s list is not remembered as its own'],
-    ]) expectObserve(state, action, page, expected, why);
+  it('then holds the filled-in list when the step is shown again', () => {
+    let s = expectObserve(ready(COUNTER, UNSEEN, 2), 'back', withVars(view(UNSEEN, 1), T), ready(COUNTER, filled(UNSEEN, 1, T), 1), 'step 1 first seen with total');
+    s = expectObserve(s, 'back', withVars(view(UNSEEN, 0), []), ready(COUNTER, filled(filled(UNSEEN, 1, T), 0, []), 0), 'step 0 first seen with none');
+    expectObserve(s, 'forward', withVars(view(UNSEEN, 1), T), ready(COUNTER, filled(filled(UNSEEN, 1, T), 0, []), 1), 'step 1 shows total again');
+    expectObserve(s, 'forward', withVars(view(UNSEEN, 1), TI), BROKEN, 'step 1 was first seen with total, now total, i');
+  });
+  it('allows only an empty list while no step is shown (index -1)', () => {
+    const loaded = [null, null];
+    table([
+      [ready(HELLO, [], -1), 'other', withVars(BLANK, []), SAME, 'after Compile the list is empty'],
+      [ready(HELLO, loaded, -1), 'other', withVars(view(HELLO_LINES, -1), []), SAME, 'steps are loaded but none is shown'],
+      [ready(HELLO, loaded, -1), 'other', view(HELLO_LINES, -1), SAME, 'the list is not on screen'],
+      [ready(HELLO, [], -1), 'other', withVars(BLANK, T), BROKEN, 'a variable listed before any step'],
+      [ready(HELLO, loaded, -1), 'other', withVars(view(HELLO_LINES, -1), T), BROKEN, 'a loaded step\'s variable listed though no step is shown (B9)'],
+      [fetching(HELLO, [], -1), 'other', withVars(busy([]), T), BROKEN, 'a variable listed while the first step is fetched'],
+      [finished(HELLO, loaded, -1), 'other', withVars(ended(HELLO_LINES, -1), T), BROKEN, 'a variable listed after the end, with no step shown'],
+      [ready(COUNTER, KNOWN, 2), 'other', withVars(BLANK, TI), BROKEN, 'a new session still lists the old one\'s variables', session(2, HELLO)],
+    ]);
   });
 });
 

@@ -1,22 +1,25 @@
 import { ChevronDownIcon } from '@radix-ui/react-icons';
-import { ReactNode, useState } from 'react';
+import { ReactNode } from 'react';
 import styles from '@/styles/Configuration.module.css';
+import {
+  toggleConfigSection,
+  useConfigSectionsStore,
+  type ConfigSection,
+} from '../../Store/configSectionsStore';
 import { MotionCollapse } from './MotionCollapse';
 
-export const CollapsibleSection = ({ title, children }: { title: string; children: ReactNode }) => {
-  const [isOpen, setIsOpen] = useState(true);
+type CollapsibleSectionProps = {
+  section: ConfigSection;
+  title: string;
+  children: ReactNode;
+};
+
+export const CollapsibleSection = ({ section, title, children }: CollapsibleSectionProps) => {
+  const isOpen = useConfigSectionsStore((sections) => sections[section] === 'open');
 
   return (
     <div>
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        type="button"
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            setIsOpen(!isOpen);
-          }
-        }}
-      >
+      <button type="button" aria-expanded={isOpen} onClick={() => toggleConfigSection(section)}>
         <ChevronDownIcon
           fontWeight="bold"
           style={{

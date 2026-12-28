@@ -11,7 +11,7 @@ import { endLineOf, mergeRuns, type Run, type StepWatch } from './stepWatch.ts';
 
 const stepWatch = (): StepWatch => stepCell.current.watch;
 
-/** Stepping never contradicts the timeline seen so far (stepWatch.ts's observe). Variables are compared only at the latest step until B9 is fixed. */
+/** Stepping never contradicts the timeline seen so far (stepWatch.ts's observe). */
 export const steppingConsistent = always(
   // A Compile inside a buffer starts a new watch, so the moment before it is checked on its own.
   () => stepWatch().status !== 'broken' && stepCell.current.moment !== 'broken',

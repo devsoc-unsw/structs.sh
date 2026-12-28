@@ -36,6 +36,10 @@ export function sectionHeader(doc: Document, section: Section): HTMLButtonElemen
   return buttons.find((button) => textOf(button) === SECTION_TITLES[section]) ?? null;
 }
 
+/** The section whose header has the keyboard focus, or null. */
+export const focusedSection = (doc: Document): Section | null =>
+  (['types', 'stack'] as const).find((section) => doc.activeElement !== null && doc.activeElement === sectionHeader(doc, section)) ?? null;
+
 /** A row's parts: its text, its role button and menu, and the part below it (selects or error). */
 export type RowParts = { row: Element; text: string; role: HTMLButtonElement | null; menu: HTMLButtonElement[]; below: Element | null };
 

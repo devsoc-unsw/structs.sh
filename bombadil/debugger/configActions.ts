@@ -4,8 +4,8 @@
 // and make the first step with a normal click. Then they step on, many
 // steps in one go (stepTo) or one at a time, and mostly change the settings:
 // a role menu opened and a role chosen, a select opened and a field chosen
-// (also Escape, and the choice it already shows), sections toggled, the
-// Inspect tab visited (stepping there too), steps back and forward, the
+// (also Escape, and the choice it already shows), sections toggled (by a
+// click, or Enter or Space on the header), the Inspect tab visited (stepping there too), steps back and forward, the
 // theme, now and then a recompile, another program or a reload. Settings
 // change before line 37 too, with steps still to come. Kinds of change not
 // yet made in the run are favoured (`untried`), so no run leaves one out.
@@ -20,7 +20,7 @@ import { reload } from '@antithesishq/bombadil/browser/defaults/actions';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
 import { ANNOTATE_PROGRAMS, canBeList } from './annotatePrograms.ts';
-import { scrollRow, seedConfigure, stepTo } from './configCustom.ts';
+import { scrollHeader, scrollRow, seedConfigure, stepTo } from './configCustom.ts';
 import { configCell, type ConfigModel } from './configExtractor.ts';
 import type { Field, Section } from './configPage.ts';
 import { configTargets, type ConfigTargets } from './configTargets.ts';
@@ -33,6 +33,8 @@ import { debuggerCell, sessionCell } from './debuggerExtractor.ts';
 const LAST_INDEX = 39;
 const SETTLED_INDEX = 25;
 const ESCAPE: ActionTemplate = { PressKey: { code: 27 } };
+const ENTER: ActionTemplate = { PressKey: { code: 13 } };
+const SPACE: ActionTemplate = { PressKey: { code: 32 } };
 /** Choices and drawing comparisons in a session before it may be left. */
 const WORK_IN_ANNOTATE = 14;
 const WORK_ELSEWHERE = 4;
@@ -52,7 +54,12 @@ const pick = (choose: (t: ConfigTargets) => (ClickTarget | null | undefined)[]) 
 const forward = pick((t) => t.forward);
 const back = pick((t) => t.back);
 const tab = (which: View['tab']) => pick((t) => [t.tabs[which]]);
-const header = (section: Section) => pick((t) => [t.headers[section]]);
+/** Clicks a section's header, or first scrolls to it. For Configure only. */
+const header = (section: Section) =>
+  actions(() => {
+    const target = configTargets.current.headers[section];
+    return [target ? toClick(target) : scrollHeader(section)];
+  });
 const compile = pick(() => clickableTargets.current.compile);
 const file = (names: readonly string[]) =>
   fileClicks((t) => t.files.filter((target) => names.includes(fingerprintLabel(target.fingerprint) ?? '')));
@@ -103,13 +110,24 @@ const stepRun = (model: ConfigModel): ActionGenerator<ActionTemplate> => {
 };
 
 /**
- * B30: types (and the sections' open state) live in the components, so the
- * Types rows leaving the page reset them. Types is closed and Configure left
- * only while every type has its default settings, and Configure is left
- * only with both sections open.
+ * B30: the types' settings live in the components, so the Types rows leaving
+ * the page reset them. Types is closed and Configure left only while every
+ * type has its default settings.
  */
 const canCloseTypes = (watch: ConfigWatch): boolean => areTypesDefault(watch);
-const canLeaveConfigure = (watch: ConfigWatch): boolean => areTypesDefault(watch) && watch.view.typesOpen && watch.view.stackOpen;
+const canLeaveConfigure = (watch: ConfigWatch): boolean => areTypesDefault(watch);
+
+/** Whether a section header has the focus, as after a click on it, and may be toggled. */
+function canPressHeader(watch: ConfigWatch): boolean {
+  const { focused } = configTargets.current;
+  return focused !== null && (focused === 'stack' || !watch.view.typesOpen || canCloseTypes(watch));
+}
+/** Enter or Space on the focused header. */
+const headerKeys = (): ActionGenerator<ActionTemplate> =>
+  weighted([
+    [untried(1, 'headerKey:enter'), actions(() => [ENTER])],
+    [untried(1, 'headerKey:space'), actions(() => [SPACE])],
+  ]);
 
 /** Choices other than the one shown are likelier; the same one again now and then. */
 const choices = (options: ConfigTargets['options'], shown: boolean) =>
@@ -189,9 +207,10 @@ function sessionActions(model: ConfigModel, watch: ConfigWatch): ActionGenerator
     ]);
   }
   // It makes the rarest mix first: a label turned off, then a step made in Inspect, where it must stay off.
-  if (typesAlone && annotate && settled && latest < LAST_INDEX && canLeaveConfigure(watch) && !rarestDone) {
+  // Only at a settled step: an earlier one can show another function's variables, without a label to turn off.
+  if (typesAlone && annotate && index >= SETTLED_INDEX && latest < LAST_INDEX && canLeaveConfigure(watch) && !rarestDone) {
     if (model.labelOff) return tab('inspect');
-    return weighted([[6, labelledClicks], [1, scrolls]]);
+    return weighted([[6, labelledClicks], [1, scrolls], [view.stackOpen ? 0 : 6, header('stack')]]);
   }
   // From line 37 on a step back or forward is a cheap new comparison, also of a step made before a change (B32).
   const inSettled = annotate && index >= SETTLED_INDEX;
@@ -214,8 +233,11 @@ function sessionActions(model: ConfigModel, watch: ConfigWatch): ActionGenerator
     [view.typesOpen ? (canCloseTypes(watch) ? untried(2, 'closed:types') : 0) : 12, header('types')],
     // Stack choices must survive closing their section.
     [view.stackOpen ? (stackChanged ? untried(2, 'closedWithChoices') : 1) : 12, header('stack')],
+    [canPressHeader(watch) ? untried(4, 'headerKey:enter', 'headerKey:space') : 0, headerKeys()],
     // Inspect is visited mostly with steps still to come, so steps are made there too.
     [canLeaveConfigure(watch) ? (latest >= LAST_INDEX || !annotate ? 1 : stackChanged ? untried(8, 'stepWithOffInInspect') : 3) : 0, tab('inspect')],
+    // A closed section must still be closed on coming back.
+    [canLeaveConfigure(watch) && !(view.typesOpen && view.stackOpen) ? untried(4, 'tab:configureWithClosed') : 0, tab('inspect')],
     [1, theme],
     // A session is left (recompiled, another program, a reload) once enough was done in it, most often at its end.
     // annotate.c shows the most, so another program is soon left for it.

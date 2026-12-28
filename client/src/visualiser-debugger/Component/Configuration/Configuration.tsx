@@ -1,3 +1,4 @@
+import { useFrontendStateStore } from '@/visualiser-debugger/Store/frontendStateStore';
 import { useGlobalStore } from '@/visualiser-debugger/Store/globalStateStore';
 import { CollapsibleSection } from './CollapsibleSection';
 import { TypeAnnotation } from './TypeAnnotation';
@@ -5,7 +6,7 @@ import { StackVarAnnotation } from './StackVarAnnotation';
 
 const Configuration = () => {
   const { typeDeclarations } = useGlobalStore().visualizer;
-  const { latestProgramState } = useGlobalStore();
+  const variables = useFrontendStateStore((state) => state.getCurrentStep().programState.variables);
 
   return (
     <div
@@ -16,14 +17,14 @@ const Configuration = () => {
         gap: '0.8rem',
       }}
     >
-      <CollapsibleSection title="Types">
+      <CollapsibleSection section="types" title="Types">
         {typeDeclarations.map((declaration, index) => (
           <TypeAnnotation typeDeclaration={declaration} key={index} />
         ))}
       </CollapsibleSection>
 
-      <CollapsibleSection title="Stack Variable">
-        {Object.entries(latestProgramState.variables).map(([name, memoryValue]) => (
+      <CollapsibleSection section="stackVariables" title="Stack Variable">
+        {Object.entries(variables).map(([name, memoryValue]) => (
           <StackVarAnnotation key={name} name={name} memoryValue={memoryValue} />
         ))}
       </CollapsibleSection>

@@ -4,10 +4,10 @@
 import { registerCustomAction } from '@antithesishq/bombadil/browser';
 import type { IFileDirNode } from '../../client/src/visualiser-debugger/Component/FileTree/FS/IFileSystem.ts';
 import { ANNOTATE_PROGRAMS } from './annotatePrograms.ts';
-import { CONFIG_SELECTORS, sectionRows, type Section } from './configPage.ts';
+import { CONFIG_SELECTORS, sectionHeader, sectionRows, type Section } from './configPage.ts';
 import { DEBUGGER_SELECTORS, readDebugger } from './debuggerExtractor.ts';
 
-const CONFIG_ACTIONS = { seed: 'seedConfigure', stepTo: 'stepTo', scrollRow: 'scrollRow' } as const;
+const CONFIG_ACTIONS = { seed: 'seedConfigure', stepTo: 'stepTo', scrollRow: 'scrollRow', scrollHeader: 'scrollHeader' } as const;
 
 /** Set once the spec's tree is written, so it is written once. */
 export const CONFIG_SEEDED_KEY = 'bombadilConfigureSeeded';
@@ -77,12 +77,21 @@ export const stepTo = registerCustomAction(CONFIG_ACTIONS.stepTo, async (doc: Do
   }
 });
 
-/** Scrolls the Configure panel so the row with this text is in view, about a third from its top. */
-export const scrollRow = registerCustomAction(CONFIG_ACTIONS.scrollRow, async (doc: Document, _win: Window, section: Section, text: string) => {
+/** Scrolls the Configure panel so the element is in view, about a third from its top. */
+function scrollPanelTo(doc: Document, el: Element | null | undefined): void {
   const panel = doc.querySelector(CONFIG_SELECTORS.panel);
-  const row = sectionRows(doc, section)?.find((parts) => parts.text === text)?.row;
-  if (!panel || !row) return;
+  if (!panel || !el) return;
   const panelBox = panel.getBoundingClientRect();
   // At once, so the boxes the next action aims at stay where they are.
-  panel.scrollTo({ top: panel.scrollTop + row.getBoundingClientRect().top - panelBox.top - panelBox.height / 3, behavior: 'instant' });
+  panel.scrollTo({ top: panel.scrollTop + el.getBoundingClientRect().top - panelBox.top - panelBox.height / 3, behavior: 'instant' });
+}
+
+/** Scrolls a section's header into view: the rows above it can push it out. */
+export const scrollHeader = registerCustomAction(CONFIG_ACTIONS.scrollHeader, async (doc: Document, _win: Window, section: Section) => {
+  scrollPanelTo(doc, sectionHeader(doc, section));
+});
+
+/** Scrolls the row with this text into view. */
+export const scrollRow = registerCustomAction(CONFIG_ACTIONS.scrollRow, async (doc: Document, _win: Window, section: Section, text: string) => {
+  scrollPanelTo(doc, sectionRows(doc, section)?.find((parts) => parts.text === text)?.row);
 });

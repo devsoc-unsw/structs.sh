@@ -287,7 +287,7 @@ both before fuzzing deeper debugger workflows.
     - Properties (`bombadil/debugger/stepProperties.ts`): stepping never
       contradicts the timeline (`steppingConsistent`: index and last step,
       lines, the session ending only after `Step forward`, the step buttons,
-      and variables at the latest step, gated on B9); a fetched step arrives
+      and each step's variables); a fetched step arrives
       within 15s (`stepSettles`); the step buttons recover within 5s
       (`stepControlsRecover`); a finished session's console reports its end
       exactly once (`endReported`); the same source steps through the same
@@ -555,9 +555,8 @@ both before fuzzing deeper debugger workflows.
       and the page takes the pointer again (`menusClose`). The compile and
       engine defaults still apply.
     - Gates: B29 (`configDrawing.ts`), B32 (`configExtractor.ts`), and B30
-      and B31 in the generator (`configActions.ts`). B33 needs keys the spec
-      does not press, and B35 to B37 programs it does not have; the model
-      expects B38. B42 in `configPage.ts` (`seenGroups`, added in 2c.4).
+      and B31 in the generator (`configActions.ts`). B35 to B37 need
+      programs the spec does not have; the model expects B38. B42 in `configPage.ts` (`seenGroups`, added in 2c.4).
     - Run it as an eighth entry in the `bombadil-debugger` matrix.
   - **2c.4. The drawing at every step. (Done in #204.)**
     - A new spec (`bombadil/specs/debugger-drawing.ts`) skips the tour, writes

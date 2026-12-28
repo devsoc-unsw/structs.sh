@@ -194,21 +194,22 @@ const sameList = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((item, i) => item === b[i]);
 
 /**
- * Variables are compared only at the latest step (B9: the page shows the
- * latest step's variables at every step), where a remembered null is filled in.
+ * The variables shown are the step's (B9): a remembered null is filled in,
+ * and with no step shown there are none.
  */
 function withVariables(state: Live, page: StepPage): Live | Broken {
-  const latest = latestOf(state);
-  if (state.index !== latest || latest < 0 || page.variables === null) return state;
-  const remembered = state.steps[latest].variables;
-  if (remembered === null) {
-    const step: Step = { ...state.steps[latest], variables: page.variables };
-    return { ...state, steps: [...state.steps.slice(0, latest), step] };
+  const { index, steps } = state;
+  const { variables } = page;
+  if (variables === null) return state;
+  if (index < 0) {
+    return variables.length === 0 ? state : broken(state.requestId, `expected no variables before a step is shown, shown [${variables.join(', ')}]`);
   }
-  if (sameList(remembered, page.variables)) return state;
+  const remembered = steps[index].variables;
+  if (remembered === null) return { ...state, steps: steps.map((step, i) => (i === index ? { ...step, variables } : step)) };
+  if (sameList(remembered, variables)) return state;
   return broken(
     state.requestId,
-    `expected variables [${remembered.join(', ')}] at step ${latest}, shown [${page.variables.join(', ')}]`,
+    `expected variables [${remembered.join(', ')}] at step ${index}, shown [${variables.join(', ')}]`,
   );
 }
 
@@ -217,7 +218,7 @@ function started(session: NonNullable<StepSession>, page: StepPage): StepWatch {
   const { requestId, program } = session;
   const fresh: Live = { status: 'ready', requestId, program, steps: [], index: -1 };
   const problem = pageProblem(fresh, page);
-  return problem === null ? fresh : broken(requestId, `a new session of ${program.name}: ${problem}`);
+  return problem === null ? withVariables(fresh, page) : broken(requestId, `a new session of ${program.name}: ${problem}`);
 }
 
 /** The watch after one observed state. Never mutates; returns the same object when nothing changes. */

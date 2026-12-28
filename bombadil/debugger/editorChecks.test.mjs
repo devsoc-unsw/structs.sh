@@ -166,15 +166,13 @@ const view = (theme, tab) => ({ theme, tab });
 
 describe('isTabSelected', () => {
   const name = 'isTabSelected';
-  it('is false only for no tab without a rejected compile (B5 gate)', () => {
+  it('is true exactly when a tab is selected', () => {
     for (const theme of ['light', 'dark']) {
-      for (const [tab, blanked, expected, why] of [
-        ['Configure', false, true, 'Configure selected'],
-        ['Inspect', false, true, 'Inspect selected'],
-        ['Configure', true, true, 'a selected tab is fine whatever happened'],
-        ['none', false, false, 'no tab selected and no compile error to blame'],
-        ['none', true, true, 'gated: a compile error blanks the tabs (B5)'],
-      ]) expectResult(name, isTabSelected, [view(theme, tab), blanked], expected, `${theme}: ${why}`);
+      for (const [tab, expected, why] of [
+        ['Configure', true, 'Configure is selected'],
+        ['Inspect', true, 'Inspect is selected'],
+        ['none', false, 'no tab is selected, and nothing excuses that, not even a compile error (B5)'],
+      ]) expectResult(name, isTabSelected, [view(theme, tab)], expected, `${theme}: ${why}`);
     }
   });
 });
@@ -189,18 +187,19 @@ describe('areViewSettingsKept', () => {
       [LC, LC, 'theme', false, 'the click did not change the theme'],
       [LC, view('dark', 'Inspect'), 'theme', false, 'a theme click must not change the tab'],
       [LC, view('dark', 'none'), 'theme', false, 'a theme click must not blank the tab'],
+      [view('light', 'none'), view('dark', 'none'), 'theme', false, 'no tab was selected before, and still none is'],
       ...ACTIONS.filter((a) => a !== 'theme').map((action) => [LC, view('dark', 'Configure'), action, false, `${action} changed the theme`]),
-    ]) expectResult(name, areViewSettingsKept, [before, after, action, false], expected, why);
+    ]) expectResult(name, areViewSettingsKept, [before, after, action], expected, why);
   });
   it('a tab click changes the tab but must leave one selected', () => {
     for (const [before, after, expected, why] of [
       [LC, view('light', 'Inspect'), true, 'Configure -> Inspect'],
       [view('light', 'Inspect'), LC, true, 'Inspect -> Configure'],
       [LC, LC, true, 'clicking the selected tab'],
-      [view('light', 'none'), view('light', 'Inspect'), true, 'a click after B5 selects a tab again'],
+      [view('light', 'none'), view('light', 'Inspect'), true, 'a click from no tab selects one'],
       [LC, view('light', 'none'), false, 'a tab click that leaves no tab'],
-      [view('light', 'none'), view('light', 'none'), false, 'a tab click after B5 that still leaves no tab'],
-    ]) expectResult(name, areViewSettingsKept, [before, after, 'tab', false], expected, why);
+      [view('light', 'none'), view('light', 'none'), false, 'a tab click from no tab that still leaves none'],
+    ]) expectResult(name, areViewSettingsKept, [before, after, 'tab'], expected, why);
   });
   it('a reload ends on Configure and keeps the theme', () => {
     for (const [before, after, expected, why] of [
@@ -211,24 +210,19 @@ describe('areViewSettingsKept', () => {
       [view('dark', 'Inspect'), view('dark', 'Inspect'), false, 'Inspect survived the reload'],
       [LC, view('light', 'none'), false, 'a reload that leaves no tab'],
       [view('dark', 'Inspect'), view('light', 'Configure'), false, 'a reload that changes the theme'],
-    ]) expectResult(name, areViewSettingsKept, [before, after, 'reload', false], expected, why);
+    ]) expectResult(name, areViewSettingsKept, [before, after, 'reload'], expected, why);
   });
-  it('anything else keeps the tab, except a compile error may blank it (B5)', () => {
+  it('anything else keeps the tab, a compile error included (B5)', () => {
     for (const action of ['none', 'seed', 'edit', 'type', 'undo', 'other']) {
-      for (const [before, after, blanked, expected, why] of [
-        [view('dark', 'Inspect'), view('dark', 'Inspect'), false, true, 'nothing changed'],
-        [view('dark', 'none'), view('dark', 'none'), true, true, 'still blank after B5'],
-        [LC, view('light', 'none'), true, true, 'gated: a rejected compile blanked the tab'],
-        [view('light', 'Inspect'), view('light', 'none'), true, true, 'gated: blanked from Inspect'],
-        [LC, view('light', 'none'), false, false, 'no tab without a rejected compile'],
-        [LC, view('light', 'Inspect'), false, false, 'the tab changed without a click'],
-        [LC, view('light', 'Inspect'), true, false, 'a rejected compile may only blank the tab'],
-        [view('light', 'none'), LC, false, false, 'a tab came back without a click or reload'],
-      ]) expectResult(name, areViewSettingsKept, [before, after, action, blanked], expected, `${action}: ${why}`);
+      for (const [before, after, expected, why] of [
+        [LC, LC, true, 'Configure stays selected'],
+        [view('dark', 'Inspect'), view('dark', 'Inspect'), true, 'Inspect stays selected'],
+        [LC, view('light', 'none'), false, 'Configure was blanked'],
+        [view('light', 'Inspect'), view('light', 'none'), false, 'Inspect was blanked'],
+        [view('dark', 'none'), view('dark', 'none'), false, 'no tab is never right, even if none was selected before'],
+        [LC, view('light', 'Inspect'), false, 'the tab changed without a click'],
+        [view('light', 'none'), LC, false, 'a tab came back without a click or reload'],
+      ]) expectResult(name, areViewSettingsKept, [before, after, action], expected, `${action}: ${why}`);
     }
-  });
-  it('a theme click must toggle the theme even when a rejected compile blanks the tab', () => {
-    expectResult(name, areViewSettingsKept, [LC, view('light', 'none'), 'theme', true], false, 'B5 can blank the tab but cannot excuse an unchanged theme');
-    expectResult(name, areViewSettingsKept, [LC, view('dark', 'none'), 'theme', true], true, 'theme clicked and the tab blanked by B5');
   });
 });

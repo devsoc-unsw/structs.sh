@@ -4,7 +4,7 @@
 import { extract } from '@antithesishq/bombadil/browser';
 import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
 import { CONFIG_SEEDED_KEY } from './configCustom.ts';
-import { CONFIG_SELECTORS, isMenuOpen, openSelect, readOpenSelect, sectionHeader, sectionRows, type Field, type Section } from './configPage.ts';
+import { CONFIG_SELECTORS, focusedSection, isMenuOpen, openSelect, readOpenSelect, sectionHeader, sectionRows, type Field, type Section } from './configPage.ts';
 import type { View } from './configWatch.ts';
 import { DEBUGGER_SELECTORS } from './debuggerExtractor.ts';
 
@@ -14,6 +14,8 @@ export type ConfigTargets = {
   seeded: boolean;
   tabs: Partial<Record<View['tab'], ClickTarget>>;
   headers: Partial<Record<Section, ClickTarget>>;
+  /** The section whose header has the keyboard focus. */
+  focused: Section | null;
   roles: RowTarget[];
   /** The open menu's choices, and whether each is the role the row shows. */
   menuOptions: { shown: boolean; target: ClickTarget }[];
@@ -63,6 +65,7 @@ export const configTargets = extract((state): ConfigTargets => {
     seeded: win.localStorage.getItem(CONFIG_SEEDED_KEY) !== null,
     tabs,
     headers,
+    focused: focusedSection(doc),
     roles,
     menuOptions,
     selects,

@@ -41,19 +41,18 @@ export const editorShowsOwnCode = always(() =>
   isOwnCode(sessionCell.current.editor, editorTextCell.current, PROGRAM_SOURCES),
 );
 
-/** Some inspector tab is selected. Gated on a rejected compile until B5 is fixed. */
+/** Some inspector tab is selected, also after a rejected compile (B5). */
 export const inspectorTabSelected = always(() => {
   const view = currentView();
-  return view === null || isTabSelected(view, sessionCell.current.tabBlankedByError);
+  return view === null || isTabSelected(view);
 });
 
-/** The theme changes only by its button and survives reloads; the tab changes only by a click, a reload or B5. */
+/** The theme changes only by its button and survives reloads; the tab changes only by a click or a reload. */
 export const viewSettingsKept = always(() => {
   const before = currentView();
   if (before === null) return true;
   return next(() => {
     const after = currentView();
-    const { action, tabBlankedByError } = sessionCell.current;
-    return after === null || areViewSettingsKept(before, after, action, tabBlankedByError);
+    return after === null || areViewSettingsKept(before, after, sessionCell.current.action);
   });
 });

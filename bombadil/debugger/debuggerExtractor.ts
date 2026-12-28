@@ -135,8 +135,6 @@ export type SessionModel = {
   /** The open file as Ace shows it, when it is one of programs.ts. */
   openProgram: Program | null;
   compile: CompileWatch;
-  /** A compile was rejected since the last tab click or reload (B5). */
-  tabBlankedByError: boolean;
 };
 
 // Extractors run once per state and their module state resets on reload,
@@ -144,7 +142,6 @@ export type SessionModel = {
 let editor: EditorWatch = NO_FILE;
 let watch: CompileWatch = IDLE_WATCH;
 let lastRequestId = 0;
-let tabBlankedByError = false;
 let compiledText = '';
 
 /**
@@ -176,33 +173,17 @@ function nextWatch(state: State, openProgram: Program | null): CompileWatch {
   return next;
 }
 
-/** A compile was rejected in this state; it can be clicked and rejected within one. */
-const isNewlyRejected = (before: CompileWatch, after: CompileWatch): boolean =>
-  after.status === 'rejected' && (before.status !== 'rejected' || before.requestId !== after.requestId);
-
-/**
- * A compile that could fail stopped being followed before it settled, as when
- * another Compile supersedes it: its error may still land and blank the tab.
- */
-const isUnfollowedFailure = (before: CompileWatch, after: CompileWatch): boolean =>
-  before.status === 'compiling' &&
-  before.program.expected !== 'starts' &&
-  (after.status === 'idle' || after.requestId !== before.requestId);
-
 function nextModel(state: State): SessionModel {
   const action = pageActionOf(state.lastAction, state.document);
   const event = editorEventOf(state.lastAction, state.document);
   if (event !== null) editor = editorTransition(editor, event);
   const openProgram =
     editor.status === 'open' ? programOfFile(editor.name, editorTextOf(state.document)) : null;
-  const before = watch;
   watch = nextWatch(state, openProgram);
-  if (action === 'tab' || action === 'reload') tabBlankedByError = false;
-  if (isNewlyRejected(before, watch) || isUnfollowedFailure(before, watch)) tabBlankedByError = true;
-  return { action, editor, openProgram, compile: watch, tabBlankedByError };
+  return { action, editor, openProgram, compile: watch };
 }
 
-/** The session model: last action, open file, compile watch and the B5 flag. */
+/** The session model: last action, open file and compile watch. */
 export const sessionCell = extract((state): SessionModel => nextModel(state));
 
 /** Whether the last action clicked the onboarding tour's Skip button. */

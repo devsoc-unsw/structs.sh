@@ -1,7 +1,7 @@
 // What the Configure tab should show (2c.3), as a pure reducer over what the
 // person did: the tab and sections shown, each type's role and fields, and
 // the stack roles chosen by variable name. Settings survive section toggles
-// and tabs, as they should (B30 is gated in configActions.ts). Unit tested
+// and tabs, as they should (B30, for the types' settings, is gated in configActions.ts). Unit tested
 // in Node.
 import { canBeList, type FieldName, type TypeInfo } from './annotatePrograms.ts';
 

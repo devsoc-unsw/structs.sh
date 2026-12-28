@@ -74,17 +74,18 @@ export function isOwnCode(watch: EditorWatch, editorText: string, sources: Store
 export type InspectorTab = 'Configure' | 'Inspect';
 export type ViewSettings = { theme: 'light' | 'dark'; tab: InspectorTab | 'none' };
 
-/** Some inspector tab is selected, unless a rejected compile blanked it (B5 gate). */
-export function isTabSelected(view: ViewSettings, tabBlankedByError: boolean): boolean {
-  return view.tab !== 'none' || tabBlankedByError;
+/** Some inspector tab is selected. */
+export function isTabSelected(view: ViewSettings): boolean {
+  return view.tab !== 'none';
 }
 
-function isTabKept(before: ViewSettings, after: ViewSettings, action: PageAction, blanked: boolean): boolean {
+function isTabKept(before: ViewSettings, after: ViewSettings, action: PageAction): boolean {
+  if (!isTabSelected(after)) return false;
   switch (action) {
     case 'reload':
       return after.tab === 'Configure';
     case 'tab':
-      return isTabSelected(after, blanked);
+      return true;
     case 'none':
     case 'seed':
     case 'edit':
@@ -92,7 +93,7 @@ function isTabKept(before: ViewSettings, after: ViewSettings, action: PageAction
     case 'undo':
     case 'theme':
     case 'other':
-      return after.tab === before.tab || (after.tab === 'none' && blanked);
+      return after.tab === before.tab;
     default:
       return action satisfies never;
   }
@@ -100,16 +101,10 @@ function isTabKept(before: ViewSettings, after: ViewSettings, action: PageAction
 
 /**
  * Theme changes exactly when the theme button was clicked.
- * The tab changes only by a tab click, by a reload (to Configure), or to 'none' when a
- * rejected compile blanked it (`tabBlankedByError`, as seen after the action).
+ * The tab changes only by a tab click, or by a reload (to Configure).
  */
-export function areViewSettingsKept(
-  before: ViewSettings,
-  after: ViewSettings,
-  action: PageAction,
-  tabBlankedByError: boolean,
-): boolean {
+export function areViewSettingsKept(before: ViewSettings, after: ViewSettings, action: PageAction): boolean {
   const changed = after.theme !== before.theme;
   const themeKept = changed === (action === 'theme');
-  return themeKept && isTabKept(before, after, action, tabBlankedByError);
+  return themeKept && isTabKept(before, after, action);
 }

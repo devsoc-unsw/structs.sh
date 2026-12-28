@@ -84,7 +84,7 @@ export function fetched(state: Plain, page: StepPage, mayWait: boolean): Live | 
 
 /**
  * The page adds a fetched step, then moves to it: for a moment it still shows
- * the step before, with both buttons disabled and the new step's variables.
+ * the step before, with both buttons disabled.
  * With no step before, the slider shows index 0 but no line yet. Once the
  * slider has left the latest step the page moves nowhere, so `fetched` takes the
  * new step at once. Returns the fetching status this is, or null.
