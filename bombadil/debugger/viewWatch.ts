@@ -3,24 +3,20 @@
 // between that and the page. Locked, the view sits at 100% on the drawing's
 // centre (the mean place of its nodes). Unlocked, each wheel notch zooms by
 // 1.045 about the view's centre, and a drag moves the view against it by
-// 175/scale units per px (B48). After a pan, locking goes somewhere else
-// until the next step (B43), so then only its size is known. Unit tested in
-// Node.
+// 175/scale units per px (B48). Unit tested in Node.
 
 export type Point = { x: number; y: number };
 export type Box = { x: number; y: number; width: number; height: number };
 /** What the page shows. */
 export type SeenView = { box: Box; percent: number | null; locked: boolean };
-/** Where locking takes the view: the drawing's centre, or off it after a pan (B43), unknown until the next step. */
-export type Home = 'drawing' | 'shifted';
 
 export type ViewWatch =
   // No view on the page.
   | { status: 'absent' }
-  | { status: 'locked'; home: Home }
-  | { status: 'unlocked'; home: Home; box: Box; scale: number }
+  | { status: 'locked' }
+  | { status: 'unlocked'; panned: boolean; box: Box; scale: number }
   // A drag was made; the view must have moved against it.
-  | { status: 'panning'; home: Home; from: Box; scale: number; by: Point };
+  | { status: 'panning'; from: Box; scale: number; by: Point };
 
 export type ViewEvent =
   | { type: 'gone' }
@@ -82,13 +78,13 @@ export function viewTransition(state: ViewWatch, event: ViewEvent): ViewWatch {
     case 'gone':
       return state.status === 'absent' ? state : NO_VIEW;
     case 'seen':
-      return state.status === 'absent' ? { status: 'locked', home: 'drawing' } : state;
+      return state.status === 'absent' ? { status: 'locked' } : state;
     case 'stepped':
-      return state.status === 'absent' || state.home === 'drawing' ? state : { ...state, home: 'drawing' };
+      return state.status === 'unlocked' && state.panned ? { ...state, panned: false } : state;
     case 'unlocked':
-      return state.status === 'locked' ? { status: 'unlocked', home: state.home, box: event.box, scale: 100 } : state;
+      return state.status === 'locked' ? { status: 'unlocked', panned: false, box: event.box, scale: 100 } : state;
     case 'locked':
-      return state.status === 'unlocked' || state.status === 'panning' ? { status: 'locked', home: state.home } : state;
+      return state.status === 'unlocked' || state.status === 'panning' ? { status: 'locked' } : state;
     case 'zoomed': {
       if (state.status !== 'unlocked') return state;
       const scale = zoomedScale(state.scale, event.notches);
@@ -96,9 +92,9 @@ export function viewTransition(state: ViewWatch, event: ViewEvent): ViewWatch {
     }
     case 'panned':
       if (state.status !== 'unlocked' || Math.hypot(event.by.x, event.by.y) < DRAG_START) return state;
-      return { status: 'panning', home: 'shifted', from: state.box, scale: state.scale, by: event.by };
+      return { status: 'panning', from: state.box, scale: state.scale, by: event.by };
     case 'rested':
-      return state.status === 'panning' ? { status: 'unlocked', home: state.home, box: event.box, scale: state.scale } : state;
+      return state.status === 'panning' ? { status: 'unlocked', panned: true, box: event.box, scale: state.scale } : state;
     default:
       return assertNever(event);
   }
@@ -127,12 +123,9 @@ function panMiss(moved: Point, move: Point): number {
   return Math.min(...candidates.filter((t) => t >= LEAST_PART && t <= 1).map(miss));
 }
 
-function lockedDifference(home: Home, seen: SeenView, homeBox: Box | null): string | null {
+function lockedDifference(seen: SeenView, homeBox: Box | null): string | null {
   if (!seen.locked) return 'expected locked, seen unlocked';
   if (seen.percent !== 100) return `expected 100% while locked, seen ${seen.percent}%`;
-  if (home === 'shifted') {
-    return homeBox === null || sameSize(homeBox, seen.box) ? null : `expected a view of size ${write(homeBox)}, seen ${write(seen.box)}`;
-  }
   if (homeBox === null) return 'expected the view on the drawing, which is not at rest';
   return sameBox(homeBox, seen.box) ? null : `expected the view ${write(homeBox)}, seen ${write(seen.box)}`;
 }
@@ -148,7 +141,7 @@ export function viewDifference(watch: ViewWatch, seen: SeenView, home: Box | nul
     case 'absent':
       return null;
     case 'locked':
-      return lockedDifference(watch.home, seen, home);
+      return lockedDifference(seen, home);
     case 'unlocked': {
       const unlocked = unlockedDifference(watch.scale, seen);
       if (unlocked !== null) return unlocked;

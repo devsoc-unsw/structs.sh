@@ -35,6 +35,27 @@ export async function unlockDrawing({ page }: DebuggerPage) {
     'after unlocking the debugger drawing, the control should offer to lock it').toBeVisible();
 }
 
+export async function lockDrawing({ page }: DebuggerPage) {
+  await page.getByRole('button', { name: 'Lock Visualizer View', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Unlock Visualizer View', exact: true }),
+    'after locking the debugger drawing, the control should offer to unlock it').toBeVisible();
+}
+
+export async function zoomDrawingIn({ page, visualiser }: DebuggerPage) {
+  await visualiser.locator('svg:has(circle)').hover();
+  await page.mouse.wheel(0, -100);
+  await expect(visualiser.getByText('105%', { exact: true }),
+    'one wheel notch in from 100% should show 105%').toBeVisible();
+}
+
+export async function drawingView({ visualiser }: DebuggerPage) {
+  const box = await visualiser.locator('svg:has(circle)').evaluate((svg: SVGSVGElement) => {
+    const { x, y, width, height } = svg.viewBox.baseVal;
+    return { x, y, width, height };
+  });
+  return { ...box, zoom: await visualiser.getByText(/^\d+%$/).innerText() };
+}
+
 export async function dragDrawing(debuggerPage: DebuggerPage, start: Start, dx: number) {
   const { page } = debuggerPage;
   const before = await positions(debuggerPage);

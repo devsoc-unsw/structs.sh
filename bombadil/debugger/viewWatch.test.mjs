@@ -1,8 +1,8 @@
 // viewWatch.ts: what the drawing's view should show (2c.5). The page starts
 // locked at 100%, centred on the drawing; unlocked, a wheel notch zooms by
 // x1.045 (held to 25..400) around the centre and a drag moves the view against
-// it by 175/scale units per px. `home` says where locking takes the view: the
-// drawing's centre, or somewhere off it after a pan (B43) until the next step.
+// it by 175/scale units per px. Locking always centres on the drawing.
+// The watch records a settled pan until the next step for action coverage.
 // The numbers are the ones measured on /debugger at 1280x800 (pane 489x350).
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -22,9 +22,9 @@ const moved = (shown, dx, dy, dw = 0, dh = 0) => box(shown.x + dx, shown.y + dy,
 const PLAIN = box(-500, -500, 1000, 1000);
 
 const ABSENT = { status: 'absent' };
-const locked = (home = 'drawing') => ({ status: 'locked', home });
-const unlocked = (shown = START, scale = 100, home = 'drawing') => ({ status: 'unlocked', home, box: shown, scale });
-const panning = (from = START, by = { x: 60, y: 40 }, scale = 100, home = 'shifted') => ({ status: 'panning', home, from, scale, by });
+const locked = () => ({ status: 'locked' });
+const unlocked = (shown = START, scale = 100, hasPanned = false) => ({ status: 'unlocked', box: shown, scale, panned: hasPanned });
+const panning = (from = START, by = { x: 60, y: 40 }, scale = 100) => ({ status: 'panning', from, scale, by });
 
 const GONE = { type: 'gone' };
 const SEEN = { type: 'seen' };
@@ -35,15 +35,13 @@ const zoomed = (notches) => ({ type: 'zoomed', notches });
 const panned = (x, y) => ({ type: 'panned', by: { x, y } });
 const rested = (shown = DRAGGED) => ({ type: 'rested', box: shown });
 
-/** One state of each status, and both homes where there is one. */
+/** Every status, including an unlocked view before and after a pan. */
 const STATES = {
   absent: ABSENT,
-  lockedDrawing: locked(),
-  lockedShifted: locked('shifted'),
-  unlockedDrawing: unlocked(),
-  unlockedShifted: unlocked(DRAGGED, 125, 'shifted'),
-  panningShifted: panning(),
-  panningDrawing: panning(START, { x: 60, y: 40 }, 100, 'drawing'),
+  locked: locked(),
+  unlocked: unlocked(),
+  afterPan: unlocked(DRAGGED, 125, true),
+  panning: panning(),
 };
 const EVENTS = { GONE, SEEN, STEPPED, unlocked: unlockedAt(PLAIN), LOCKED, zoomedIn: zoomed(5), panned: panned(60, 40), rested: rested() };
 
@@ -91,18 +89,15 @@ describe('the constants', () => {
 
 describe('viewTransition: every event in every status', () => {
   // For each status the expected result of each event; `undefined` means the same object.
-  const shiftedStep = (state) => ({ ...state, home: 'drawing' });
   const TABLE = {
     absent: { SEEN: locked() },
-    lockedDrawing: { GONE: ABSENT, unlocked: unlocked(PLAIN) },
-    lockedShifted: { GONE: ABSENT, STEPPED: locked(), unlocked: unlocked(PLAIN, 100, 'shifted') },
-    unlockedDrawing: { GONE: ABSENT, LOCKED: locked(), zoomedIn: unlocked(resized(START, 100, stepwise(100, 5)), stepwise(100, 5)), panned: panning() },
-    unlockedShifted: {
-      GONE: ABSENT, STEPPED: shiftedStep(STATES.unlockedShifted), LOCKED: locked('shifted'),
-      zoomedIn: unlocked(resized(DRAGGED, 125, stepwise(125, 5)), stepwise(125, 5), 'shifted'), panned: panning(DRAGGED, { x: 60, y: 40 }, 125),
+    locked: { GONE: ABSENT, unlocked: unlocked(PLAIN) },
+    unlocked: { GONE: ABSENT, LOCKED: locked(), zoomedIn: unlocked(resized(START, 100, stepwise(100, 5)), stepwise(100, 5)), panned: panning() },
+    afterPan: {
+      GONE: ABSENT, STEPPED: unlocked(DRAGGED, 125), LOCKED: locked(),
+      zoomedIn: unlocked(resized(DRAGGED, 125, stepwise(125, 5)), stepwise(125, 5), true), panned: panning(DRAGGED, { x: 60, y: 40 }, 125),
     },
-    panningShifted: { GONE: ABSENT, STEPPED: shiftedStep(STATES.panningShifted), LOCKED: locked('shifted'), rested: unlocked(DRAGGED, 100, 'shifted') },
-    panningDrawing: { GONE: ABSENT, LOCKED: locked(), rested: unlocked(DRAGGED, 100, 'drawing') },
+    panning: { GONE: ABSENT, LOCKED: locked(), rested: unlocked(DRAGGED, 100, true) },
   };
   for (const [status, state] of Object.entries(STATES)) {
     it(`in ${status}`, () => {
@@ -123,36 +118,33 @@ describe('viewTransition: one event at a time', () => {
   });
   it('seen starts locked at the drawing, once', () => {
     next(NO_VIEW, SEEN, locked(), 'the page starts locked, centred on the drawing');
-    for (const state of [locked('shifted'), unlocked(), panning()]) same(state, SEEN, 'the view was seen already');
+    for (const state of [locked(), unlocked(), panning()]) same(state, SEEN, 'the view was seen already');
   });
-  it('stepped brings home back to the drawing and keeps the rest', () => {
-    next(locked('shifted'), STEPPED, locked(), 'a new step glides a locked view back to the drawing\'s centre (B43 ends)');
-    next(unlocked(DRAGGED, 150, 'shifted'), STEPPED, unlocked(DRAGGED, 150), 'steps leave an unlocked view alone, but the next lock goes to the drawing again');
-    next(panning(START, { x: -7, y: 3 }, 80), STEPPED, panning(START, { x: -7, y: 3 }, 80, 'drawing'), 'the drag still moves the view; only home changes');
-    for (const state of [locked(), unlocked(), panning(START, { x: 60, y: 40 }, 100, 'drawing'), NO_VIEW]) same(state, STEPPED, 'home is already the drawing, or nothing is shown');
+  it('stepped clears only the settled pan marker', () => {
+    next(unlocked(DRAGGED, 150, true), STEPPED, unlocked(DRAGGED, 150), 'a step leaves the unlocked box and scale alone');
+    for (const state of [locked(), unlocked(), panning(), NO_VIEW]) same(state, STEPPED, 'there is no settled pan to clear');
   });
-  it('unlocked keeps the view where it is, at 100%, and keeps home (B43)', () => {
+  it('unlocked starts at the current box at 100% with no pan recorded', () => {
     next(locked(), unlockedAt(START), unlocked(START), 'the view stays where it is at 100%');
-    next(locked('shifted'), unlockedAt(DRAGGED), unlocked(DRAGGED, 100, 'shifted'), 'an unlock does not move the page\'s centre back');
+    next(locked(), unlockedAt(DRAGGED), unlocked(DRAGGED), 'the watch records the box supplied by the unlock event');
     for (const state of [NO_VIEW, unlocked(), panning()]) same(state, unlockedAt(PLAIN), 'only a locked view can be unlocked');
   });
-  it('locked keeps home, from unlocked and from panning', () => {
-    next(unlocked(), LOCKED, locked(), 'nothing was panned, so it glides back to the drawing');
-    next(unlocked(DRAGGED, 200, 'shifted'), LOCKED, locked('shifted'), 'after a pan the lock goes off the drawing\'s centre (B43)');
-    next(panning(), LOCKED, locked('shifted'), 'locking during a drag\'s settling still lands off the centre');
-    next(panning(START, { x: 60, y: 40 }, 100, 'drawing'), LOCKED, locked(), 'a step during the drag made home the drawing again');
-    for (const state of [NO_VIEW, locked(), locked('shifted')]) same(state, LOCKED, 'only an unlocked view can be locked');
+  it('locked discards the unlocked box, scale and pan history', () => {
+    next(unlocked(), LOCKED, locked(), 'locking returns to the drawing');
+    next(unlocked(DRAGGED, 200, true), LOCKED, locked(), 'locking after a pan and zoom returns to the drawing');
+    next(panning(), LOCKED, locked(), 'locking while a drag settles returns to the drawing');
+    for (const state of [NO_VIEW, locked()]) same(state, LOCKED, 'only an unlocked view can be locked');
   });
   it('zoomed changes only an unlocked view', () => {
-    for (const state of [NO_VIEW, locked(), locked('shifted'), panning()]) {
+    for (const state of [NO_VIEW, locked(), panning()]) {
       for (const notches of [1, -1, 12, -40]) same(state, zoomed(notches), 'a locked view ignores the wheel, and the generator never zooms while panning');
     }
     same(unlocked(), zoomed(0), 'no notch, no change');
   });
-  it('panned starts panning from the shown box and scale, and makes home shifted', () => {
-    next(unlocked(), panned(60, 40), panning(START, { x: 60, y: 40 }, 100, 'shifted'), 'the measured drag; locking now misses the centre (B43)');
-    next(unlocked(DRAGGED, 125, 'shifted'), panned(-30, 0), panning(DRAGGED, { x: -30, y: 0 }, 125), 'a second pan, leftwards, at 125%');
-    for (const state of [NO_VIEW, locked(), locked('shifted'), panning()]) same(state, panned(60, 40), 'a locked view ignores drags, and one drag is watched at a time');
+  it('panned starts panning from the shown box and scale', () => {
+    next(unlocked(), panned(60, 40), panning(), 'the measured drag at 100%');
+    next(unlocked(DRAGGED, 125, true), panned(-30, 0), panning(DRAGGED, { x: -30, y: 0 }, 125), 'a second pan, leftwards, at 125%');
+    for (const state of [NO_VIEW, locked(), panning()]) same(state, panned(60, 40), 'a locked view ignores drags, and one drag is watched at a time');
   });
   it('panned needs at least 3px, as framer-motion does', () => {
     const started = (x, y) => next(unlocked(), panned(x, y), panning(START, { x, y }), `a drag of ${Math.hypot(x, y)}px is at least 3px long`);
@@ -164,9 +156,9 @@ describe('viewTransition: one event at a time', () => {
       same(unlocked(), panned(x, y), `a drag of ${Math.hypot(x, y).toFixed(3)}px is shorter than 3px, so the view did not move`);
     }
   });
-  it('rested ends panning where the view came to rest, keeping scale and home', () => {
-    next(panning(), rested(DRAGGED), unlocked(DRAGGED, 100, 'shifted'), 'the view is where the drag left it');
-    next(panning(START, { x: 5, y: 5 }, 300, 'drawing'), rested(PLAIN), unlocked(PLAIN, 300, 'drawing'), 'the scale is kept; a step made home the drawing');
+  it('rested records a pan at the final box and keeps the scale', () => {
+    next(panning(), rested(DRAGGED), unlocked(DRAGGED, 100, true), 'the view is where the drag left it');
+    next(panning(START, { x: 5, y: 5 }, 300), rested(PLAIN), unlocked(PLAIN, 300, true), 'the scale is kept after the drag');
     for (const state of [NO_VIEW, locked(), unlocked()]) same(state, rested(PLAIN), 'only a panning view comes to rest');
   });
 });
@@ -216,7 +208,7 @@ describe('viewTransition: zooming the box', () => {
   });
   it('a box of another shape keeps its shape', () => {
     zoomedTo(unlocked(box(0, 0, 300, 200), 390), 3, unlocked(box(3.75, 2.5, 292.5, 195), 400), 'held at 400: both sides times 390/400 around (150, 100)');
-    zoomedTo(unlocked(box(10, 20, 1400, 1000), 100, 'shifted'), -1, unlocked(resized(box(10, 20, 1400, 1000), 100, 100 / 1.045), 100 / 1.045, 'shifted'), 'zooming keeps home');
+    zoomedTo(unlocked(box(10, 20, 1400, 1000), 100, true), -1, unlocked(resized(box(10, 20, 1400, 1000), 100, 100 / 1.045), 100 / 1.045, true), 'zooming keeps the pan marker');
   });
   it('40 notches in reach 400, then stop, then zoom out from there', () => {
     const top = zoomedTo(unlocked(), 40, unlocked(box(208.3, 125, 250, 250), 400), 'held at 400: 1000 * 100/400 = 250 around (333.3, 250)');
@@ -279,16 +271,17 @@ describe('viewDifference', () => {
     differs(locked(), seenAs(PLAIN, 125), PLAIN, 'a locked view is at 100%', ['125', '100']);
     differs(locked(), seenAs(PLAIN, null), PLAIN, 'the percent label is missing');
   });
-  it('locked off the drawing (B43): only the size is asked, if known', () => {
-    for (const shown of [PLAIN, DRAGGED, box(-376.7, 9000, 1000, 1000)]) matches(locked('shifted'), seenAs(shown), START, 'anywhere is fine after a pan, but at the size of 100%');
-    matches(locked('shifted'), seenAs(box(1, 2, 3, 4)), null, 'the drawing is not at rest, so nothing is asked of the box');
-    matches(locked('shifted'), seenAs(moved(PLAIN, 0, 0, 1.5, -1.5)), PLAIN, 'the size within 1.5');
-    for (const shown of [moved(PLAIN, 0, 0, 1.6), moved(PLAIN, 0, 0, 0, -1.6), box(0, 0, 802.5, 802.5)]) {
-      differs(locked('shifted'), seenAs(shown), PLAIN, 'the size is not that of 100%');
+  it('locking after a pan checks the full home box immediately, even without a step (B43)', () => {
+    const drag = [SEEN, unlockedAt(), panned(60, 40)];
+    for (const events of [[...drag, rested(), LOCKED], [...drag, LOCKED]]) {
+      const watch = events.reduce((state, event) => viewTransition(deepFreeze(state), deepFreeze(event)), NO_VIEW);
+      matches(watch, seenAs(START), START, 'locking returns to the drawing at 100%');
+      differs(watch, seenAs(box(-236.7, -285, 1000, 1000)), START, 'B43 left the view offset by the first drag move');
+      for (const shown of eachSide(START, 1.6)) differs(watch, seenAs(shown), START, 'each side must be within 1.5 after a pan');
+      differs(watch, seenAs(START), null, 'the drawing is still moving');
+      differs(watch, seenAs(START, 100, false), START, 'the button says unlocked after the pan');
+      differs(watch, seenAs(START, 101), START, 'a locked view returns to 100% after the pan', ['101', '100']);
     }
-    differs(locked('shifted'), seenAs(PLAIN, 100, false), PLAIN, 'the button says unlocked');
-    differs(locked('shifted'), seenAs(PLAIN, 101), null, 'a locked view is at 100%', ['101', '100']);
-    differs(locked('shifted'), seenAs(PLAIN, null), null, 'the percent label is missing');
   });
   it('unlocked: unlocked, the rounded scale, and the watched box within 1.5', () => {
     for (const home of [null, PLAIN, DRAGGED]) matches(unlocked(START), seenAs(START, 100, false), home, 'the home box is not used once unlocked');
@@ -394,15 +387,15 @@ describe('a longer story: load, unlock, zoom, pan, step, lock', () => {
     const zoomedBox = resized(START, 100, scale);
     go(zoomed(5), unlocked(zoomedBox, scale), 'zoomBy(5)');
     ok({ box: zoomedBox, percent: 125, locked: false }, home, '802.5 wide at 125%');
-    bad({ box: START, percent: 105, locked: false }, home, 'the glide won after unlocking (B46)');
+    bad({ box: START, percent: 125, locked: false }, home, 'the glide won after unlocking (B46)');
 
     go(panned(60, 40), panning(zoomedBox, { x: 60, y: 40 }, scale), 'a drag of (60, 40)');
     const end = moved(zoomedBox, (-60 * 175) / scale, (-40 * 175) / scale);
     ok({ box: end, percent: 125, locked: false }, home, 'moved against the drag by 175/124.6 per px');
     bad({ box: zoomedBox, percent: 125, locked: false }, home, 'not moved yet');
-    go(rested(end), unlocked(end, scale, 'shifted'), 'the view came to rest');
+    go(rested(end), unlocked(end, scale, true), 'the view came to rest');
 
-    go(STEPPED, unlocked(end, scale), 'a step: the unlocked view stays, but the lock will go to the drawing again');
+    go(STEPPED, unlocked(end, scale), 'a step clears only the pan marker');
     ok({ box: end, percent: 125, locked: false }, home, 'steps leave an unlocked view alone');
     go(LOCKED, locked(), 'clicked the lock button');
     ok({ box: START, percent: 100, locked: true }, home, 'glided back to the drawing at 100%');
@@ -411,12 +404,12 @@ describe('a longer story: load, unlock, zoom, pan, step, lock', () => {
     go(unlockedAt(START), unlocked(START), 'unlocked again');
     go(panned(60, 40), panning(), 'the measured drag at 100%');
     ok({ box: DRAGGED, percent: 100, locked: false }, home, '-271.7 -320');
-    go(rested(DRAGGED), unlocked(DRAGGED, 100, 'shifted'), 'at rest');
-    go(LOCKED, locked('shifted'), 'locked after a pan (B43)');
-    ok({ box: box(-236.7, -285, 1000, 1000), percent: 100, locked: true }, home, 'off the centre by the first move, which B43 allows');
+    go(rested(DRAGGED), unlocked(DRAGGED, 100, true), 'at rest');
+    go(LOCKED, locked(), 'locked after a pan (B43)');
+    ok({ box: START, percent: 100, locked: true }, home, 'centred again without stepping');
+    bad({ box: box(-236.7, -285, 1000, 1000), percent: 100, locked: true }, home, 'off the centre by the first move');
     bad({ box: zoomedBox, percent: 100, locked: true }, home, 'a locked view is 1000 wide');
-    go(STEPPED, locked(), 'the next step glides it back to the drawing');
-    bad({ box: box(-236.7, -285, 1000, 1000), percent: 100, locked: true }, home, 'after a step it must be at the centre again');
+    same(watch, STEPPED, 'the lock keeps no pan history');
     go(GONE, ABSENT, 'the page reloaded');
   });
 });

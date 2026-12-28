@@ -41,8 +41,6 @@ export type ViewModel = {
   dragStarts: Point[];
   /** Whether a drag has selected text in the drawing. */
   selected: boolean;
-  /** Locked, and nothing could have started a glide for 1.5s: a step, a lock, the drawing or the view moving (B46). */
-  still: boolean;
   /** The view check still open, or a pan not yet at rest: the generator only waits. */
   waitFor: 'view' | null;
   /** How long the view took to match, when an open check was met in this state. */
@@ -55,8 +53,6 @@ export type ViewModel = {
 const MAX_WAIT_MS = 6000;
 /** A pan is at rest once the view has matched and kept still this long. */
 const REST_MS = 300;
-/** A glide runs 1.25s, also when it goes nowhere: unlocking waits a little longer (B46). */
-const GLIDE_MS = 1500;
 /** Drag starts keep this far from the svg's edges. */
 const MARGIN = 12;
 const MAX_DRAG_STARTS = 12;
@@ -76,9 +72,6 @@ let settling: Settling = { status: 'idle' };
 let lastDrawn: string | null = null;
 let before: Places | null = null;
 let seenBefore: Box | null = null;
-let homeBefore: Box | null = null;
-/** When something last could have started a glide. */
-let stirredAt = 0;
 
 const rectOf = (el: Element): Rect => {
   const { left, top, right, bottom } = el.getBoundingClientRect();
@@ -104,10 +97,10 @@ function actionEvents(action: Action | null, places: Places, home: Box | null): 
   const label = clickLabel(action);
   if (label === VIEW_LABELS.locked || label === VIEW_LABELS.unlocked) {
     if (watch.status === 'locked') {
-      const box = watch.home === 'drawing' && home !== null ? home : seenBefore;
+      const box = home ?? seenBefore;
       return box ? { events: [{ type: 'unlocked', box }], words: ['unlocked'] } : { events: [], words: [] };
     }
-    const afterPan = watch.status !== 'absent' && watch.home === 'shifted';
+    const afterPan = watch.status === 'panning' || (watch.status === 'unlocked' && watch.panned);
     return { events: [{ type: 'locked' }], words: afterPan ? ['locked', 'lockedAfterPan'] : ['locked'] };
   }
   const notches = notchesOf(action, places);
@@ -159,7 +152,6 @@ function nextModel(state: State): ViewModel {
   const bump = (changed: boolean) => {
     if (changed) version += 1;
   };
-  const absent = watch.status === 'absent';
   bump(apply(view ? { type: 'seen' } : { type: 'gone' }));
   if (view && before) {
     const { events, words } = actionEvents(state.lastAction, before, home);
@@ -171,8 +163,6 @@ function nextModel(state: State): ViewModel {
     }
   }
   const drawn = drawingSubject();
-  const moved = view === null || !sameBox(seenBefore, view.box) || (home === null ? homeBefore !== null : !sameBox(homeBefore, home));
-  if (absent || moved || drawn !== lastDrawn || did.includes('locked')) stirredAt = now;
   if (drawn !== lastDrawn) {
     if (watch.status === 'unlocked' || watch.status === 'panning') did.push('steppedUnlocked');
     bump(apply({ type: 'stepped' }));
@@ -196,7 +186,6 @@ function nextModel(state: State): ViewModel {
   const label = svg && percentLabel(svg);
   before = svgRect ? { svg: svgRect, covered: [button, label].flatMap((el) => (el ? [rectOf(el)] : [])) } : null;
   seenBefore = view?.box ?? null;
-  homeBefore = home;
   const checkOpen = check.status === 'open' && now - check.since < MAX_WAIT_MS;
   const panOpen = settling.status === 'panning' && now - settling.began < MAX_WAIT_MS;
   return {
@@ -210,7 +199,6 @@ function nextModel(state: State): ViewModel {
     lock: button ? clickTarget(doc, state.window, button) : null,
     dragStarts: svg && svgRect ? dragStartsOf(doc, svg, svgRect) : [],
     selected: svg !== null && textSelectedIn(state.window, svg),
-    still: watch.status === 'locked' && now - stirredAt >= GLIDE_MS,
     waitFor: checkOpen || panOpen ? 'view' : null,
     matchedAfter,
     did,

@@ -599,12 +599,12 @@ both before fuzzing deeper debugger workflows.
       few steps is open, nothing is on its way and the view has been compared
       (about 45% of those times). Locked, it mostly unlocks, and sometimes
       sends one wheel event (`ScrollUp`, `ScrollDown`), three wheel notches
-      (`zoomBy` in `viewCustom.ts`) or a drag, which must all do nothing (not
-      after a pan and a lock, until the next step: its place is unknown, B43);
-      each comes once before the first unlock. Unlocked, it zooms by one notch
-      or by 3, 12 or 40 (so 25% and 400% are reached), pans by dragging from
-      the background, a node, an arrow or a label (first at 140% or more or 50% or less, where a
-      pan that ignored the scale would show), and locks about one move in six,
+      (`zoomBy` in `viewCustom.ts`) or a drag. While locked, neither a wheel
+      event nor a drag may change the view. The generator tries both before
+      unlocking. Unlocked, it zooms by one notch or by 3, 12 or 40 (so 25% and
+      400% are reached), pans by dragging from the background, a node, an
+      arrow or a label (first at 140% or more or 50% or less, where a pan
+      that ignored the scale would show), and locks about one move in six,
       so steps are also shown while unlocked. Until a lock after a pan has
       come in the run, an unlocked view gets only view moves, as B43 needs an
       unlock, a pan and a lock with no step between. Kinds of moves not yet
@@ -612,9 +612,8 @@ both before fuzzing deeper debugger workflows.
       has been compared, after a pan until the view has kept still for 300ms
       (at most 6s).
     - A pure model (`bombadil/debugger/viewWatch.ts`) holds the view: absent,
-      locked, unlocked (its box and scale) or panning (the box before the
-      drag, the scale and the drag), and where locking goes (the drawing's
-      centre, or `shifted` after a pan until the next step, B43). It says
+      locked, unlocked (box, scale and whether it panned since the last step)
+      or panning (the box before the drag, the scale and the drag). It says
       what the page must show: locked, 100% on the mean place of the drawn
       nodes, `2*max(pane,500)` on each side; unlocked, the box and
       `Math.round(scale)%`, each notch 1.045 about the view's centre (25% to
@@ -640,8 +639,8 @@ both before fuzzing deeper debugger workflows.
       browsers measure text wrongly when zoomed far out. The compile and
       engine defaults still apply.
     - Drags must leave the drawing text unselected (`drawingTextUnselected`).
-    - Gates: B43 in `viewWatch.ts` (`shifted`), B46 in the generator
-      (it unlocks only once the view is still) and B49 (one viewport).
+    - Locking after a pan must restore the full centred view. The generator
+      can unlock during a glide. B49 still limits each run to one viewport.
       Bombadil does not see B44, B47 is not generated, the model expects B48,
       and B50 is not checked.
     - Run it as a tenth entry in the `bombadil-debugger` matrix.

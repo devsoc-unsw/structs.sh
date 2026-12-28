@@ -2,7 +2,7 @@
 // moves (drawingActions.ts), and now and then a move of the view. A view move
 // is made only while a session with a few steps is open, nothing is on its
 // way and the view has been compared (viewExtractor.ts, waitFor). Locked, it
-// mostly unlocks, once the view is still (B46), and sometimes scrolls,
+// mostly unlocks, even during a glide, and sometimes scrolls,
 // zooms or drags, which must do nothing. Unlocked, it mostly zooms (one
 // wheel event, or zoomBy of 3, 12 or 40 notches) and pans by dragging from
 // anywhere on the drawing, including arrows and labels. It locks
@@ -11,7 +11,7 @@
 // moves (B43). Kinds of moves not yet made in the run are favoured
 // (`untried`). While the view is not yet compared it only waits.
 import { actions, weighted, type ActionTemplate } from '@antithesishq/bombadil/browser';
-import type { ActionGenerator, Tree } from '@antithesishq/bombadil';
+import type { ActionGenerator } from '@antithesishq/bombadil';
 import { toClick } from './debuggerActions.ts';
 import { configTargets } from './configTargets.ts';
 import { sessionCell } from './debuggerExtractor.ts';
@@ -73,37 +73,15 @@ const drags = actions(() =>
   ),
 );
 
-/**
- * Unlocking waits until the view is still (B46): a glide runs 1.25s after
- * each step while locked, also when it goes nowhere, and wins over a zoom or
- * pan made meanwhile. Once chosen, the generator only waits for that, at
- * most 4s. Action closures survive reloads, so a reload ends the wait.
- */
-type Unlocking = { status: 'free' } | { status: 'waiting'; since: number };
-const FREE: Unlocking = { status: 'free' };
-const MAX_UNLOCK_WAIT_MS = 4000;
-let unlocking: Unlocking = FREE;
-
-/**
- * View moves while locked: mostly unlocking (once still). Wheel events and
- * drags must do nothing, so they are made only while the view's place is
- * known: not after a pan and a lock, until the next step (B43). Each of the
- * two comes once in the run before it first unlocks.
- */
-function lockedMove(canToggle: boolean, canStart: boolean, still: boolean, shifted: boolean): Tree<ActionTemplate> | ActionTemplate[] {
-  const owed = !shifted && canStart && ['wheelLocked', 'dragLocked'].some((word) => !seen.has(word));
-  const unlock = canToggle && !owed ? untried(6, 'unlocked') : 0;
-  const others: [number, ActionGenerator<ActionTemplate>][] = [
-    [canStart && !shifted ? untried(2, 'wheelLocked') : 0, scrolls],
-    [shifted ? 0 : untried(2, 'wheelLocked'), smallZooms],
-    [canStart && !shifted ? untried(3, 'dragLocked') : 0, drags],
-  ];
-  const total = others.reduce((sum, [weight]) => sum + weight, unlock);
-  if (total === 0) return ['Wait'];
-  if (Math.random() * total >= unlock) return weighted(others).generate();
-  if (still) return toggle.generate();
-  unlocking = { status: 'waiting', since: Date.now() };
-  return ['Wait'];
+/** Try both a wheel and a drag while locked before the first unlock. */
+function lockedMoves(canToggle: boolean, canStart: boolean): ActionGenerator<ActionTemplate> {
+  const owed = canStart && ['wheelLocked', 'dragLocked'].some((word) => !seen.has(word));
+  return weighted([
+    [canToggle && !owed ? untried(6, 'unlocked') : 0, toggle],
+    [canStart ? untried(2, 'wheelLocked') : 0, scrolls],
+    [untried(2, 'wheelLocked'), smallZooms],
+    [canStart ? untried(3, 'dragLocked') : 0, drags],
+  ]);
 }
 
 /**
@@ -118,8 +96,8 @@ const chasingB43 = (): boolean => (seen.get('lockedAfterPan') ?? 0) === 0;
  * six. The run's first pan is made zoomed well in or out: only there does it
  * show whether a pan minds the scale.
  */
-function unlockedMoves(canToggle: boolean, canStart: boolean, shifted: boolean, farZoom: boolean): ActionGenerator<ActionTemplate> {
-  const lock = shifted ? untried(3, 'lockedAfterPan') : chasingB43() ? 0 : untried(2, 'locked');
+function unlockedMoves(canToggle: boolean, canStart: boolean, panned: boolean, farZoom: boolean): ActionGenerator<ActionTemplate> {
+  const lock = panned ? untried(3, 'lockedAfterPan') : chasingB43() ? 0 : untried(2, 'locked');
   return weighted([
     [canToggle ? lock : 0, toggle],
     [canStart ? untried(3, 'zoomIn', 'zoomOut') : 0, scrolls],
@@ -127,7 +105,7 @@ function unlockedMoves(canToggle: boolean, canStart: boolean, shifted: boolean, 
     [1, middleZooms],
     [untried(2, 'zoomMax'), zooms(40)],
     [untried(2, 'zoomMin'), zooms(-40)],
-    [canStart && (farZoom || seen.has('pannedZoomed')) ? untried(4, 'panned', shifted ? 'panned' : 'lockedAfterPan') : 0, drags],
+    [canStart && (farZoom || seen.has('pannedZoomed')) ? untried(4, 'panned', panned ? 'panned' : 'lockedAfterPan') : 0, drags],
   ]);
 }
 
@@ -148,17 +126,19 @@ export const viewActions: ActionGenerator<ActionTemplate> = actions(() => {
   const view = viewCell.current;
   countSeen(view.did);
   if (view.waitFor !== null) return ['Wait'];
-  if (unlocking.status === 'waiting') {
-    const waiting = view.watch.status === 'locked' && view.lock !== null && Date.now() - unlocking.since < MAX_UNLOCK_WAIT_MS;
-    if (waiting && !view.still) return ['Wait'];
-    unlocking = FREE;
-    if (waiting) return toggle.generate();
-  }
   if (!viewMoveDue()) return tree;
   const canToggle = view.lock !== null;
   const canStart = view.dragStarts.length > 0;
-  const shifted = view.watch.status !== 'absent' && view.watch.home === 'shifted';
-  if (view.watch.status === 'locked') return lockedMove(canToggle, canStart, view.still, shifted);
-  const farZoom = view.watch.status === 'unlocked' && isFarZoom(view.watch.scale);
-  return unlockedMoves(canToggle, canStart, shifted, farZoom).generate();
+  const { watch } = view;
+  switch (watch.status) {
+    case 'locked':
+      return lockedMoves(canToggle, canStart).generate();
+    case 'unlocked':
+      return unlockedMoves(canToggle, canStart, watch.panned, isFarZoom(watch.scale)).generate();
+    case 'absent':
+    case 'panning':
+      return tree;
+    default:
+      return watch satisfies never;
+  }
 });
