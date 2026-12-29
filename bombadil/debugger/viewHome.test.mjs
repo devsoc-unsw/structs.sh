@@ -147,9 +147,14 @@ describe('homeOf: 300 random drawings and panes', () => {
     const half = names.length === 0 ? 0 : 10 + 12 * (Math.max(...names.map((n) => n.length)) + 1);
     return { left: x - Math.max(60, half), right: x + Math.max(110, half), top: y - 140, bottom: y + (names.length === 0 ? 60 : 170 + 40 * (names.length - 1)) };
   };
-  it('the scale is 25..100; above 25% every room is in the box; below 100% one axis is full', () => {
+  it('the scale is 25..100; above 25% every room is in the box; below 100% one axis of the pane or a clear region is full', () => {
     const next = random(50);
     const int = (from, to) => from + Math.floor(next() * (to - from + 1));
+    const insetsList = [
+      { right: 0, top: 0, bottom: 0 },
+      { right: 60, top: 0, bottom: 0 },
+      { right: 0, top: 50, bottom: 40 },
+    ];
     let zoomedOut = 0;
     for (let i = 0; i < 300; i += 1) {
       const pane = { width: int(80, 2200), height: int(80, 2200) };
@@ -172,10 +177,51 @@ describe('homeOf: 300 random drawings and panes', () => {
         zoomedOut += 1;
         const width = Math.max(...rooms.map((r) => r.right)) - Math.min(...rooms.map((r) => r.left));
         const height = Math.max(...rooms.map((r) => r.bottom)) - Math.min(...rooms.map((r) => r.top));
-        assert.ok(Math.max(width / seen.width, height / seen.height) >= 1 - 1e-9, `${context}: below 100% the ${width}x${height} room should fill one axis of ${show(seen)}`);
+        const fillsOne = insetsList.some((insets) => {
+          const w = Math.max(1, pane.width - insets.right) * units;
+          const h = Math.max(1, pane.height - insets.top - insets.bottom) * units;
+          const fill = Math.max(width / w, height / h);
+          return Math.abs(fill - 1) <= 1e-6 || (scale === 25 && fill >= 1 - 1e-6);
+        });
+        assert.ok(fillsOne, `${context}: below 100% the ${width}x${height} room should fill one axis of ${show(seen)} or a control-clear region`);
       }
     }
     assert.ok(zoomedOut > 30 && zoomedOut < 270, `the sweep should mix drawings that fit and drawings that do not; ${zoomedOut} of 300 zoomed out`);
+  });
+
+  it('keeps a top-right node and a bottom-right name clear of the controls, and handles boundary cases', () => {
+    const edgesOf = (shown, pane) => {
+      const units = Math.max(shown.width / pane.width, shown.height / pane.height);
+      const right = shown.x + shown.width / 2 + (pane.width * units) / 2;
+      const top = shown.y + shown.height / 2 - (pane.height * units) / 2;
+      const bottom = shown.y + shown.height / 2 + (pane.height * units) / 2;
+      return { units, right, top, bottom };
+    };
+    const topRight = [node(0, 0, 'list'), ...row(6, 0, 200), node(200, 350, 'other'), node(200, 700, 'solo', 'extra')];
+    const topHome = homeOf(topRight, DESKTOP);
+    const t = edgesOf(topHome.box, DESKTOP);
+    assert.ok(1200 + 52 <= t.right - 50 * t.units + 1e-6 * t.units || 0 - 52 >= t.top + 50 * t.units - 1e-6 * t.units,
+      `homeOf(top-right node in 489x350) gave ${show(topHome)}: node (1200, 0) should clear the lock button`);
+
+    // Bottom-right name flush with the left-of-controls edge stays at 100% and clears the percent label.
+    const bottomRight = [node(0, 0), node(0, 300), node(800, 600, 'bottomRightPtr')];
+    const bottomHome = homeOf(bottomRight, DESKTOP);
+    const b = edgesOf(bottomHome.box, DESKTOP);
+    assert.equal(bottomHome.scale, 100, `bottom-right name in 489x350 should fit left of controls at 100%; got ${show(bottomHome)}`);
+    assert.ok(800 + 190 <= b.right - 60 * b.units + 1e-6 * b.units || 600 + 170 <= b.bottom - 40 * b.units + 1e-6 * b.units,
+      `homeOf(bottom-right name in 489x350) gave ${show(bottomHome)}: bottomRightPtr should clear the percent label`);
+
+    // Wide name below top-right node does not trigger lock-button avoidance.
+    const separate = homeOf([node(0, 0), node(1000, 0, 'bottomRightPtr'), node(0, 900)], { width: 640, height: 550 });
+    assert.equal(separate.scale, 100, `wide name below top-right node in 640x550 should stay at 100%; got ${show(separate)}`);
+
+    // Exact 25% fit in the left region clears the lock button.
+    const exactPane = { width: 600, height: 550 };
+    const exactHome = homeOf([node(0, 0), node(4000, 0), node(0, 4200)], exactPane);
+    const e = edgesOf(exactHome.box, exactPane);
+    assert.equal(exactHome.scale, 25, `exact 25% fit in 600x550 should be 25%; got ${show(exactHome)}`);
+    assert.ok(4000 + 52 <= e.right - 50 * e.units + 1e-6 * e.units || 0 - 52 >= e.top + 50 * e.units - 1e-6 * e.units,
+      `exact 25% fit in 600x550 gave ${show(exactHome)}: node (4000, 0) should clear the lock button`);
   });
 });
 

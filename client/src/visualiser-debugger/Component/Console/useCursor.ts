@@ -1,7 +1,38 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { useDebuggerStore } from '@/Services/debugger/debuggerStore';
 import { useFrontendStateStore } from '@/visualiser-debugger/Store/frontendStateStore';
 import { useGlobalStore } from '@/visualiser-debugger/Store/globalStateStore';
+
+export type BlinkState =
+  | { status: 'blurred' }
+  | { status: 'blinking' }
+  | { status: 'paused'; requestId: number };
+
+export type BlinkEvent =
+  | { type: 'focus' }
+  | { type: 'blur' }
+  | { type: 'keyDown'; requestId: number }
+  | { type: 'timeout'; requestId: number };
+
+export const INITIAL_BLINK: BlinkState = { status: 'blurred' };
+
+/** Pure caret-blink lifecycle: paused briefly after typing, blinking while focused, paused while blurred. */
+export function blinkTransition(state: BlinkState, event: BlinkEvent): BlinkState {
+  switch (event.type) {
+    case 'focus':
+      return { status: 'blinking' };
+    case 'blur':
+      return { status: 'blurred' };
+    case 'keyDown':
+      return { status: 'paused', requestId: event.requestId };
+    case 'timeout':
+      return state.status === 'paused' && state.requestId === event.requestId
+        ? { status: 'blinking' }
+        : state;
+    default:
+      return event satisfies never;
+  }
+}
 
 /** Where the input's own caret is: the moving end of a selection, if there is one. */
 const caretOf = ({ selectionStart, selectionEnd, selectionDirection }: HTMLInputElement) =>
@@ -18,7 +49,8 @@ function useCursor(
   const setActive = useFrontendStateStore((state) => state.setActive);
 
   const [cursorPosition, setCursorPosition] = useState(content.length);
-  const [isBlinkPaused, setIsBlinkPaused] = useState(true);
+  const [blink, dispatchBlink] = useReducer(blinkTransition, INITIAL_BLINK);
+  const nextRequestId = useRef(0);
 
   // The browser moves the input's caret, so read it instead of working it out
   // from the keys: as soon as the text changes, and whenever the caret moves.
@@ -35,17 +67,12 @@ function useCursor(
     return () => document.removeEventListener('selectionchange', followCaret);
   }, [inputRef]);
 
-  let timeoutRef: NodeJS.Timeout;
-
-  function pauseWithTimeout() {
-    setIsBlinkPaused(true);
-
-    clearTimeout(timeoutRef);
-
-    timeoutRef = setTimeout(() => {
-      setIsBlinkPaused(false);
-    }, 500);
-  }
+  useEffect(() => {
+    if (blink.status !== 'paused') return undefined;
+    const { requestId } = blink;
+    const timer = setTimeout(() => dispatchBlink({ type: 'timeout', requestId }), 500);
+    return () => clearTimeout(timer);
+  }, [blink]);
 
   function handleKeyAction(key: string, ctrlKey: boolean) {
     if (!activeDebugger) return;
@@ -70,16 +97,17 @@ function useCursor(
   }
 
   function handleOnFocus() {
-    setIsBlinkPaused(false);
+    dispatchBlink({ type: 'focus' });
   }
 
   function handleOnBlur() {
-    setIsBlinkPaused(true);
+    dispatchBlink({ type: 'blur' });
   }
 
   function handleKeyDown(event: React.KeyboardEvent) {
     const { key, ctrlKey } = event;
-    pauseWithTimeout();
+    nextRequestId.current += 1;
+    dispatchBlink({ type: 'keyDown', requestId: nextRequestId.current });
 
     handleKeyAction(key, ctrlKey);
   }
@@ -89,7 +117,7 @@ function useCursor(
     handleOnBlur,
     handleKeyDown,
     cursorPosition,
-    paused: isBlinkPaused,
+    paused: blink.status !== 'blinking',
   };
 }
 

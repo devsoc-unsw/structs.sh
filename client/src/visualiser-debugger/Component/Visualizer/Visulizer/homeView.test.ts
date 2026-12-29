@@ -362,6 +362,31 @@ const MEASURED = SWEEP.filter(
 );
 const slack = (size: number) => 1e-6 * Math.max(1, size);
 
+const isCovered = (nodes: readonly DrawnNode[], pane: Size, view: View): boolean => {
+  const shown = shownAt(pane, view.scale);
+  const units = shown.width / pane.width;
+  const eps = 1e-6 * units;
+  const [right, top, bottom] = [
+    view.center.x + shown.width / 2,
+    view.center.y - shown.height / 2,
+    view.center.y + shown.height / 2,
+  ];
+  return nodes.some(({ x, y, names }) =>
+    [
+      { right: x + 52, top: y - 52, bottom: y + 52 },
+      ...names.map((n, i) => ({
+        right: x + 10 + 12 * (n.length + 1),
+        top: y + 115 + 40 * i,
+        bottom: y + 170 + 40 * i,
+      })),
+    ].some(
+      (b) =>
+        (b.right > right - 50 * units + eps && b.top < top + 50 * units - eps) ||
+        (b.right > right - 60 * units + eps && b.bottom > bottom - 40 * units + eps)
+    )
+  );
+};
+
 describe('homeView: 600 random drawings and panes', () => {
   it('the sweep mixes drawings that fit and drawings that do not', () => {
     const zoomedOut = MEASURED.filter(({ home }) => home.scale < 100).length;
@@ -407,56 +432,50 @@ describe('homeView: 600 random drawings and panes', () => {
     });
   });
 
-  it('below 100% at least one axis is full', () => {
+  it('below 100% at least one axis of the available region is full', () => {
+    const insetsList = [
+      { right: 0, top: 0, bottom: 0 },
+      { right: 60, top: 0, bottom: 0 },
+      { right: 0, top: 50, bottom: 40 },
+    ];
     MEASURED.filter(({ home }) => home.scale < 100).forEach(({ nodes, pane, home }) => {
       const view = shownAt(pane, home.scale);
+      const units = view.width / pane.width;
       const bounds = boundsOf(nodes);
-      const fill = Math.max(
-        (bounds.right - bounds.left) / view.width,
-        (bounds.bottom - bounds.top) / view.height
-      );
+      const fillsOne = insetsList.some((insets) => {
+        const w = Math.max(1, pane.width - insets.right) * units;
+        const h = Math.max(1, pane.height - insets.top - insets.bottom) * units;
+        const fill = Math.max((bounds.right - bounds.left) / w, (bounds.bottom - bounds.top) / h);
+        return Math.abs(fill - 1) <= 1e-6 || (home.scale === 25 && fill >= 1 - 1e-6);
+      });
       expect(
-        fill,
-        `${describeDrawing(nodes, pane)} at ${home.scale}% (${view.width}x${view.height}): the room ${JSON.stringify(bounds)} should fill at least one axis`
-      ).toBeGreaterThanOrEqual(1 - 1e-9);
+        fillsOne,
+        `${describeDrawing(nodes, pane)} at ${home.scale}% (${view.width}x${view.height}): the room ${JSON.stringify(bounds)} should fill at least one axis of the pane or a control-clear region`
+      ).toBe(true);
     });
   });
 
-  it('a drawing that fits at 100% is at 100%, on its mean when that shows it all', () => {
-    const view = (pane: Size) => shownAt(pane, 100);
-    const fits = MEASURED.filter(({ nodes, pane }) => {
+  it('a drawing that fits at 100% without hitting a control stays at 100%, on its mean when that shows it all', () => {
+    MEASURED.forEach(({ nodes, pane, home }) => {
       const bounds = boundsOf(nodes);
-      return (
-        bounds.right - bounds.left <= view(pane).width &&
-        bounds.bottom - bounds.top <= view(pane).height
-      );
-    });
-    fits.forEach(({ nodes, pane, home }) => {
-      const context = describeDrawing(nodes, pane);
-      expect(
-        home.scale,
-        `${context}: the room fits what the pane shows at 100%, so the scale should be 100`
-      ).toBe(100);
-      const bounds = boundsOf(nodes);
+      const { width, height } = shownAt(pane, 100);
+      if (bounds.right - bounds.left > width || bounds.bottom - bounds.top > height) return;
       const mean = {
         x: nodes.reduce((s, n) => s + n.x, 0) / nodes.length,
         y: nodes.reduce((s, n) => s + n.y, 0) / nodes.length,
       };
-      const { width, height } = view(pane);
-      const meanShowsAll =
-        bounds.left >= mean.x - width / 2 &&
-        bounds.right <= mean.x + width / 2 &&
-        bounds.top >= mean.y - height / 2 &&
-        bounds.bottom <= mean.y + height / 2;
-      const expected = meanShowsAll ? mean : home.center;
+      const center = {
+        x: Math.min(Math.max(mean.x, bounds.right - width / 2), bounds.left + width / 2),
+        y: Math.min(Math.max(mean.y, bounds.bottom - height / 2), bounds.top + height / 2),
+      };
+      if (isCovered(nodes, pane, { center, scale: 100 })) return;
+      const context = describeDrawing(nodes, pane);
       expect(
-        home.center.x,
-        `${context}: the mean shows it all, so x should be the mean ${mean.x}`
-      ).toBeCloseTo(expected.x, 9);
-      expect(
-        home.center.y,
-        `${context}: the mean shows it all, so y should be the mean ${mean.y}`
-      ).toBeCloseTo(expected.y, 9);
+        home.scale,
+        `${context}: the room fits at 100% clear of the controls, so the scale should be 100`
+      ).toBe(100);
+      expect(home.center.x, `${context}: centre x should be ${center.x}`).toBeCloseTo(center.x, 9);
+      expect(home.center.y, `${context}: centre y should be ${center.y}`).toBeCloseTo(center.y, 9);
     });
   });
 });

@@ -16,7 +16,7 @@ const CustomCaret = ({
   scrollToBottom,
   inputRef,
 }: CustomCaretProps) => {
-  const { handleOnBlur, handleKeyDown, cursorPosition, paused } = useCursor(
+  const { handleOnFocus, handleOnBlur, handleKeyDown, cursorPosition, paused } = useCursor(
     input,
     inputRef,
     onEnter,
@@ -42,6 +42,7 @@ const CustomCaret = ({
         className={styles.inputHidden}
         onKeyDown={handleKeyDown}
         onChange={(e) => handleInput(e.target.value)}
+        onFocus={handleOnFocus}
         onBlur={handleOnBlur}
         value={input}
       />
