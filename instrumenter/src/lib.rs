@@ -1,13 +1,16 @@
 //! Rewrites a user's program, compiled to wasm by clang in the browser,
 //! so the debugger can record it as it runs.
 //!
-//! For each of the program's functions, it adds calls to three functions the
+//! For each of the program's functions, it adds calls to four functions the
 //! runner provides (see `client/src/Services/debugger/wasm/run.ts`):
 //!
 //! - `structs.enter(function)` when the function starts.
 //! - `structs.line(statement, frame_base)` at the start of each statement,
 //!   from the DWARF line table, with the function's frame base, from which
-//!   its variables can be found.
+//!   most of its variables can be found.
+//! - `structs.local(index, value)` just before a `structs.line`, for each wasm
+//!   local that holds the address of one of the statement's variables, such as
+//!   a struct passed by value.
 //! - `structs.exit()` when the function returns.
 //!
 //! Before each of those functions sets up its stack frame, it fills the frame
@@ -40,6 +43,7 @@ use walrus::{FunctionId, Module, RawCustomSection, ValType};
 struct Imports {
     line: FunctionId,
     enter: FunctionId,
+    local: FunctionId,
     exit: FunctionId,
     allocated: FunctionId,
     freed: FunctionId,
@@ -57,6 +61,7 @@ impl Imports {
         let no_type = module.types.add(&[], &[]);
         let (line, _) = module.add_import_func("structs", "line", two_i32_type);
         let (enter, _) = module.add_import_func("structs", "enter", i32_type);
+        let (local, _) = module.add_import_func("structs", "local", two_i32_type);
         let (exit, _) = module.add_import_func("structs", "exit", no_type);
         let (allocated, _) = module.add_import_func("structs", "allocated", two_i32_type);
         let (freed, _) = module.add_import_func("structs", "freed", i32_type);
@@ -65,6 +70,7 @@ impl Imports {
         Imports {
             line,
             enter,
+            local,
             exit,
             allocated,
             freed,

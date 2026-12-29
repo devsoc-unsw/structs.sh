@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use gimli::{AttributeValue, EndianSlice, LittleEndian};
 
-use super::{Entry, FrameBase, Function, UnitReader, Variable};
+use super::{Entry, FrameBase, Function, Location, UnitReader, Variable};
 
 pub(super) struct Scope {
     ranges: Vec<Range<u64>>,
@@ -85,7 +85,7 @@ impl<'a> UnitReader<'a, '_> {
             let entry = child.entry();
             match entry.tag() {
                 gimli::DW_TAG_formal_parameter | gimli::DW_TAG_variable => {
-                    if let Some(variable) = self.frame_variable(entry)? {
+                    if let Some(variable) = self.variable_in_memory(entry)? {
                         scopes[index].variables.push(variable);
                     }
                 }
@@ -105,7 +105,7 @@ impl<'a> UnitReader<'a, '_> {
         Ok(())
     }
 
-    fn frame_variable(&mut self, entry: &Entry) -> gimli::Result<Option<Variable>> {
+    fn variable_in_memory(&mut self, entry: &Entry) -> gimli::Result<Option<Variable>> {
         let Some(name) = self.string(entry, gimli::DW_AT_name)? else {
             return Ok(None);
         };
@@ -114,15 +114,18 @@ impl<'a> UnitReader<'a, '_> {
             return Ok(None);
         };
         let mut operations = location.operations(self.unit.encoding());
-        let Some(gimli::Operation::FrameOffset { offset }) = operations.next()? else {
-            return Ok(None);
+        let location = match operations.next()? {
+            Some(gimli::Operation::FrameOffset { offset }) => Location::Frame(offset),
+            Some(gimli::Operation::WasmLocal { index }) => Location::Local(index),
+            _ => return Ok(None),
         };
+        // Such as `StackValue`, which makes the local the value, not its address.
         if operations.next()?.is_some() {
             return Ok(None);
         }
         let Some(ty) = self.type_attribute(entry)? else {
             return Ok(None);
         };
-        Ok(Some(Variable { name, ty, offset }))
+        Ok(Some(Variable { name, ty, location }))
     }
 }

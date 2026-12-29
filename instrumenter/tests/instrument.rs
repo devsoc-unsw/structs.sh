@@ -1,15 +1,15 @@
-//! The instrumenter adds calls to `structs.line`, `structs.enter` and
-//! `structs.exit` to the program's functions, and describes their statements,
-//! variables and types in a `structs.debug` section. Whether the calls happen
+//! The instrumenter adds calls to `structs.line`, `structs.local`,
+//! `structs.enter` and `structs.exit` to the program's functions, and describes
+//! their statements, variables and types in a `structs.debug` section. Whether the calls happen
 //! in the right places, and the variables read right, is tested by running
 //! programs: see client/src/Services/debugger/wasm/recording.*.test.ts.
 
 use structs_instrumenter::instrument;
 use wasmparser::{Parser, Payload, Validator};
 
-/// Programs from e2e/programs, and fixtures/unused_function.c, compiled as
-/// the browser compiles them (see fixtures/README.md).
-const FIXTURES: [(&str, &[u8]); 4] = [
+/// Programs from e2e/programs, and the C files in fixtures/, compiled as the
+/// browser compiles them (see fixtures/README.md).
+const FIXTURES: [(&str, &[u8]); 5] = [
     ("hello", include_bytes!("fixtures/hello.wasm")),
     ("functions", include_bytes!("fixtures/functions.wasm")),
     ("linked_list", include_bytes!("fixtures/linked_list.wasm")),
@@ -17,15 +17,17 @@ const FIXTURES: [(&str, &[u8]); 4] = [
         "unused_function",
         include_bytes!("fixtures/unused_function.wasm"),
     ),
+    ("by_value", include_bytes!("fixtures/by_value.wasm")),
 ];
 
 /// Calls the instrumenter adds, which every instrumented program imports.
-const TRACE_IMPORTS: [&str; 7] = [
+const TRACE_IMPORTS: [&str; 8] = [
     "structs.allocated",
     "structs.enter",
     "structs.exit",
     "structs.freed",
     "structs.line",
+    "structs.local",
     "structs.null",
     "structs.reallocated",
 ];
@@ -174,6 +176,35 @@ fn code_that_runs_is_not_given_the_name_or_variables_of_a_function_nothing_calls
             "unused_function.wasm structs.debug: the statement on line {line} should list the variables {names:?}; got {statement:?} in {debug}"
         );
     }
+}
+
+#[test]
+fn a_struct_passed_by_value_lives_where_a_wasm_local_points() {
+    // fixtures/by_value.c. In wasm, value_of(int extra, struct node n) takes
+    // extra and n's address, which are its locals 0 and 1.
+    let debug = debug_section(FIXTURES[4].1);
+    let statement = statement_on_line(&debug, 7);
+
+    assert!(
+        statement.is_some_and(|statement| statement
+            .contains(r#"{"name":"extra","type":0,"offset":"#)
+            && statement.contains(r#","local":1}]}"#)),
+        "by_value.wasm structs.debug: the statement on line 7, in value_of, should list extra at an offset from the frame, then n with \"local\":1; got {statement:?} in {debug}"
+    );
+}
+
+#[test]
+fn a_struct_that_is_returned_lives_in_the_frame() {
+    // fixtures/by_value.c: compileC has clang build make's `made` there,
+    // rather than straight in the caller's memory.
+    let debug = debug_section(FIXTURES[4].1);
+    let statement = statement_on_line(&debug, 12);
+
+    assert!(
+        statement.is_some_and(|statement| statement.contains(r#""name":"made""#)
+            && statement.matches(r#""offset":"#).count() == 2),
+        "by_value.wasm structs.debug: the statement on line 12, in make, should list value and made, each at an offset from the frame; got {statement:?} in {debug}"
+    );
 }
 
 #[test]

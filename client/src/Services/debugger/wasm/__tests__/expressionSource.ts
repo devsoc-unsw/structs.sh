@@ -1,5 +1,5 @@
 import type { Expression, NumberType, Operator, ProgramFunction } from './randomPrograms';
-import { type Local, numberLocal } from './variablePrinting';
+import { type Local, numberLocal, pairLocal } from './variablePrinting';
 
 // Writes the expressions of randomPrograms.ts as C, for programSource.ts.
 
@@ -58,6 +58,10 @@ export const withStruct = (scope: Scope, struct: string): Scope => ({
   arrays: [{ name: `(${struct}).a`, size: 3 }, ...scope.arrays],
   structs: [struct, ...scope.structs],
 });
+
+/** Adds a struct to the innermost block. */
+export const declareStruct = (scope: Scope, name: string): Scope =>
+  declare(withStruct(scope, name), name, pairLocal(name));
 
 const callOf = (scope: Scope, which: number, byPointer: boolean, given: Value[]): Value => {
   const argument = (index: number) => pick(given, index);

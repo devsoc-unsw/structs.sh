@@ -84,6 +84,12 @@ export const compileC = async (fileName: string, source: string): Promise<Compil
       // name like "-main.c" as an option even after --, so it gets a ./ path.
       [
         ...['-g', '-O0', '-fno-color-diagnostics', '-o', OUTPUT],
+        // Otherwise clang builds a local struct that's returned in the caller's
+        // memory, and its debug info doesn't always say where that is.
+        '-fno-elide-constructors',
+        // 1 MiB: the default 64 KiB is too little for programs that return large
+        // structs, as -fno-elide-constructors keeps a second copy on the stack.
+        '-Wl,-z,stack-size=1048576',
         ...['-Wl,--wrap=__stdio_read', '-x', 'c', inputPath(fileName)],
         ...['-x', 'none', helperPath],
       ],

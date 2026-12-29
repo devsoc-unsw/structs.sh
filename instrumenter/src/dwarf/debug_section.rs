@@ -1,7 +1,7 @@
 use std::fmt::Write;
 
-use super::DebugInfo;
 use super::types::{POINTER_SIZE, Type, size_of};
+use super::{DebugInfo, Location};
 
 pub(crate) fn debug_section_json(function_names: &[String], info: &DebugInfo) -> String {
     let mut out = String::from("{\"functions\":[");
@@ -21,12 +21,15 @@ pub(crate) fn debug_section_json(function_names: &[String], info: &DebugInfo) ->
             if index > 0 {
                 out.push(',');
             }
+            let location = match variable.location {
+                Location::Frame(offset) => format!("\"offset\":{offset}"),
+                Location::Local(index) => format!("\"local\":{index}"),
+            };
             let _ = write!(
                 out,
-                "{{\"name\":{},\"type\":{},\"offset\":{}}}",
+                "{{\"name\":{},\"type\":{},{location}}}",
                 json_string(&variable.name),
-                variable.ty,
-                variable.offset
+                variable.ty
             );
         }
         out.push_str("]}");

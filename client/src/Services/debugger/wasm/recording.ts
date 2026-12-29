@@ -5,7 +5,7 @@ import { createRememberedStructs } from './rememberedStructs';
 import { runWasi, WAITING_FOR_INPUT } from './run';
 import { readDebugSection, structDeclarations, TypeDeclaration } from './debugSection';
 import { HeapEntry, readHeap } from './heap';
-import { readVariables, Variable } from './variables';
+import { CallFrame, readVariables, Variable } from './variables';
 
 export type { HeapEntry } from './heap';
 export type { TypeDeclaration } from './debugSection';
@@ -79,7 +79,7 @@ type CallStage =
 
 type Call = {
   function: string;
-  at: { statement: number; line: number | null; frameBase: number } | null;
+  at: (CallFrame & { line: number | null }) | null;
   stage: CallStage;
 };
 
@@ -110,6 +110,8 @@ export const recordRun = async (
   const debug = readDebugSection(await WebAssembly.compile(wasm));
   const steps: Step[] = [];
   const calls: Call[] = [];
+  /** What `structs.local` reported since the last `structs.line`. */
+  let locals = new Map<number, number>();
   let outputBeforeFirstStep = '';
   let statementsRun = 0;
   const limitOutput = createOutputLimit();
@@ -127,7 +129,7 @@ export const recordRun = async (
   const captureStepWithinLimits = (call: Call, memory: () => DataView): Step | null => {
     if (call.at === null || call.at.line === null) return null;
     const view = memory();
-    const variables = readVariables(debug, call.at.statement, call.at.frameBase, view);
+    const variables = readVariables(debug, call.at, view);
     const callFrames = calls.flatMap(({ at }) => (at === null ? [] : [at]));
     const { heap, size: heapSize } = shareUnchanged(
       readHeap(debug, callFrames, view, allocationOf, checkTime, {
@@ -186,6 +188,8 @@ export const recordRun = async (
         if (event.type === 'enter') {
           const name = debug.functions[event.function] ?? `function ${event.function}`;
           calls.push({ function: name, at: null, stage: { stage: 'entered' } });
+        } else if (event.type === 'local') {
+          locals.set(event.index, unsigned(event.value));
         } else if (event.type === 'line') {
           statementsRun += 1;
           if (statementsRun > statementLimit) throw new LimitReached({ stepLimit: statementLimit });
@@ -196,7 +200,9 @@ export const recordRun = async (
             statement: event.statement,
             line: debug.statements[event.statement]?.line ?? null,
             frameBase: event.frameBase,
+            locals,
           };
+          locals = new Map();
           addStep(call, memory);
         } else if (event.type === 'exit') {
           calls.pop();

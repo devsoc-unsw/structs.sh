@@ -38,8 +38,15 @@ pub(crate) struct Statement {
 pub(crate) struct Variable {
     pub name: String,
     pub ty: usize,
-    /// Where it lives, from the function's frame base.
-    pub offset: i64,
+    pub location: Location,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Location {
+    /// At this offset from the function's frame base.
+    Frame(i64),
+    /// At the address in this wasm local, as a struct passed by value is.
+    Local(u32),
 }
 
 pub(crate) struct Function {

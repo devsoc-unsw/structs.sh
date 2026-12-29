@@ -65,6 +65,51 @@ describe('recordRun: stepping', () => {
   );
 
   it(
+    'steps onto each return, then the closing brace in a function with several',
+    async () => {
+      const source = [
+        'struct point { int x, y; };', // 1
+        'struct point make(int x) {', // 2
+        '    struct point made = {x, 0};', // 3
+        '    if (x) {', // 4
+        '        int y = 2;', // 5
+        '        made.y = y;', // 6
+        '        return made;', // 7
+        '    }', // 8
+        '    return made;', // 9
+        '}', // 10
+        'void check(int x) {', // 11
+        '    if (x) {', // 12
+        '        int y = 2;', // 13
+        '        return;', // 14
+        '    }', // 15
+        '    x++;', // 16
+        '}', // 17
+        'int main(void) {', // 18
+        '    make(1);', // 19
+        '    make(0);', // 20
+        '    check(1);', // 21
+        '    return 0;', // 22
+        '}', // 23
+      ].join('\n');
+
+      expect(
+        stepsOf(await record('returns.c', source)),
+        'returns.c: steps as function:line, calling make(1), make(0) then check(1)'
+      ).toEqual([
+        'main:19',
+        ...['make:3', 'make:4', 'make:5', 'make:6', 'make:7', 'make:10'],
+        'main:20',
+        ...['make:3', 'make:4', 'make:9', 'make:10'],
+        'main:21',
+        ...['check:12', 'check:13', 'check:14', 'check:17'],
+        'main:22',
+      ]);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
     'steps over the C library, such as malloc',
     async () => {
       const recording = await record('linked_list.c', program('linked_list.c'));

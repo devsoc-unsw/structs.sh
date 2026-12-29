@@ -12,12 +12,11 @@ import {
   indexReachedByStart,
 } from './heapOverlap';
 import { formatAddress, readValue, Value } from './values';
+import { CallFrame, variableAddress } from './variables';
 
 export type HeapField = { typeName: string; value: Value };
 
 export type HeapEntry = { addr: string; typeName: string; value: Record<string, HeapField> };
-
-export type CallFrame = { statement: number; frameBase: number };
 
 export type Allocation = { start: number; size: number };
 
@@ -189,10 +188,13 @@ export const readHeap = (
     }
   };
 
-  frames.forEach(({ statement, frameBase }) =>
-    (debug.statements[statement]?.variables ?? [])
+  frames.forEach((frame) =>
+    (debug.statements[frame.statement]?.variables ?? [])
       .filter(({ type }) => mayContainPointers(type))
-      .forEach(({ type, offset }) => visit(type, frameBase + offset))
+      .forEach((variable) => {
+        const address = variableAddress(variable, frame);
+        if (address !== null) visit(variable.type, address);
+      })
   );
   walk();
   stage = { from: 'remembered', reached: stage.reached, byStart: null };

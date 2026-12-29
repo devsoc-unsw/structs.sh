@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use walrus::ir::{self, Instr, InstrSeqType};
 use walrus::{FunctionId, MemoryId, Module};
 
@@ -6,7 +8,7 @@ use super::line_calls::{add_line_calls, loop_statements};
 use super::wrap_body::wrap_body;
 use super::{const_i32, sequences};
 use crate::Imports;
-use crate::dwarf::{DebugInfo, FrameBase, Function};
+use crate::dwarf::{DebugInfo, FrameBase, Function, Location, Statement};
 use crate::parse::WasmIndices;
 
 /// Instruments function `id` if the line table covers it, as function
@@ -48,6 +50,15 @@ pub(crate) fn instrument(
         |function| function.name.clone(),
     );
     let frame_base = frame_base(described, id, indices);
+    let line_calls = |statement: usize| {
+        let mut calls = local_calls(&info.statements[statement], id, indices, imports.local);
+        calls.extend([
+            const_i32(statement as i32),
+            frame_base.clone(),
+            Instr::Call(ir::Call { func: imports.line }),
+        ]);
+        calls
+    };
 
     let fill = memory
         .and_then(|memory| frame_fill_instrs(function, memory))
@@ -59,8 +70,7 @@ pub(crate) fn instrument(
             seq,
             &info.statement_at_offset,
             loop_starts.get(&seq).copied(),
-            &frame_base,
-            imports.line,
+            &line_calls,
         );
     }
     wrap_body(
@@ -78,6 +88,35 @@ pub(crate) fn instrument(
         vec![Instr::Call(ir::Call { func: imports.exit })],
     );
     Some(name)
+}
+
+/// A call to `local` for each wasm local that the statement's variables live at
+/// the address in.
+fn local_calls(
+    statement: &Statement,
+    id: FunctionId,
+    indices: &WasmIndices,
+    local_import: FunctionId,
+) -> Vec<Instr> {
+    let distinct: BTreeSet<u32> = statement
+        .variables
+        .iter()
+        .filter_map(|variable| match variable.location {
+            Location::Local(index) => Some(index),
+            Location::Frame(_) => None,
+        })
+        .collect();
+    distinct
+        .into_iter()
+        .filter_map(|index| Some((index, *indices.locals.get(&(id, index))?)))
+        .flat_map(|(index, local)| {
+            [
+                const_i32(index as i32),
+                Instr::LocalGet(ir::LocalGet { local }),
+                Instr::Call(ir::Call { func: local_import }),
+            ]
+        })
+        .collect()
 }
 
 fn frame_base(described: Option<&Function>, id: FunctionId, indices: &WasmIndices) -> Instr {

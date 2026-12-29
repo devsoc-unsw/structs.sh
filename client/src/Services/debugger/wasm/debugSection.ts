@@ -20,14 +20,24 @@ export type DebugType =
   | { kind: 'typedef' | 'qualified'; name: string; size: number; to: number | null }
   | { kind: 'other'; name: string; size: number };
 
+/**
+ * A variable, and where it lives: at an offset from the call's frame base, or
+ * at the address in wasm local `local` as the statement starts, as a struct
+ * passed by value does.
+ */
+export type DebugVariable = { name: string; type: number } & (
+  | { offset: number }
+  | { local: number }
+);
+
 export type DebugSection = {
   /** The C names of the functions `structs.enter` reports. */
   functions: string[];
   /** Each statement `structs.line` reports: its line and the variables in scope. */
   statements: {
     line: number;
-    /** Innermost scope first. `offset` is from the call's frame base. */
-    variables: { name: string; type: number; offset: number }[];
+    /** Innermost scope first. */
+    variables: DebugVariable[];
   }[];
   types: DebugType[];
 };

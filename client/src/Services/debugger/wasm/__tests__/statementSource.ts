@@ -2,6 +2,7 @@ import {
   as,
   declare,
   declareNumber,
+  declareStruct,
   pick,
   type Scope,
   type Value,
@@ -13,7 +14,6 @@ import type { Statement } from './randomPrograms';
 import {
   arrayLocal,
   numberLocal,
-  pairLocal,
   pointerLocal,
   printVariables,
   textLocal,
@@ -173,7 +173,7 @@ export const createWriter = (functionName: string, looks: Look[] | null) => {
           if (statement.on === 'stack')
             return {
               lines: [`struct pair ${name} = ${made};`],
-              scope: declare(withStruct(scope, name), name, pairLocal(name)),
+              scope: declareStruct(scope, name),
             };
           return {
             lines: [`struct pair *${name} = new_pair();`, `*${name} = ${made};`],

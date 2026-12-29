@@ -16,9 +16,10 @@ import { runWasi } from './run';
 // RANDOM_PROGRAMS=5000 tries that many new programs, instead of the same ones each time.
 //
 // The debugger gets these wrong so far, so they aren't checked:
-// - It doesn't list a struct passed by value, or a variable-length array. Once it does, this fails:
-//   then declare them in programSource.ts and statementSource.ts, so that the programs print them.
-// - It doesn't list static locals, which the programs don't have.
+// - It doesn't list a variable-length array. Once it does, this fails: then declare it in
+//   statementSource.ts, so that the programs print it.
+// - It doesn't list static locals, or a struct passed by value that the function never uses, which
+//   the programs don't have.
 // - It lists clang's own variable for a variable-length array's size.
 // - It rounds whole numbers past 2 ** 53, so they're compared once rounded.
 
