@@ -1,14 +1,19 @@
 import fc from 'fast-check';
 
-// Random C programs for instrumentedPrograms.test.ts. programSource.ts writes them as C.
+// Random C programs for instrumentedPrograms.test.ts and recordedVariables.test.ts.
+// programSource.ts writes them as C.
 // Anything picked from a list, such as a variable, is a number: it picks from whatever is there.
 
 export const NUMBER_TYPES = [
+  '_Bool',
   'signed char',
+  'unsigned char',
+  'short',
   'unsigned short',
   'int',
   'unsigned',
   'long long',
+  'unsigned long long',
   'float',
   'double',
 ] as const;
@@ -46,7 +51,9 @@ export type Expression =
 export type Statement =
   | { does: 'evaluate'; value: Expression }
   | { does: 'print'; as: 'integer' | 'decimal' | 'characters' | 'error'; value: Expression }
-  | { does: 'declare'; type: NumberType; value: Expression }
+  /** It may take the name of another number, and hide it until the end of the block. */
+  | { does: 'declare'; type: NumberType; hides: number | null; value: Expression }
+  | { does: 'declare text'; size: number; value: Expression }
   | {
       does: 'declare array';
       on: 'stack' | 'variable-length' | 'heap';
@@ -154,7 +161,12 @@ const { block } = fc.letrec<{ block: Statement[]; statement: Statement }>((tie) 
       as: fc.constantFrom('integer', 'decimal', 'characters', 'error'),
       value: expression,
     }),
-    statementOf(4, 'declare', { type: numberType, value: expression }),
+    statementOf(4, 'declare', {
+      type: numberType,
+      hides: fc.option(which, { freq: 3 }),
+      value: expression,
+    }),
+    statementOf(1, 'declare text', { size: fc.integer({ min: 1, max: 6 }), value: expression }),
     statementOf(3, 'declare array', {
       on: fc.constantFrom('stack', 'variable-length', 'heap'),
       size: fc.integer({ min: 1, max: 6 }),

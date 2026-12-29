@@ -1,4 +1,7 @@
-/** The start of every program of programSource.ts: what its functions share. */
+/**
+ * The start of every program of programSource.ts: what its functions share. A new pair is cleared
+ * before anything points to it as a pair, as the debugger would follow an old `next` left in it.
+ */
 export const PRELUDE = `#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,8 +37,24 @@ double sum(int count, ...) {
   va_end(values);
   return added;
 }
+struct pair *live[4096];
+int lives = 0;
+struct pair *new_pair(void) {
+  void *memory = malloc(sizeof(struct pair));
+  memset(memory, 0, sizeof(struct pair));
+  struct pair *made = memory;
+  if (lives == 4096) exit(9);
+  live[lives++] = made;
+  return made;
+}
+void free_pair(struct pair *old) {
+  int i = 0;
+  while (live[i] != old) i++;
+  live[i] = live[--lives];
+  free(old);
+}
 void push(double x) {
-  struct pair *node = malloc(sizeof *node);
+  struct pair *node = new_pair();
   *node = make_pair(x);
   node->next = list;
   list = node;
@@ -45,7 +64,7 @@ double pop(void) {
   struct pair *first = list;
   double x = first->d;
   list = first->next;
-  free(first);
+  free_pair(first);
   return x;
 }
 `;

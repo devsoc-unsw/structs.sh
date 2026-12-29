@@ -45,6 +45,7 @@ cargo test                                   # tests/ uses programs compiled by 
 # client/src/Services/debugger/wasm/recording.*.test.ts
 # That programs still print and end the same is tested with random ones, next to them:
 # instrumentedPrograms.test.ts, where RANDOM_PROGRAMS=5000 tries that many new ones
+# recordedVariables.test.ts does the same for the variables and heap that each step shows
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 ```

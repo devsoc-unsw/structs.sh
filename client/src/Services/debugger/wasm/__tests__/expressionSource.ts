@@ -1,4 +1,5 @@
 import type { Expression, NumberType, Operator, ProgramFunction } from './randomPrograms';
+import { type Local, numberLocal } from './variablePrinting';
 
 // Writes the expressions of randomPrograms.ts as C, for programSource.ts.
 
@@ -12,6 +13,10 @@ export type Scope = {
   arrays: { name: string; size: number }[];
   structs: string[];
   callable: { name: string; signature: ProgramFunction }[];
+  /** Its function's variables that are declared so far, by name. */
+  locals: Record<string, Local>;
+  /** The names each block it's in declares, innermost first, which grow as they're written. */
+  blocks: string[][];
   inLoop: boolean;
   leave: { returning: (value: Value) => string; label: string };
 };
@@ -29,6 +34,17 @@ export const numberCalled = (c: string, type: NumberType): Value => ({
  */
 export const as = (type: NumberType, { c, decimal }: Value) =>
   decimal && !isDecimal(type) ? `(${type})whole(${c})` : `(${type})(${c})`;
+
+/** Adds a variable to the innermost block. */
+export const declare = (scope: Scope, name: string, local: Local): Scope => {
+  scope.blocks[0].push(name);
+  return { ...scope, locals: { ...scope.locals, [name]: local } };
+};
+
+export const declareNumber = (scope: Scope, name: string, type: NumberType): Scope => {
+  const declared = declare(scope, name, numberLocal(type, name));
+  return { ...declared, numbers: [numberCalled(name, type), ...scope.numbers] };
+};
 
 export const pick = <T>(from: T[], which: number): T => from[which % from.length];
 
