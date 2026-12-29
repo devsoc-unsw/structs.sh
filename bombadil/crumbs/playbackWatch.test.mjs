@@ -167,7 +167,7 @@ describe('playbackTransition: an action has not landed until then', () => {
 });
 
 describe('playbackTransition: a slider action that may land where it was taken from', () => {
-  // From step 5, slider 40: an arrow that may stay there or go a tenth back (B58).
+  // From step 5, slider 40: a drag of the thumb that may stay there or go a tenth back.
   const stayed = { ...paused(5, 40, false), late: { min: 39.9, max: 40 } };
   const there = seen('Play', 5, 40);
   it('seen there it may still move, once, within its range', () => {
@@ -187,7 +187,7 @@ describe('playbackTransition: a slider action that may land where it was taken f
 });
 
 describe('playbackTransition: a slide that can only mean the very start', () => {
-  // Paused just past the start: the slider shows 0 already.
+  // At 0, but not known to be at the very start.
   const AT0 = paused(0, 0, false);
   it('lands on step 0 alone, at once', () => {
     after(AT0, [slide(0, 0), seen('Play', 0, 0)], paused(0, 0, false), 'the start');

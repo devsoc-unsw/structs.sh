@@ -63,10 +63,18 @@ describe('toolbarClickOf: the slider', () => {
     const rail = of(drag(140, 420));
     assert.ok(rail.how === 'drag' && inside(rail.to, 80) && !inside(rail.to, 82), JSON.stringify(rail));
   });
-  it('past the right end it is the end, but by the thumb it may stop short; past the left end the start', () => {
-    assert.deepEqual([of(drag(140, 530)).how, of(drag(140, 530)).to.max], ['pastEnd', 100]);
-    assert.ok(!inside(of(drag(140, 530)).to, 99) && inside(of(drag(260, 530)).to, 97), 'by the rail and by the thumb');
-    assert.deepEqual([of(drag(140, 80)).how, of(drag(140, 80)).to.min], ['pastStart', 0]);
+  it('released 5px past an end, by the rail it is the end; by the thumb it may stop as far short of it as the thumb was held off its middle', () => {
+    assert.equal(of(drag(140, 505)).how, 'pastEnd', 'from the rail');
+    const held = of(drag(268, 505));
+    assert.ok(held.how === 'thumbDrag' && inside(held.to, 99.25) && inside(held.to, 100) && !inside(held.to, 95), JSON.stringify(held));
+    const back = of(drag(252, 95));
+    assert.ok(back.how === 'thumbDrag' && inside(back.to, 0.75) && inside(back.to, 0) && !inside(back.to, 5), JSON.stringify(back));
+  });
+  it('past the right end exactly the end, past the left end exactly the start, from the rail or the thumb (B54)', () => {
+    for (const [from, where] of [[140, 'the rail'], [260, 'the thumb'], [268, 'the thumb, right of its middle'], [252, 'the thumb, left of its middle']]) {
+      assert.deepEqual(of(drag(from, 530)), { kind: 'slide', how: 'pastEnd', to: { min: 100, max: 100 }, on: true }, `a drag from ${where} (x ${from}) released 30px past the right end`);
+      assert.deepEqual(of(drag(from, 70)), { kind: 'slide', how: 'pastStart', to: { min: 0, max: 0 }, on: true }, `a drag from ${where} (x ${from}) released 30px past the left end`);
+    }
   });
 });
 

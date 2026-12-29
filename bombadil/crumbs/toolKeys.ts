@@ -6,8 +6,9 @@
 // Tab but in the open Speed list, are keyEvents.ts's. On the toolbar the
 // arrows, Home and End move between the buttons, Enter and Space press one,
 // Escape hides its name. On the slider the arrows, PageUp, PageDown, Home and
-// End move it and pause there, from the value it showed; while it plays the
-// value may have gone on by `drift`. Unit tested in Node.
+// End move it and pause there, exactly a tenth (ten for a page key) from the
+// value it showed, which is 0 or 100 only at the very ends; while it plays
+// the value may have gone on by `drift`. Unit tested in Node.
 import type { FocusWatch } from './focusWatch.ts';
 import type { PlaybackAction, PlaybackWatch, Range } from './playbackWatch.ts';
 import { litBy, typedFrom, type SpeedKeyEvent, type SpeedKeys } from './speedKeys.ts';
@@ -21,8 +22,6 @@ export type ToolKeyAt = {
   focus: FocusWatch; tools: ToolFocus; speed: SpeedKeys; playback: PlaybackWatch;
   /** The slider as the state before showed it, and how much further it can have played by the time of the key. */
   slider: number | null; drift: number;
-  /** The slider may lie between two tenths (onTenth): one that shows 0 or 100 may be just short of it. */
-  between: boolean;
 };
 export type ToolKeyEffect = { tools: ToolFocusEvent | null; speed: SpeedKeyEvent | null; playback: PlaybackAction | null; words: string[] };
 
@@ -85,46 +84,6 @@ export function slideRange(key: SlideKey, from: number, moving: boolean, drift: 
   return min === tenths(from) ? null : { min, max: min };
 }
 
-/**
- * Whether the slider rests on a tenth of its value: a slider key, Back to the
- * start and the end bring it to one, and so does Previous when it lands on the
- * very start; Next, Previous, Pause and playing else leave it between two
- * (B58). `was`: as it was; `action`: the one just taken, if any; `watch`: the
- * playback watch now.
- */
-export function onTenth(was: boolean, action: PlaybackAction | null, watch: PlaybackWatch): boolean {
-  const { status } = watch;
-  if (status === 'complete' || (status === 'paused' && watch.exact && watch.place.step === 0)) return true;
-  if (action !== null) return action.type === 'slide' || action.type === 'start' || action.type === 'end';
-  return status === 'paused' || status === 'landing' ? was : false;
-}
-
-/**
- * Where a slider key may land from between two tenths, `to` being
- * slideRange's: the page shows the value rounded, but steps an arrow from the
- * tenth below it (above, going down), so it may move a tenth less than from
- * the value shown (B58). A page key adds ten and rounds, so it does not, and
- * neither does an arrow that only goes on to the end `shown` already.
- */
-export function offGridRange(key: SlideKey, to: Range, shown: number | null): Range {
-  if (to.min === shown && to.max === shown) return to;
-  switch (key) {
-    case 'right':
-    case 'up':
-      return { min: tenths(clamp(to.min - 0.1)), max: to.max };
-    case 'left':
-    case 'down':
-      return { min: to.min, max: tenths(clamp(to.max + 0.1)) };
-    case 'pageUp':
-    case 'pageDown':
-    case 'home':
-    case 'end':
-      return to;
-    default:
-      return key satisfies never;
-  }
-}
-
 const ACTION_OF: Readonly<Record<ToolFocus['stop'], PlaybackAction>> = {
   start: { type: 'start' }, back: { type: 'back' }, play: { type: 'toggle' }, next: { type: 'next' }, end: { type: 'end' },
 };
@@ -167,9 +126,8 @@ function onSlider(key: ToolKey | null, at: ToolKeyAt): ToolKeyEffect | null {
   if (!isSlideKey(key) || slider === null || playback.status === 'idle') return only('deadSlide');
   const moving = playback.status === 'playing' || playback.status === 'landing';
   const to = slideRange(key, slider, moving, at.drift);
-  if (to !== null) return { ...NONE, playback: { type: 'slide', to }, words: [`slide:${key}`] };
-  // Paused just past the start the slider shows 0, and just before the end 100: a key that way still goes to the end itself.
-  return at.between ? { ...NONE, playback: { type: 'slide', to: { min: slider, max: slider } }, words: [`edge:${key}`] } : only('deadSlide');
+  // Paused at a shown 0 or 100, a key that way does nothing: the slider shows those only at the very ends.
+  return to === null ? only('deadSlide') : { ...NONE, playback: { type: 'slide', to }, words: [`slide:${key}`] };
 }
 
 const OPEN_AT: Partial<Record<ToolKey, 'chosen' | 'first' | 'last'>> = { enter: 'chosen', space: 'chosen', up: 'chosen', down: 'chosen', home: 'first', end: 'last' };

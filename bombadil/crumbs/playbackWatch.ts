@@ -179,7 +179,7 @@ function landingOf(from: From, action: PlaybackAction, stages: Stages): Landing 
       const mayStay = from.kind === 'still' && !from.end && within(from.place.slider, action.to) ? { mayStay: from.place } : {};
       // Only the very end can be meant (End on the slider, say): the run is over there.
       if (tenths(action.to.min) >= 1000) return { as: 'complete', step: range(0, of), slider: range(100, 100), exact: false, action: 'a slider click' };
-      // Likewise only the very start: that is step 0, wherever the slider showed 0 before.
+      // Likewise only the very start: that is step 0.
       if (tenths(action.to.max) <= 0) return { as: 'paused', step: range(0, 0), slider: range(0, 0), exact: false, action: 'a slider click' };
       return { as: 'paused', step: range(0, of), slider: action.to, exact: false, action: 'a slider click', orEnd: action.to.max >= 99.9, ...mayStay };
     }

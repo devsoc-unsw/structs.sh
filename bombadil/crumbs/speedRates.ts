@@ -30,8 +30,10 @@ export type RatesEvent =
 export const NO_RATES: Rates = { run: '', stretch: null, perUnit: [], low: 0, high: Infinity };
 /** The shortest stretch whose rate is kept to show, in ms; a shorter one still says how fast playback must have been, so a jump in it counts. */
 const SHORTEST_MS = 700;
-/** How far off the slider's move over a stretch may be, as it is shown in tenths. */
-const SLIDER_SLACK = 0.1;
+/** Between which places a run may be when the slider shows `slider`: tenths, but 0 and 100 only at the very ends (B58). */
+function placesOf(slider: number): { min: number; max: number } {
+  return { min: slider === 0.1 ? 0 : slider - 0.05, max: slider === 99.9 ? 100 : slider + 0.05 };
+}
 /** How far off a stretch's time may be besides, in ms: healthy runs fit with 100, also on a slow computer. A speed that plays as the next one in the list may just fit too. */
 const TIME_SLACK_MS = 100;
 
@@ -40,13 +42,13 @@ function between(from: Sample, to: Sample, speed: number): { ms: number; moved: 
   const ms = to.at - from.at;
   const longest = Math.max(to.at - from.before.at, to.frame - from.before.frame);
   const shortest = Math.min(to.before.at - from.at, to.before.frame - from.frame);
-  const moved = to.slider - from.slider;
+  const [start, end] = [placesOf(from.slider), placesOf(to.slider)];
   const rate = (move: number, time: number): number => move / (time / 1000) / speed;
   return {
     ms,
-    moved,
-    low: rate(moved - SLIDER_SLACK, longest + TIME_SLACK_MS),
-    high: rate(moved + SLIDER_SLACK, Math.max(1, shortest - TIME_SLACK_MS)),
+    moved: to.slider - from.slider,
+    low: rate(end.min - start.max, longest + TIME_SLACK_MS),
+    high: rate(end.max - start.min, Math.max(1, shortest - TIME_SLACK_MS)),
   };
 }
 

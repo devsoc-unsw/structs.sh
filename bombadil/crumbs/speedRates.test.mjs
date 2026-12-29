@@ -172,6 +172,16 @@ describe('ratesDifference', () => {
     expectNone(feed(known, look(3000, 20, 2600), look(3030, 24, 3000), BROKEN), 'the first place dates from before a stall');
     expectDiff(feed(known, look(3000, 20, 2980), look(3030, 24, 3000), BROKEN), 'the same move with no stall');
   });
+  it('0.1 is shown from just past the start and 99.9 to just short of the end, so there the slider may stand for longer', () => {
+    // As in a run of 278 steps: 0.52 a second at 1×, so at 0.25× it takes 1.15s to get from 0 to 0.15.
+    const known = [...stretch('r1', 2, 0.52, 0, 9000, 20), BROKEN];
+    const still = (slider) => feed(known, stretch('r1', 0.25, 0, 10000, 11100, slider), BROKEN);
+    expectNone(still(0.1), '0.1 for 1.1s at 0.25×, from 0 to 0.15');
+    expectNone(still(99.9), '99.9 for 1.1s at 0.25×, from 99.85 to 100');
+    expectDiff(still(0.2), '0.2 for 1.1s at 0.25×, which is 0.15 to 0.25');
+    expectDiff(still(99.8), '99.8 for 1.1s at 0.25×, which is 99.75 to 99.85');
+    expectDiff(feed(known, stretch('r1', 0.25, 0, 10000, 12000, 0.1), BROKEN), '0.1 for 2s at 0.25×');
+  });
   it('rates 2.5 times apart in different runs are no difference', () => {
     expectNone(feed(stretch('r1', 1, 10, 0, 1000), BROKEN, stretch('r2', 1, 25, 2000, 3000), BROKEN), 'each run agrees with itself');
   });

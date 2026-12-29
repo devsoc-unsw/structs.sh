@@ -57,7 +57,7 @@ export const deadSpeed = () => effect(null, null, null, ['deadSpeed']);
 export const slideTo = (min, max) => ({ type: 'slide', to: { min, max } });
 /** The state of the page a key is pressed in; the toolbar on `start` with its name shown, Speed closed at 1×, no run. */
 export const atOf = (focus, more = {}) => ({
-  focus, tools: inside('start', true), speed: closed('1×'), playback: { status: 'idle' }, slider: null, drift: 0, between: false, ...more,
+  focus, tools: inside('start', true), speed: closed('1×'), playback: { status: 'idle' }, slider: null, drift: 0, ...more,
 });
 
 /** An effect with its words sorted and every number rounded to 1e-6, so the order of words and float noise are not pinned. */

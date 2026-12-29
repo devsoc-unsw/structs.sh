@@ -232,9 +232,7 @@ export function slideOptions(times: Times, at: KeyAt): Options<SlideKey | (typeo
   const can = (key: SlideKey): boolean => {
     const down = key === 'left' || key === 'down' || key === 'pageDown' || key === 'home';
     if (down) return at.from !== 'playing' || at.slider >= 1;
-    // Paused just short of the end the slider may show 100 already.
     if (at.from === 'complete') return true;
-    if (at.slider > 99.9) return false;
     if (key === 'end') return at.phase !== 'try';
     return at.slider + (key === 'pageUp' ? 10 : 0.5) < top;
   };

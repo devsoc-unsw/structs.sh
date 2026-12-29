@@ -237,6 +237,11 @@ export class CrumbsPage {
     return this.ui.isReady(this.ui.button('Run'));
   }
 
+  /** Skip is enabled only while a try's run goes on: once the try has ended it is disabled. */
+  async canSkip(): Promise<boolean> {
+    return this.ui.isReady(this.ui.button('Skip'));
+  }
+
   async canShare(): Promise<boolean> {
     return this.ui.isReady(this.ui.button('Share'));
   }

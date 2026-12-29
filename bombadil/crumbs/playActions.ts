@@ -82,16 +82,12 @@ function railAnywhere(view: PlayModel): ActionTemplate[] {
   return ['Wait'];
 }
 
-/**
- * A drag by the thumb released on the rail, or one from the rail released
- * 30px past its right end: the thumb keeps its distance to the pointer, so
- * from it a drag past the end may stop a little short of it.
- */
+/** A drag by the thumb released on the rail, or 30px past its right end, which lands on the end itself. */
 function drag(view: PlayModel, pastEnd: boolean): ActionTemplate[] {
   const rail = view.spots.rail;
   if (rail === null) return ['Wait'];
   const width = rail.box.right - rail.box.left;
-  const from = pastEnd ? [0.3, 0.5, 0.7].map((f) => rail.box.left + width * f).find((x) => Math.abs(x - rail.thumbX) >= AWAY_FROM_THUMB_PX) ?? rail.box.left + 5 : rail.thumbX;
+  const from = rail.thumbX;
   let to = pastEnd ? rail.box.right + 30 : rail.box.left + width * random(0.05, 0.95);
   if (!pastEnd && Math.abs(to - rail.thumbX) < AWAY_FROM_THUMB_PX) to = rail.thumbX + (rail.thumbX > rail.box.left + width / 2 ? -1 : 1) * width * 0.2;
   return [{ MouseDrag: { from: { x: Math.round(from), y: rail.y }, to: { x: Math.round(to), y: rail.y }, steps: 3, delayMillis: 10 } }];

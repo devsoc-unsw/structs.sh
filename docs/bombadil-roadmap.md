@@ -1044,7 +1044,8 @@ cookies and `Server-Timing` included.
       same, and the step and the counts but Margin never go down as the slider
       goes up (`samePlaceSameView`). One rate per unit of speed fits every
       stretch of a run and what was passed across the actions that only play
-      (`playTrail.ts`), give or take 0.1 of the slider and 100ms
+      (`playTrail.ts`), give or take 0.1 of the slider (0.15 from a shown 0.1
+      or to a shown 99.9, as only the very ends show 0 and 100) and 100ms
       (`speedIsReal`; a speed that plays as the next one in the list may slip
       through). The try ends once, however playback reached the end. The shared
       defaults apply, `noConsoleErrors` included.
@@ -1249,13 +1250,7 @@ cookies and `Server-Timing` included.
       the shortest run's pace at the speed shown, for the time since the
       state before, the age of the frame that showed it and 100ms more),
       never past 0 or 100, and pauses there; a
-      key that moves nothing is dead. Each brings words for the trace. While
-      the slider may lie between two tenths (after Next, Previous or Pause,
-      not after a slider key, Back to the start, Previous to the very start
-      or the end: `onTenth`) an arrow may move it a tenth less (B58), and
-      at a shown 0 or 100 a key that way is not dead: it goes to that end.
-      Seen where it was taken from, such an action may not have moved yet, so
-      `playbackWatch.ts` lets it move once more, within its range (`late`).
+      key that moves nothing is dead. Each brings words for the trace.
     - The page (`toolKeyPage.ts`): which buttons have tabindex 0, which is
       focused, the toolbar's tooltips really shown (they are always in the
       page, `hidden`: visibility, opacity and size are read), and in the

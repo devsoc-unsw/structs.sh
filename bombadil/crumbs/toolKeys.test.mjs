@@ -3,8 +3,8 @@
 // there (but with the Speed list open: Tab closes it). On the toolbar the
 // arrows, Home and End move the stop, Enter and Space press the button (dead
 // with no run), Escape hides the name. On the slider the eight slide keys
-// slide it from the value shown: exactly while still, open above by the drift
-// while it plays. On Speed the keys open, light, type, choose and close as the
+// slide it from the value shown, which is 0 or 100 only at that very end
+// (B58): exactly while still, open above by the drift while it plays. On Speed the keys open, light, type, choose and close as the
 // client does. Every wanted effect, range and path is written out by hand from
 // the contract; the order of words is not pinned, nor float noise below 1e-6.
 // The last part walks the three stops by keys through toolFocus.ts and
@@ -19,7 +19,7 @@ import {
   inside, movedBy, movedWay, open, opened, slideTo, typed,
 } from './toolKeyTestKit.mjs';
 
-const { TOOL_KEYS, digitKey, driftOf, offGridRange, onTenth, middleWord, slideRange, toolKeyEffectOf, wordsByKey } = await import('./toolKeys.ts');
+const { TOOL_KEYS, digitKey, driftOf, middleWord, slideRange, toolKeyEffectOf, wordsByKey } = await import('./toolKeys.ts');
 const { toolFocusTransition } = await import('./toolFocus.ts');
 const { speedKeyTransition } = await import('./speedKeys.ts');
 
@@ -67,57 +67,33 @@ describe('middleWord', () => {
   });
 });
 
-describe('a slider that shows 0 or 100 but may lie just short of it (B58)', () => {
+describe('the slider shows 0 or 100 only at that very end (B58)', () => {
   const PAST = { 0: ['left', 'down', 'pageDown', 'home'], 100: ['right', 'up', 'pageUp', 'end'] };
-  it('a key past that end goes the rest of the way, and is dead when the slider rests on it', () => {
+  it('paused at a shown 0 or 100, a key going that way is deadSlide, never an edge word', () => {
     for (const slider of [0, 100]) {
-      const playback = paused(slider === 0 ? 0 : 11, slider, false);
-      for (const key of PAST[slider]) {
-        expectEffect(K[key], atOf(ON_SLIDER, { playback, slider, between: true }), effect(null, null, slideTo(slider, slider), [`edge:${key}`]), `${key} at a shown ${slider}, maybe just short of it`);
-        expectEffect(K[key], atOf(ON_SLIDER, { playback, slider, between: false }), deadSlide(), `${key} at ${slider} itself`);
+      for (const exact of [true, false]) {
+        const playback = paused(slider === 0 ? 0 : 11, slider, exact);
+        for (const key of PAST[slider]) {
+          expectEffect(K[key], atOf(ON_SLIDER, { playback, slider }), deadSlide(), `${key} paused at a shown ${slider} (watch exact: ${exact}): the slider is at that end, so the key does nothing`);
+        }
       }
     }
   });
-  it('any other key goes as from the value shown', () => {
-    for (const key of SLIDE_KEYS) {
-      const at = { playback: RUNS.paused, slider: 50 };
-      const wanted = toolKeyEffectOf(K[key], atOf(ON_SLIDER, at));
-      expectEffect(K[key], atOf(ON_SLIDER, { ...at, between: true }), wanted, `${key} at 50`);
-    }
-  });
   it('End while playing goes to the end, and is dead once the run is over', () => {
-    expectEffect(K.end, atOf(ON_SLIDER, { playback: RUNS.playing, slider: 100, between: true }), effect(null, null, slideTo(100, 100), ['slide:end']), 'it still plays');
-    expectEffect(K.end, atOf(ON_SLIDER, { playback: RUNS.complete, slider: 100 }), deadSlide(), 'the run is over');
+    expectEffect(K.end, atOf(ON_SLIDER, { playback: RUNS.playing, slider: 100 }), effect(null, null, slideTo(100, 100), ['slide:end']), 'End at a shown 100 while it still plays');
+    expectEffect(K.end, atOf(ON_SLIDER, { playback: RUNS.complete, slider: 100 }), deadSlide(), 'End at 100 once the run is over');
   });
 });
 
-describe('between two tenths (B58)', () => {
-  it('onTenth: slider keys, Back to the start and the end rest on a tenth; Next, Previous, Pause and playing do not', () => {
-    const cases = [
-      [false, { type: 'slide', to: { min: 5, max: 5 } }, 'landing', true], [false, ACTION.start, 'landing', true], [false, ACTION.end, 'landing', true],
-      [true, ACTION.next, 'landing', false], [true, ACTION.back, 'paused', false], [true, ACTION.play, 'landing', false],
-      [true, null, 'paused', true], [false, null, 'paused', false], [true, null, 'landing', true], [true, null, 'playing', false], [true, null, 'idle', false],
-      [false, null, 'complete', true],
-      // Previous back to the very start; a slide to 0 is step 0 too, but part way into it is not.
-      [false, ACTION.back, { status: 'paused', place: { step: 0, of: 9, slider: 0 }, exact: true }, true],
-      [false, null, { status: 'paused', place: { step: 0, of: 9, slider: 0.4 }, exact: false }, false], [false, ACTION.next, 'complete', true],
-    ];
-    for (const [was, action, status, wanted] of cases) {
-      const watch = typeof status === 'string' ? { status, place: { step: 3, of: 9, slider: 30.1 }, exact: true } : status;
-      assert.equal(onTenth(was, action, watch), wanted, `onTenth(${was}, ${show(action)}, ${show(watch)}) should be ${wanted}`);
-    }
-  });
-  it('offGridRange: a tenth less on the way by an arrow, never by a page key, never further, never past 0 or 100', () => {
-    const cases = [
-      ['right', 1.2, 1.2, 1.1, 1.2], ['up', 50.1, 50.1, 50, 50.1], ['pageUp', 11.1, 11.1, 11.1, 11.1], ['left', 1, 1, 1, 1.1], ['down', 0, 0, 0, 0.1],
-      ['pageDown', 40, 40, 40, 40], ['left', 99.9, 100, 99.9, 100], ['right', 30.1, 37.7, 30, 37.7], ['home', 0, 0, 0, 0], ['end', 100, 100, 100, 100],
-    ];
-    for (const [key, min, max, low, high] of cases) {
-      const got = offGridRange(key, { min, max }, 50);
-      assert.deepEqual(got, { min: low, max: high }, `offGridRange(${key}, ${min} to ${max}) should be ${low} to ${high}; got ${show(got)}`);
-    }
-    for (const [key, end] of [['down', 0], ['left', 0], ['up', 100], ['right', 100]]) {
-      assert.deepEqual(offGridRange(key, { min: end, max: end }, end), { min: end, max: end }, `${key} at a shown ${end} may only go on to ${end}`);
+describe('a slider key moves exactly from the value shown (B58)', () => {
+  /** [the slider shown, key, where it lands]: paused, so with no drift. */
+  const CASES = [
+    [1.1, 'up', 1.2], [1.1, 'right', 1.2], [1.1, 'down', 1], [1.1, 'left', 1], [1.1, 'pageUp', 11.1], [1.1, 'pageDown', 0], [1.1, 'home', 0], [1.1, 'end', 100],
+    [18.9, 'up', 19], [37.7, 'down', 37.6], [0.1, 'down', 0], [0.1, 'left', 0], [0.1, 'up', 0.2], [99.9, 'up', 100], [99.9, 'right', 100], [99.9, 'down', 99.8],
+  ];
+  it('an arrow a tenth, a page key ten, Home and End to the ends: no tenth short of it', () => {
+    for (const [slider, key, lands] of CASES) {
+      expectEffect(K[key], atOf(ON_SLIDER, { playback: paused(1, slider, false), slider }), effect(null, null, slideTo(lands, lands), [`slide:${key}`]), `${key} paused at a shown ${slider}, after Next, Previous or Pause: lands on exactly ${lands}`);
     }
   });
 });
