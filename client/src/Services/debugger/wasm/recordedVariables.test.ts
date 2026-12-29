@@ -18,7 +18,6 @@ import { runWasi } from './run';
 // The debugger gets these wrong so far, so they aren't checked:
 // - It doesn't list a struct passed by value or variable-length array that the function never uses,
 //   and lists a static variable declared in a block outside it too. The programs don't have these.
-// - It rounds whole numbers past 2 ** 53, so they're compared once rounded.
 
 // About 30 s in CI, and finding the smallest failure takes longer.
 const TIME_LIMIT_MS = 2 * CLANG_TIMEOUT;

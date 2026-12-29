@@ -1,8 +1,10 @@
 import { DebugType, resolveType, resolveTypeIndex } from './debugSection';
 
 /**
- * A number for integers, characters and floats, a hex string for a pointer
- * (`0x0` for NULL), an array for an array, and an object of fields for a
+ * A number for integers, characters and floats, but decimal text for an integer
+ * that isn't a safe one, as a number could round it (`"9007199254740993"`). A
+ * hex string for a pointer (`0x0` for NULL), quoted text for an array of
+ * characters, an array for any other array, and an object of fields for a
  * struct. null where there's nothing to read.
  */
 export type Value = number | string | null | Value[] | { [field: string]: Value };
@@ -39,7 +41,12 @@ const readString = (memory: DataView, address: number, count: number) => {
   return `"${text}"`;
 };
 
-const readNumber = (memory: DataView, address: number, type: DebugType): number | null => {
+const exactInteger = (value: bigint): number | string => {
+  const number = Number(value);
+  return Number.isSafeInteger(number) ? number : value.toString();
+};
+
+const readNumber = (memory: DataView, address: number, type: DebugType): number | string | null => {
   if (type.kind === 'float') {
     if (type.size === 4) return memory.getFloat32(address, true);
     if (type.size === 8) return memory.getFloat64(address, true);
@@ -54,7 +61,7 @@ const readNumber = (memory: DataView, address: number, type: DebugType): number 
     case 4:
       return signed ? memory.getInt32(address, true) : memory.getUint32(address, true);
     case 8:
-      return Number(
+      return exactInteger(
         signed ? memory.getBigInt64(address, true) : memory.getBigUint64(address, true)
       );
     default:
@@ -76,7 +83,7 @@ const readBits = (
   }
   const value = BigInt.asUintN(bitSize, bits / 2n ** BigInt(shift));
   const signed = type.kind === 'int' && type.signed;
-  return Number(signed ? BigInt.asIntN(bitSize, value) : value);
+  return exactInteger(signed ? BigInt.asIntN(bitSize, value) : value);
 };
 
 export const readValue = (

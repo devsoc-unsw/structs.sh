@@ -1,7 +1,8 @@
 import type { NumberType } from './randomPrograms';
 
 // Writes C that prints a program's variables, and its structs on the heap, as recordRun gives them,
-// for recordedVariables.test.ts. Numbers are printed as "#1.5", as JSON has no NaN.
+// for recordedVariables.test.ts. Decimals are printed as "#1.5", as JSON has no NaN, and whole
+// numbers as "=15", as JavaScript rounds those past 2 ** 53, which recordRun gives as text.
 
 /** A printf format, and the C given to it. */
 type Printed = { format: string; given: string[] };
@@ -34,8 +35,8 @@ export const numberLocal = (type: NumberType, c: string): Local => {
     return { typeName, value: { format: '"#%.17g"', given: [c] } };
   const whole =
     type === 'unsigned long long'
-      ? { format: '"#%llu"', given: [c] }
-      : { format: '"#%lld"', given: [`(long long)${c}`] };
+      ? { format: '"=%llu"', given: [c] }
+      : { format: '"=%lld"', given: [`(long long)${c}`] };
   return { typeName, value: whole };
 };
 
@@ -114,10 +115,14 @@ export const printVariables = (look: number, locals: Record<string, Local>) => {
 type Variables = Record<string, { addr: string; typeName: string; value: unknown }>;
 type Heap = Record<string, { addr: string; typeName: string; value: Variables }>;
 
-const readNumbers = (_key: string, value: unknown) =>
-  typeof value === 'string' && value.startsWith('#')
-    ? Number(value.slice(1).replace('inf', 'Infinity').replace('-nan', 'nan'))
-    : value;
+const readNumbers = (_key: string, value: unknown) => {
+  if (typeof value !== 'string') return value;
+  const digits = value.slice(1);
+  if (value.startsWith('#'))
+    return Number(digits.replace('inf', 'Infinity').replace('-nan', 'nan'));
+  if (value.startsWith('=')) return Number.isSafeInteger(Number(digits)) ? Number(digits) : digits;
+  return value;
+};
 
 /** What `printVariables` printed, each time it ran. */
 export const readPrinted = (output: string): { look: number; variables: Variables; heap: Heap }[] =>
