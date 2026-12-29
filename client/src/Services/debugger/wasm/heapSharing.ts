@@ -1,4 +1,4 @@
-import type { HeapEntry } from './heap';
+import type { HeapEntry } from './heapEntry';
 
 const ESTIMATED_ENTRY_OVERHEAD_BYTES = 16;
 

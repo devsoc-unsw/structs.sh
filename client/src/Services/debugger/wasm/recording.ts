@@ -4,11 +4,12 @@ import { createOutputLimit } from './outputLimit';
 import { createRememberedStructs } from './rememberedStructs';
 import { runWasi, WAITING_FOR_INPUT } from './run';
 import { readDebugSection, structDeclarations, TypeDeclaration } from './debugSection';
-import { HeapEntry, readHeap } from './heap';
+import { readHeap } from './heap';
+import type { HeapEntry } from './heapEntry';
 import { createTypeTable } from './typeTable';
 import { LocatedVariable, locateVariables, readVariables, Variable } from './variables';
 
-export type { HeapEntry } from './heap';
+export type { HeapEntry } from './heapEntry';
 export type { TypeDeclaration } from './debugSection';
 export type { Variable } from './variables';
 

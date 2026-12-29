@@ -4,7 +4,6 @@ import {
   PointerType,
   MemoryValue,
   NativeTypeName,
-  RecordedValue,
   isPointerType,
 } from './programState';
 
@@ -78,15 +77,6 @@ export const isStackVariableLabelled = (
   }
   return isPointerType(typeName);
 };
-
-export type LinkedListNodeValue = MemoryValue & {
-  value: Record<Name, { value: RecordedValue }>;
-};
-
-export const isLinkedListNode = (
-  memoryValue: MemoryValue,
-  linkedListAnnotation: LinkedListAnnotation
-): memoryValue is LinkedListNodeValue => memoryValue.typeName === linkedListAnnotation.typeName;
 
 export const isTreeNode = (memoryValue: MemoryValue, binaryTreeAnnotation: BinaryTreeAnnotation) =>
   memoryValue.typeName === binaryTreeAnnotation.typeName;

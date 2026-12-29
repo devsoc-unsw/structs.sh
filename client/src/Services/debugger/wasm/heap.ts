@@ -1,16 +1,13 @@
-import { DebugType, isAnonymousStruct, resolveTypeIndex, unqualifiedType } from './debugSection';
+import { DebugType, resolveTypeIndex } from './debugSection';
+import { HeapEntry, readHeapEntry, startsWithStruct, StructType } from './heapEntry';
 import {
   clashesWithReached,
   ReachedByStart,
   ReachedStruct,
   indexReachedByStart,
 } from './heapOverlap';
-import { formatAddress, readValue, Value } from './values';
+import { formatAddress } from './values';
 import { fitsInMemory, LocatedVariable } from './variables';
-
-export type HeapField = { typeName: string; value: Value };
-
-export type HeapEntry = { addr: string; typeName: string; value: Record<string, HeapField> };
 
 export type Allocation = { start: number; size: number };
 
@@ -43,7 +40,6 @@ const earlierByStart = (stage: LaterStage) => {
   return stage.byStart;
 };
 
-type StructType = Extract<DebugType, { kind: 'struct' }>;
 type ArrayType = Extract<DebugType, { kind: 'array' }>;
 
 /**
@@ -55,7 +51,8 @@ type ArrayType = Extract<DebugType, { kind: 'array' }>;
  * `rememberedFromStatics`, those only static variables have reached. What's
  * found first wins: a struct that overlaps one found in an earlier stage isn't
  * recorded or followed, unless it's that struct, or one is a field inside the
- * other.
+ * other. The first struct found at an address has its entry, until an ordinary
+ * variable, or what's remembered from one, finds one that starts with it.
  */
 export const readHeap = (
   types: DebugType[],
@@ -68,7 +65,8 @@ export const readHeap = (
   remembered: RememberedStructsOptions = {},
   rememberedFromStatics: RememberedStructsOptions = {}
 ): Record<string, HeapEntry> => {
-  const heap: Record<string, HeapEntry> = Object.create(null);
+  /** The type of the struct that has each heap entry, by address. */
+  const entryTypes = new Map<number, number>();
   const inAllocation = (address: number, size: number) => {
     const allocation = allocationOf(address);
     return allocation !== null && address + size <= allocation.start + allocation.size;
@@ -131,9 +129,7 @@ export const readHeap = (
   };
 
   const recordHeapStruct = (index: number, resolved: number, type: StructType, address: number) => {
-    const heapKey = formatAddress(address);
-    const onHeap = inAllocation(address, type.size);
-    if (onHeap) {
+    if (inAllocation(address, type.size)) {
       const struct: ReachedStruct = [address, address + type.size, resolved];
       switch (stage.from) {
         case 'variables':
@@ -150,23 +146,13 @@ export const readHeap = (
           stage satisfies never;
       }
       stage.found.push(struct);
-    }
-    if (!(heapKey in heap) && onHeap) {
-      const whole = readValue(types, resolveTypeIndex(types, index), memory, address) as Record<
-        string,
-        Value
-      >;
-      heap[heapKey] = {
-        addr: heapKey,
-        typeName: isAnonymousStruct(type) ? unqualifiedType(types, index).name : type.name,
-        value: Object.fromEntries(
-          type.fields.map((field) => [
-            field.name,
-            { typeName: types[field.type].name, value: whole[field.name] },
-          ])
-        ),
-      };
-      stageRemembers().onRemembered?.(address, index);
+
+      const entryType = entryTypes.get(address);
+      const mayReplace = stage.from === 'variables' || stage.from === 'remembered';
+      if (entryType === undefined || (mayReplace && startsWithStruct(types, index, entryType))) {
+        entryTypes.set(address, index);
+        stageRemembers().onRemembered?.(address, index);
+      }
     }
     type.fields
       .filter((field) => field.bitSize === undefined && mayContainPointers(field.type))
@@ -225,5 +211,12 @@ export const readHeap = (
   startStage('rememberedFromStatics');
   visitInGivenOrder(rememberedFromStatics.roots ?? []);
   walk();
+
+  // Read only now, so that one replaced on the way isn't read for nothing.
+  const heap: Record<string, HeapEntry> = Object.create(null);
+  entryTypes.forEach((type, address) => {
+    tick();
+    heap[formatAddress(address)] = readHeapEntry(types, type, memory, address);
+  });
   return heap;
 };
