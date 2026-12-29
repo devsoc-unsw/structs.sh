@@ -22,7 +22,7 @@ Update this page when work starts, finishes a checkpoint or changes order.
 | [Call stack view](#call-stack-view) | To write: `call-stack.md` | Not started | Write the plan |
 | [Share links](#share-links) | This page | Links open the finished structure, including graphs | Optional replay comes later |
 | [Monitoring](#monitoring) | This page | Removed with the GDB debugger | Pyroscope in the game server, Faro in the client |
-| [Dependencies and front-end fixes](#dependencies-and-front-end-fixes) | This page | Not started | Renovate config |
+| [Dependencies and front-end fixes](#dependencies-and-front-end-fixes) | This page | Renovate config written, not running on the fork yet | Turn Renovate on |
 | [Moving to the main repo](#moving-to-the-main-repo) | [`move-to-upstream.md`](move-to-upstream.md) | First staging manifest updated. Upstream merged #871 separately | Reconcile histories and verify the new candidate on upstream staging |
 
 ## Order
@@ -279,13 +279,21 @@ game server's.
 
 ## Dependencies and front-end fixes
 
-1. **Renovate.** `renovate.json` turns off every npm package except Vite's,
-   and its Node rule (`<19`) doesn't match the client's `>=22.19`. Group npm
-   minor and patch updates weekly, give each major its own PR, add Cargo, and
-   remove the Node rule. GitHub Actions stay pinned to a commit SHA with a
-   version comment, which `check:workflows` already enforces in CI, so a
-   bump changes the SHA and the comment together. Work each PR with the
-   `bot-pr` skill.
+1. **Renovate.** [`renovate.json`](../renovate.json) says what comes when.
+   npm and Cargo minor and patch updates each come as one weekly PR. A minor
+   update before 1.0, and a package that needs checks of its own, gets its own
+   PR. Majors wait for a tick on the dependency dashboard, an issue Renovate
+   keeps. GitHub Actions stay pinned to a commit SHA with a version comment,
+   which `check:workflows` enforces in CI, so a bump changes the SHA and the
+   comment together. No update merges itself. Work each PR with the `bot-pr`
+   skill.
+
+   Renovate runs on the main repo, so these rules start there with the move.
+   To start sooner, install its GitHub app on the fork and turn on the fork's
+   issues, which the dashboard needs. To see what it would open, run
+   `LOG_LEVEL=debug npx renovate --platform=local` in a checkout and look for
+   "packageFiles with updates". Without a GitHub token it leaves out the
+   Actions.
 
    Track upstream [#826](https://github.com/devsoc-unsw/structs.sh/pull/826)
    and [#827](https://github.com/devsoc-unsw/structs.sh/pull/827) here.

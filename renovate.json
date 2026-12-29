@@ -1,76 +1,98 @@
 {
-  "extends": [],
-  "lockFileMaintenance": { "enabled": true, "automerge": true },
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "How updates are grouped and when they come. docs/roadmaps.md has the plan behind it. No update merges itself.",
+  "extends": ["config:recommended"],
+  "timezone": "Australia/Sydney",
+  "schedule": ["* 0-5 * * 1"],
   "prHourlyLimit": 4,
+  "prConcurrentLimit": 5,
+  "rebaseWhen": "conflicted",
   "labels": ["dependencies"],
-  "reviewersFromCodeOwners": true,
+  "vulnerabilityAlerts": { "enabled": true },
+  "lockFileMaintenance": { "enabled": true, "schedule": ["* 0-5 * * 1#1"] },
   "packageRules": [
     {
-      "matchPackagePatterns": ["/.*/"],
+      "description": "A new version waits three days, in case it is withdrawn",
+      "matchDatasources": ["npm", "crate", "github-tags"],
+      "matchUpdateTypes": ["major", "minor", "patch"],
+      "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "npm minor and patch updates come together, once a week",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "npm minor and patch"
+    },
+    {
+      "description": "So do Cargo's",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "cargo minor and patch"
+    },
+    {
+      "description": "Before 1.0 a minor update may break things, so each gets its own PR",
+      "matchManagers": ["npm", "cargo"],
+      "matchUpdateTypes": ["minor"],
+      "matchCurrentVersion": "<1.0.0",
+      "groupName": null
+    },
+    {
+      "description": "Each needs checks of its own: the browser's C compiler, the sliders and menus (in beta), and Pigment CSS (a Windows production build of the debugger)",
+      "matchPackageNames": ["@yowasp/clang", "@ui-sdk/**", "@pigment-css/**"],
+      "groupName": "{{{replace '^@|/.*$' '' packageName}}}"
+    },
+    {
+      "description": "Changed by hand with walrus, to the versions it uses (instrumenter/Cargo.toml)",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["gimli", "wasmparser"],
       "enabled": false
     },
     {
+      "description": "Docker images and GitHub Actions come together, every four months. Actions stay pinned to a commit SHA with a version comment (check:workflows)",
+      "matchManagers": ["dockerfile", "docker-compose", "github-actions"],
+      "matchPackageNames": ["!ghcr.io/pnpm/pnpm", "!rust"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
       "groupName": "ci-actions",
-      "matchManagers": ["github-actions", "dockerfile"],
-      "enabled": true,
-      "automerge": false,
-      "automergeType": "branch",
       "addLabels": ["deps: ci-actions"],
-      "schedule": ["* 0-4 * */4 1#1"]
+      "schedule": ["* 0-5 * */4 1#1"]
     },
     {
-      "matchPackageNames": ["actions/checkout", "actions/setup-node"],
-      "matchManagers": ["github-actions"],
-      "enabled": true,
-      "automerge": true,
-      "automergeType": "branch",
-      "addLabels": ["deps: ci-actions", "automerge: safe"]
+      "description": "package.json and the Docker images use the same pnpm. The image has no date, so neither waits",
+      "matchPackageNames": ["pnpm", "ghcr.io/pnpm/pnpm"],
+      "minimumReleaseAge": null,
+      "groupName": "pnpm",
+      "schedule": ["* 0-5 * * 1#1"]
     },
     {
-      "matchPackageNames": ["node"],
-      "enabled": true,
-      "allowedVersions": "<19.0.0"
+      "description": "rust-toolchain.toml and the Docker images use the same Rust",
+      "matchPackageNames": ["rust"],
+      "groupName": "rust",
+      "schedule": ["* 0-5 * * 1#1"]
     },
     {
-      "description": "Base rule for all Vite-related packages",
-      "matchPackageNames": [
-        "vite",
-        "@vitejs/plugin-react",
-        "vite-plugin-checker",
-        "vite-tsconfig-paths"
-      ],
-      "enabled": true,
-      "addLabels": ["deps: vite"]
+      "description": "Majors get a PR each, once ticked on the dependency dashboard: they come after the screenshot baselines",
+      "matchUpdateTypes": ["major", "replacement"],
+      "dependencyDashboardApproval": true
     },
     {
-      "description": "Vite-related packages: major updates",
-      "matchPackageNames": [
-        "vite",
-        "@vitejs/plugin-react",
-        "vite-plugin-checker",
-        "vite-tsconfig-paths"
-      ],
+      "description": "Actions' majors come with their other updates",
+      "matchDepTypes": ["action"],
+      "separateMajorMinor": false,
+      "groupName": "ci-actions",
+      "addLabels": ["deps: ci-actions"],
+      "schedule": ["* 0-5 * */4 1#1"],
+      "dependencyDashboardApproval": false
+    },
+    {
+      "description": "Vite and its plugins change major version together",
+      "matchPackageNames": ["vite", "@vitejs/plugin-react", "vite-plugin-checker"],
       "matchUpdateTypes": ["major"],
-      "groupName": "vite & plugins (major)",
-      "enabled": true,
-      "addLabels": ["deps: vite"],
-      "automerge": false,
-      "schedule": ["* 0-4 * */5 1#1"]
+      "groupName": "vite and its plugins"
     },
     {
-      "description": "Vite-related packages: minor/patch updates",
-      "matchPackageNames": [
-        "vite",
-        "@vitejs/plugin-react",
-        "vite-plugin-checker",
-        "vite-tsconfig-paths"
-      ],
-      "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "vite & plugins (minor/patch)",
-      "enabled": true,
-      "addLabels": ["deps: vite"],
-      "automerge": false,
-      "schedule": ["* 0-4 * */3 1#1"]
+      "description": "The docs site's Python packages get security updates only, as before",
+      "matchManagers": ["pep621"],
+      "enabled": false
     }
   ]
 }
