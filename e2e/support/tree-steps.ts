@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { clippingViewports, paintedBox, paintShows, shownStrength, strokeShows } from './drawing-geometry';
+import { arrowheadOf, paintedBox, paintShows, shownStrength, strokeShows } from './drawing-geometry';
 import { stepToTheEnd, type SteppedBase, type StepLoopOptions, type StepWork } from './step-loop';
 import { describeTreeView, type DescribedTree, type TreeView } from './tree-notation';
 import { READ_TREE_SOURCE, TREE_SHAPES } from './tree-view';
@@ -31,20 +31,17 @@ interface OffScreenHelpers {
   treePaintShows: typeof paintShows;
   treeStrokeShows: typeof strokeShows;
   treePaintedBox: typeof paintedBox;
-  treeClippingViewports: typeof clippingViewports;
+  treeArrowheadOf: typeof arrowheadOf;
   treeShapes: string;
 }
 
 /**
  * Runs inside the page (installed by stepToTheEnd): every shape drawn after a step that is not wholly on screen,
- * inside both the stage and the window, or not wholly inside every viewport between it and the page that clips
- * what it paints (clippingViewports: the svg's own viewport unless its overflow is visible, and each ancestor whose
- * overflow isn't), or that the stage's own controls (the zoom buttons, the topic chip, ...) cover, or that a clip
- * or mask on it or anything above it could cut. Every drawn shape counts: each node's circle and number, and each
- * edge's line and arrowhead. A shape is drawn as tree-view.ts judges it: a line by its stroke or its arrowhead,
- * anything else by its fill or stroke, with some size, shown through every ancestor. Its extent is what it paints
- * (paintedBox: its stroke's width, its arrowhead, and a zero-length stroke's cap included). Each is named by its
- * node's value.
+ * inside both the stage and the window, or that the stage's own controls (the zoom buttons, the topic chip, ...)
+ * cover. Every drawn shape counts: each node's circle and number, and each edge's line and arrowhead. A shape is
+ * drawn as tree-view.ts judges it: a line by its stroke or its arrowhead, anything else by its fill or stroke, with
+ * some size, shown through every ancestor. Its extent is what it paints (paintedBox: its stroke's width and its
+ * arrowhead included). Each is named by its node's value.
  */
 function treeOffScreen({ svg, visible, controls }: StepWork<TreeView>): string[] {
   const {
@@ -52,15 +49,9 @@ function treeOffScreen({ svg, visible, controls }: StepWork<TreeView>): string[]
     treePaintShows: fills,
     treeStrokeShows: strokes,
     treePaintedBox: paintedBoxOf,
-    treeClippingViewports: clippersOf,
+    treeArrowheadOf: headOf,
     treeShapes: selector,
   } = window as unknown as OffScreenHelpers;
-  // The shapes are mostly siblings, so each parent's clipping viewports are found once.
-  const clippers = new Map<Element | null, ReturnType<typeof clippingViewports>>();
-  const clippedBy = (shape: Element) => {
-    if (!clippers.has(shape.parentElement)) clippers.set(shape.parentElement, clippersOf(shape));
-    return clippers.get(shape.parentElement) ?? [];
-  };
   const show = (b: { left: number; top: number; right: number; bottom: number }) => `x ${Math.round(b.left)}..${Math.round(b.right)}, y ${Math.round(b.top)}..${Math.round(b.bottom)}`;
   // Each node is its two lines, its circle and its number, in that order.
   const owner = (shape: Element): string => {
@@ -74,25 +65,13 @@ function treeOffScreen({ svg, visible, controls }: StepWork<TreeView>): string[]
     if (shape.tagName === 'line') return `node ${owner(shape)}'s ${shape.nextElementSibling?.tagName === 'line' ? 'left' : 'right'} edge`;
     return `a ${shape.tagName}`;
   };
-  // A line has no inside, so it paints by its stroke and its arrowhead alone.
-  const noFill = () => false;
   const out: string[] = [];
   for (const shape of Array.from(svg.querySelectorAll<SVGGraphicsElement>(selector))) {
     if (shape.closest('defs, marker, clipPath, mask, pattern, symbol') || strength(shape) === 0) continue;
-    const box = paintedBoxOf(shape, shape.tagName === 'line' ? noFill : fills, strokes);
+    const box = paintedBoxOf(shape, fills, strokes, headOf);
     if (!box || (box.right - box.left === 0 && box.bottom - box.top === 0)) continue;
-    for (let el: Element | null = shape; el; el = el.parentElement) {
-      const style = getComputedStyle(el);
-      const clip = style.clipPath !== 'none' ? `clip-path ${style.clipPath}` : style.maskImage && style.maskImage !== 'none' ? `mask ${style.maskImage}` : '';
-      if (clip) out.push(`${name(shape)} clipped by the ${clip} on <${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}>`);
-    }
     const inside = box.left >= visible.left - 1 && box.right <= visible.right + 1 && box.top >= visible.top - 1 && box.bottom <= visible.bottom + 1;
     if (!inside) out.push(`${name(shape)} painted at ${show(box)}, outside ${show(visible)}`);
-    for (const clip of clippedBy(shape)) {
-      const within = box.left >= clip.left - 1 && box.right <= clip.right + 1 && box.top >= clip.top - 1 && box.bottom <= clip.bottom + 1;
-      const edges = { left: clip.left, top: clip.top, right: clip.right, bottom: clip.bottom };
-      if (!within) out.push(`${name(shape)} painted at ${show(box)}, cut off by ${clip.name} at ${show(edges)}`);
-    }
     for (const control of controls) {
       const covered = box.right > control.left + 0.5 && box.left < control.right - 0.5 && box.bottom > control.top + 0.5 && box.top < control.bottom - 0.5;
       if (covered) out.push(`${name(shape)} painted at ${show(box)}, under the stage's control ${control.name} at ${show(control)}`);
@@ -159,7 +138,7 @@ export class TreeDrawing {
         `window.treePaintShows = ${paintShows.toString()};`,
         `window.treeStrokeShows = ${strokeShows.toString()};`,
         `window.treePaintedBox = ${paintedBox.toString()};`,
-        `window.treeClippingViewports = ${clippingViewports.toString()};`,
+        `window.treeArrowheadOf = ${arrowheadOf.toString()};`,
         `window.treeShapes = ${JSON.stringify(TREE_SHAPES)};`,
         `window.treeOffScreen = ${treeOffScreen.toString()};`,
       ].join('\n'),

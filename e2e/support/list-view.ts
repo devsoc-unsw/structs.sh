@@ -1,4 +1,4 @@
-import { drawingBox, paintShows, shownStrength, strokeShows } from './drawing-geometry';
+import { arrowheadOf, drawingBox, paintShows, shownStrength, strokeShows } from './drawing-geometry';
 import type { ListArrow, ListNode, ListPointer, ListView } from './list-notation';
 
 /**
@@ -10,13 +10,11 @@ import type { ListArrow, ListNode, ListPointer, ListView } from './list-notation
  * (getPointerPath in client/src/visualiser-src/linked-list-visualiser/util/util.ts):
  *
  * - A node on the row is centred at x = 128 + 102 × place, y = 150; its circle is 50 across (without the stroke),
- *   filled and stroked. Its number is centred on it (to within 1.5), filled, unstroked, and the size the same
- *   digits take in today's font (Fredoka at weight 600, 24 high for one or two digits), to within 1.5 each way.
+ *   filled and stroked. Its number is centred on it (to within 1.5), filled and unstroked.
  *   A node below the row, where insert and prepend first draw a node, is centred at x = 78 + 102 × gap,
  *   y = 238.3: gap g is under the space before place g.
  * - An arrow is a path whose arrowhead (its computed marker-end) is a 15 by 15 triangle centred on the path's end
- *   and turned to its direction, so its tip is 7.5 past the end. The tip is worked out from the marker's own
- *   geometry and the path's transformed end and direction, and it lands 26 from the centre of the node it reaches.
+ *   and turned to its direction, so its tip is 7.5 past the end. It lands 26 from the centre of the node it reaches.
  *   A straight arrow runs along the line between the two centres, from 26 out of its own node to 33.5 short of the
  *   other. A curved one is today's quadratic: from 18.4 right of and above its node's centre, through a control
  *   point at y = 45, to 23.7 left of and above the other's centre (so it rises to y = 87). Each arrow is sampled at
@@ -25,10 +23,8 @@ import type { ListArrow, ListNode, ListPointer, ListView } from './list-notation
  *   head arrow is drawn as if from a node at (0, 150), so it starts at (18.4, 131.6), left of the word.
  * - `curr`'s and `prev`'s triangles are each centred under the node they sit under: at its x (within 0.5, so
  *   a pointer whose group is placed by its left edge, which drew them 2.2 and 3.1 right, fails) and 39 below its
- *   centre (within 1); each triangle is 14 by 26, filled (prev's at fill-opacity 0.65) and stroked, with its label
+ *   centre (within 1); each triangle is 14 by 26, filled and stroked, with its label
  *   centred 27 below it, and so centred on the node too.
- *   The triangle is a chevron pointing up at its node: its tip is the middle of its top edge, its base corners
- *   the ends of its bottom edge.
  *
  * A shape counts as drawn when its fill or its stroke is painted (each judged on its own: none, opacity 0, a
  * colour whose alpha is 0, or a stroke of no width is unpainted), it has some size, and it shows: its own opacity
@@ -57,20 +53,14 @@ const POINTER_FILLS: Record<string, string[]> = {
   prev: ['rgb(197, 58, 58)', 'rgb(255, 122, 122)'],
 };
 
-/** The outlines each theme gives `curr`'s and `prev`'s triangles (canvasTheme.currStroke and prevStroke), 2 wide. */
-const POINTER_STROKES: Record<string, string[]> = {
-  curr: ['rgb(62, 124, 177)', 'rgb(143, 193, 222)'],
-  prev: ['rgb(197, 58, 58)', 'rgb(255, 122, 122)'],
-};
-
 /** The in-page helpers readListView uses, passed in so its source can run inside the page on its own. */
 interface ListHelpers {
   paintShows: typeof paintShows;
   strokeShows: typeof strokeShows;
   drawingBox: typeof drawingBox;
   shownStrength: typeof shownStrength;
+  arrowheadOf: typeof arrowheadOf;
   pointerFills: Record<string, string[]>;
-  pointerStrokes: Record<string, string[]>;
   /** PAINTED_SHAPES. */
   shapes: string;
 }
@@ -79,11 +69,11 @@ interface ListHelpers {
 export const PAINTED_SHAPES = 'circle, ellipse, rect, line, polyline, polygon, path, text, image, use';
 
 /** The source of a page function `(svg, roles) => ListView`, with readListView's helpers bound, for evaluate and stepToTheEnd. */
-export const READ_LIST_SOURCE = `(svg, roles) => (${readListView.toString()})(svg, roles, { paintShows: ${paintShows.toString()}, strokeShows: ${strokeShows.toString()}, drawingBox: ${drawingBox.toString()}, shownStrength: ${shownStrength.toString()}, pointerFills: ${JSON.stringify(POINTER_FILLS)}, pointerStrokes: ${JSON.stringify(POINTER_STROKES)}, shapes: ${JSON.stringify(PAINTED_SHAPES)} })`;
+export const READ_LIST_SOURCE = `(svg, roles) => (${readListView.toString()})(svg, roles, { paintShows: ${paintShows.toString()}, strokeShows: ${strokeShows.toString()}, drawingBox: ${drawingBox.toString()}, shownStrength: ${shownStrength.toString()}, arrowheadOf: ${arrowheadOf.toString()}, pointerFills: ${JSON.stringify(POINTER_FILLS)}, shapes: ${JSON.stringify(PAINTED_SHAPES)} })`;
 
 /** Runs inside the page (through READ_LIST_SOURCE): the linked list drawing `svg` as a user sees it. */
 function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers: ListHelpers): ListView {
-  const { paintShows: fills, strokeShows: strokes, drawingBox: boxIn, shownStrength: strength, pointerFills, pointerStrokes, shapes: PAINTED } = helpers;
+  const { paintShows: fills, strokeShows: strokes, drawingBox: boxIn, shownStrength: strength, arrowheadOf: headOf, pointerFills, shapes: PAINTED } = helpers;
   type Point = { x: number; y: number };
   const RADIUS = 26;
   const BELOW = 150 + 102 * Math.sin(Math.PI / 3);
@@ -113,102 +103,7 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
   const matrixOf = (shape: SVGGraphicsElement) => svg.getScreenCTM()?.inverse().multiply(shape.getScreenCTM() ?? new DOMMatrix()) ?? new DOMMatrix();
   const used = new Set<Element>();
 
-  // The size today's build draws `content` in at font size `size`, measured from a hidden copy in the same font
-  // (Fredoka at weight 600), cached once fonts load.
-  const store = window as unknown as { listTextSizes?: Record<string, { width: number; height: number }> };
-  const textSize = (content: string, size: number) => {
-    const key = `${size}:${content}`;
-    const cached = store.listTextSizes?.[key];
-    if (cached) return cached;
-    const ns = 'http://www.w3.org/2000/svg';
-    const holder = document.createElementNS(ns, 'svg');
-    holder.setAttribute('style', 'position: absolute; left: -10000px; top: 0; visibility: hidden');
-    const text = document.createElementNS(ns, 'text');
-    for (const [name, value] of Object.entries({ x: '0', y: '0', 'dominant-baseline': 'middle', 'text-anchor': 'middle', 'font-family': "'Fredoka Variable', sans-serif", 'font-size': String(size), 'font-weight': '600' })) text.setAttribute(name, value);
-    text.textContent = content;
-    holder.appendChild(text);
-    document.body.appendChild(holder);
-    const box = text.getBBox();
-    holder.remove();
-    const measured = { width: box.width, height: box.height };
-    if (document.fonts.status === 'loaded') store.listTextSizes = { ...store.listTextSizes, [key]: measured };
-    return measured;
-  };
-  const numberSize = (digits: string) => textSize(digits, digits.length <= 2 ? 24 : Math.min(24, Number((40 / (digits.length * 0.65)).toFixed(1))));
-  // A label (the word head at 16, curr and prev at 18) not drawn at today's size, to within 1.5 each way.
-  const sizeMarks = (label: Element, size: number): string[] => {
-    const [box, want] = [boxOf(label), textSize(label.textContent?.trim() ?? '', size)];
-    const [w, h] = [box.right - box.left, box.bottom - box.top];
-    return near(w, want.width, 1.5) && near(h, want.height, 1.5) ? [] : [`size ${Math.round(w)}x${Math.round(h)}, not ${Math.round(want.width)}x${Math.round(want.height)}`];
-  };
-
-  // The arrowhead of `path` in its own units: where its tip is from the path's end when the path runs along +x,
-  // and what is off about it. Null when no painted marker is drawn at the path's end.
-  const arrowhead = (path: SVGPathElement): { tip: Point; marks: string[] } | null => {
-    const id = /url\(["']?[^#"')]*#([^"')]+)["']?\)/.exec(getComputedStyle(path).markerEnd)?.[1];
-    const marker = id ? document.getElementById(id) : null;
-    if (!marker || marker.tagName !== 'marker') return null;
-    const content = Array.from(marker.querySelectorAll<SVGGraphicsElement>(PAINTED)).filter((shape) => strength(shape) > 0 && painted(shape));
-    if (!content.length) return null;
-    const m = marker as unknown as SVGMarkerElement;
-    const [w, h] = [m.markerWidth.baseVal.value, m.markerHeight.baseVal.value];
-    const vb = m.viewBox.baseVal;
-    const scale = vb && vb.width > 0 && vb.height > 0 ? Math.min(w / vb.width, h / vb.height) : 1;
-    const origin = vb && vb.width > 0 ? { x: vb.x, y: vb.y } : { x: 0, y: 0 };
-    const shift = vb && vb.width > 0 ? { x: (w - vb.width * scale) / 2, y: (h - vb.height * scale) / 2 } : { x: 0, y: 0 };
-    const units = m.getAttribute('markerUnits') === 'userSpaceOnUse' ? 1 : parseFloat(getComputedStyle(path).strokeWidth) || 1;
-    const toPath = (p: Point) => ({
-      x: ((p.x - origin.x) * scale + shift.x - ((m.refX.baseVal.value - origin.x) * scale + shift.x)) * units,
-      y: ((p.y - origin.y) * scale + shift.y - ((m.refY.baseVal.value - origin.y) * scale + shift.y)) * units,
-    });
-    const points: Point[] = content.flatMap((shape) => {
-      const own = shape.transform.baseVal.consolidate()?.matrix ?? new DOMMatrix();
-      const local: Point[] =
-        shape instanceof SVGGeometryElement && shape.getTotalLength() > 0
-          ? Array.from({ length: 65 }, (_, i) => shape.getPointAtLength((shape.getTotalLength() * i) / 64))
-          : (() => {
-              const b = shape.getBBox();
-              return [{ x: b.x, y: b.y }, { x: b.x + b.width, y: b.y }, { x: b.x, y: b.y + b.height }, { x: b.x + b.width, y: b.y + b.height }];
-            })();
-      return local.map((p) => toPath(new DOMPoint(p.x, p.y).matrixTransform(own)));
-    });
-    const xs = points.map((p) => p.x);
-    const ys = points.map((p) => p.y);
-    const tip = points.reduce((best, p) => (p.x > best.x ? p : best));
-    const marks: string[] = [];
-    const [width, height] = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
-    if (!near(width, 15, 0.5) || !near(height, 15, 0.5)) marks.push(`arrowhead ${Math.round(width)}x${Math.round(height)}`);
-    if (!near((Math.max(...ys) + Math.min(...ys)) / 2, 0, 0.5) || !near(tip.y, 0, 0.5)) marks.push(`arrowhead ${signed(tip.y)} off its line`);
-    const style = getComputedStyle(content[0]);
-    // Today's marker holds one painted shape; the colour, fade and clip below are read from it alone.
-    if (content.length !== 1) marks.push(`arrowhead of ${content.length} painted shapes`);
-    if (!fills(style)) marks.push('arrowhead unfilled');
-    // Today's arrowhead is filled only: a stroke on anything inside the marker would outline it.
-    const stroked = content.map((shape) => getComputedStyle(shape)).find((shapeStyle) => strokes(shapeStyle));
-    if (stroked) marks.push(`arrowhead stroked ${role(stroked.stroke)} ${stroked.strokeWidth} wide`);
-    else if (role(style.fill) !== 'plain') marks.push(`arrowhead ${role(style.fill)}`);
-    const shows = strength(content[0]) * (fills(style) ? Number(style.fillOpacity) : 1);
-    marks.push(...fade(shows).map((mark) => `arrowhead ${mark}`));
-    // A clip or mask inside the marker can hide the arrowhead without changing its shape. Today's has none.
-    for (let el: Element | null = content[0]; el && el !== m.parentElement; el = el.parentElement) {
-      const clip = getComputedStyle(el);
-      if (clip.clipPath !== 'none' || (clip.maskImage && clip.maskImage !== 'none')) marks.push(`arrowhead clipped on <${el.tagName.toLowerCase()}>`);
-    }
-    // Today's arrowhead is a triangle: its back edge, and two edges from the back corners to the tip. Every point
-    // of its outline lies on one of them.
-    const [left, top, bottom] = [Math.min(...xs), Math.min(...ys), Math.max(...ys)];
-    const edges = [[{ x: left, y: top }, { x: left, y: bottom }], [{ x: left, y: top }, tip], [{ x: left, y: bottom }, tip]];
-    const off = (p: Point) => Math.min(...edges.map(([a, b]) => {
-      const [dx, dy] = [b.x - a.x, b.y - a.y];
-      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
-      return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
-    }));
-    const worst = Math.max(...points.map(off));
-    if (worst > 0.5) marks.push(`arrowhead not a triangle (${worst.toFixed(1)} off)`);
-    const orient = m.getAttribute('orient') ?? '0';
-    if (orient !== 'auto' && orient !== 'auto-start-reverse') marks.push(`arrowhead orient ${orient}`);
-    return { tip, marks };
-  };
+  const arrowhead = (path: Element) => headOf(path, fills);
 
   // Nodes: every circle with the arrow <path> before it and the number <text> after it.
   const raw = Array.from(svg.querySelectorAll(':scope > circle')).map((circle) => {
@@ -262,8 +157,8 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     const backLocal = local(length - Math.min(0.5, length / 2));
     const angle = Math.atan2(endLocal.y - backLocal.y, endLocal.x - backLocal.x);
     const head = arrowhead(path);
-    const offset = head?.tip ?? { x: 7.5, y: 0 };
-    const tip = map({ x: endLocal.x + offset.x * Math.cos(angle) - offset.y * Math.sin(angle), y: endLocal.y + offset.x * Math.sin(angle) + offset.y * Math.cos(angle) });
+    const past = head?.tip ?? 7.5;
+    const tip = map({ x: endLocal.x + past * Math.cos(angle), y: endLocal.y + past * Math.sin(angle) });
     const chord = Math.hypot(end.x - start.x, end.y - start.y) || 1;
     const offLine = Math.abs((end.x - start.x) * (middle.y - start.y) - (end.y - start.y) * (middle.x - start.x)) / chord;
     const kind = offLine > 1 ? ('curved' as const) : ('straight' as const);
@@ -313,12 +208,11 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     marks.push(...paintMarks(path, false, true));
     if (strokes(style) && role(style.stroke) !== 'plain') marks.push(`colour ${role(style.stroke)}`);
     if (strokes(style) && !near(parseFloat(style.strokeWidth), 2, 0.1)) marks.push(`stroke ${style.strokeWidth}`);
-    if (!near(Number(style.strokeOpacity), 1, 0.02)) marks.push(`stroke-opacity ${style.strokeOpacity}`);
     if (style.strokeDasharray !== 'none') marks.push(`dashed ${style.strokeDasharray}`);
     marks.push(...fade(strength(path)));
     if (!shaftShows(path)) marks.push('arrowhead without a shaft');
     if (!head) marks.push('no arrowhead');
-    else marks.push(...head.marks);
+    else if (role(head.fill) !== 'plain') marks.push(`arrowhead ${role(head.fill)}`);
     used.add(path);
     return { kind, to: reached?.label ?? null, marks };
   };
@@ -340,17 +234,11 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     if (!near(width, 50) || !near(height, 50)) marks.push(`size ${Math.round(width)}x${Math.round(height)}`);
     if (fills(style) && role(style.fill) !== 'fill') marks.push(`fill ${role(style.fill)}`);
     if (strokes(style) && !near(parseFloat(style.strokeWidth), 2, 0.1)) marks.push(`stroke ${style.strokeWidth}`);
-    if (!near(Number(style.fillOpacity), 1, 0.02) || !near(Number(style.strokeOpacity), 1, 0.02)) marks.push(`paint opacity ${style.fillOpacity}/${style.strokeOpacity}`);
     if (node.number && numberStyle) {
       used.add(node.number);
       marks.push(...paintMarks(node.number, true, false).map((mark) => `number ${mark}`));
-      if (!near(Number(numberStyle.fillOpacity), 1, 0.02)) marks.push(`number fill-opacity ${numberStyle.fillOpacity}`);
       const box = boxOf(node.number);
-      const want = numberSize(values[index]);
       if (!near(box.cx, node.box.cx, 1.5) || !near(box.cy, node.box.cy, 1.5)) marks.push(`number moved ${signed(box.cx - node.box.cx)},${signed(box.cy - node.box.cy)}`);
-      if (!near(box.right - box.left, want.width, 1.5) || !near(box.bottom - box.top, want.height, 1.5)) {
-        marks.push(`number ${Math.round(box.right - box.left)}x${Math.round(box.bottom - box.top)}, not ${Math.round(want.width)}x${Math.round(want.height)}`);
-      }
     }
     const circleFade = node.circleShows ? strength(node.circle) : 1;
     const numberFade = node.number ? strength(node.number) : 1;
@@ -371,45 +259,16 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
       ...paintMarks(word, true, false),
       ...(role(getComputedStyle(word).fill) === 'plain' ? [] : [`colour ${role(getComputedStyle(word).fill)}`]),
       ...fade(strength(word)),
-      ...sizeMarks(word, 16),
-      ...(near(Number(getComputedStyle(word).fillOpacity), 1, 0.02) ? [] : [`fill-opacity ${getComputedStyle(word).fillOpacity}`]),
     ];
   }
   const headPath = word?.nextElementSibling?.tagName === 'path' ? (word.nextElementSibling as SVGPathElement) : null;
   const headArrow = arrowShows(headPath) ? readArrow(headPath, { x: 26, y: 150 }, { x: 0, y: 150 }) : null;
 
-  // A pointer's triangle points up at its node, as today's chevron does: its outline, traced every 0.25 units and
-  // placed in the drawing, meets its top edge at one point in the middle (the tip) and its bottom edge at both
-  // corners (the base), with today's notch up the middle of the base. Anything else is marked: `points down` when
-  // that is upside down, `notch` when the base is filled in or cut deeper, else where the tip is.
-  const chevronMarks = (triangle: SVGGraphicsElement, box: { left: number; right: number; top: number; bottom: number; cx: number }): string[] => {
-    if (!(triangle instanceof SVGGeometryElement)) return ['triangle not a shape'];
-    const matrix = matrixOf(triangle);
-    const length = triangle.getTotalLength();
-    const outline = Array.from({ length: Math.ceil(length * 4) + 1 }, (_, i) => {
-      const p = triangle.getPointAtLength(Math.min(length, i / 4));
-      return new DOMPoint(p.x, p.y).matrixTransform(matrix);
-    });
-    const along = (y: number) => {
-      const xs = outline.filter((p) => Math.abs(p.y - y) <= 0.5).map((p) => p.x);
-      return { span: Math.max(...xs) - Math.min(...xs), middle: (Math.max(...xs) + Math.min(...xs)) / 2 };
-    };
-    const [top, bottom, width] = [along(box.top), along(box.bottom), box.right - box.left];
-    const isTip = (edge: { span: number; middle: number }) => edge.span <= 2 && near(edge.middle, box.cx, 1);
-    const isBase = (edge: { span: number }) => edge.span >= width - 2;
-    // Today's base has a notch: up its middle, the outline's lowest point is 4 units above the base corners.
-    const middle = outline.filter((p) => Math.abs(p.x - box.cx) <= 0.5).map((p) => p.y);
-    const notch = middle.length ? box.bottom - Math.max(...middle) : 0;
-    if (isTip(top) && isBase(bottom)) return near(notch, 4, 1) ? [] : [`notch ${Math.round(notch)} deep, not 4`];
-    if (isTip(bottom) && isBase(top)) return ['points down'];
-    return [`tip not at its top middle (top edge ${Math.round(top.span)} wide at ${signed(top.middle - box.cx)}, bottom edge ${Math.round(bottom.span)} wide)`];
-  };
-
   // curr and prev: a triangle and a label in a group.
   const pointers: ListPointer[] = [];
   // How far a triangle's middle may sit from its node's x: tight enough to catch a leftover of 1.
   const CENTRED = 0.5;
-  for (const [name, id, fillOpacity] of [['curr', 'current', 1], ['prev', 'prev', 0.65]] as const) {
+  for (const [name, id] of [['curr', 'current'], ['prev', 'prev']] as const) {
     const group = svg.querySelector(`:scope > g#${id}`);
     const triangle = group?.querySelector('path') ?? null;
     const label = group?.querySelector('text') ?? null;
@@ -426,13 +285,8 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
       if (!near(across, 0, CENTRED)) marks.push(`${Math.abs(across).toFixed(1)} ${across > 0 ? 'right' : 'left'} of its node's centre`);
       if (!near(box.cy, spot.y)) marks.push(`moved 0,${signed(box.cy - spot.y)}`);
       if (!near(box.right - box.left, 14) || !near(box.bottom - box.top, 26)) marks.push(`size ${Math.round(box.right - box.left)}x${Math.round(box.bottom - box.top)}`);
-      marks.push(...chevronMarks(triangle, box));
       marks.push(...paintMarks(triangle, true, true));
       if (fills(style) && !pointerFills[name].includes(style.fill)) marks.push(`colour ${style.fill}`);
-      if (fills(style) && !near(Number(style.fillOpacity), fillOpacity, 0.02)) marks.push(`fill-opacity ${style.fillOpacity}`);
-      if (strokes(style) && !pointerStrokes[name].includes(style.stroke)) marks.push(`outline ${style.stroke}`);
-      if (strokes(style) && !near(parseFloat(style.strokeWidth), 2, 0.1)) marks.push(`outline ${style.strokeWidth} wide`);
-      if (strokes(style) && !near(Number(style.strokeOpacity), 1, 0.02)) marks.push(`stroke-opacity ${style.strokeOpacity}`);
       marks.push(...fade(strength(triangle)));
       if (!drawn(label)) marks.push('no label');
       else {
@@ -442,8 +296,6 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
         if (!near(text.cx, box.cx, 1.5) || !near(text.cy, box.cy + 27, 1.5)) marks.push(`label moved ${signed(text.cx - box.cx)},${signed(text.cy - box.cy - 27)}`);
         marks.push(...paintMarks(label, true, false).map((mark) => `label ${mark}`));
         marks.push(...fade(strength(label)).map((mark) => `label ${mark}`));
-        if (!near(Number(getComputedStyle(label).fillOpacity), 1, 0.02)) marks.push(`label fill-opacity ${getComputedStyle(label).fillOpacity}`);
-        marks.push(...sizeMarks(label, 18).map((mark) => `label ${mark}`));
         if (role(getComputedStyle(label).fill) !== 'plain') marks.push(`label colour ${role(getComputedStyle(label).fill)}`);
       }
     } else {

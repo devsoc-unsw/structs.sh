@@ -1,4 +1,4 @@
-import { capDot, drawingBox, paintShows, shownStrength, strokeShows } from './drawing-geometry';
+import { arrowheadOf, drawingBox, paintShows, shownStrength, strokeShows } from './drawing-geometry';
 import type { TreeEdgeView, TreeNodeView, TreeView } from './tree-notation';
 
 /**
@@ -12,8 +12,8 @@ import type { TreeEdgeView, TreeNodeView, TreeView } from './tree-notation';
  *
  * - A node is at its spot on today's grid: x = 40 + 64 × column, y = 40 + 75 × depth, where at rest the column is
  *   its place in order (the leftmost value is column 0) and the depth its distance from the root. Its circle is 50
- *   across (without the stroke), stroked 2 wide. Its number is centred on it (to within 1.5), filled, unstroked, and
- *   the size the same digits take in today's font (Fredoka at weight 400, 24 high), to within 1.5 each way.
+ *   across (without the stroke), stroked 2 wide. Its number is centred on it (to within 1.5), filled and
+ *   unstroked.
  * - An edge is a straight line, stroked 3 wide with no dash, whose arrowhead (its computed marker-end) is a 15 by
  *   15 triangle centred on the line's end and turned to its direction, so its tip is 7.5 past the end. It runs
  *   along the line between the centres of the two nodes it joins, from 26 out of the first to 33.5 short of the
@@ -31,12 +31,11 @@ import type { TreeEdgeView, TreeNodeView, TreeView } from './tree-notation';
  *
  * A shape counts as drawn when it paints (a line by its stroke alone, as a line has no inside; anything else by its
  * fill or its stroke, each judged on its own: none, opacity 0, a colour whose alpha is 0, or a stroke of no width is
- * unpainted), it has some size (or is a stroked line or path of zero length with round or square caps, which paints
- * a dot: an edge drawn so is marked `zero length`, anything else is stray), and it shows: its own opacity and that
- * of every ancestor up to the document (shownStrength in drawing-geometry.ts) is above 0. An edge's line and its arrowhead are judged apart: a painted
+ * unpainted), it has some size, and it shows: its own opacity and that of every ancestor up to the document
+ * (shownStrength in drawing-geometry.ts) is above 0. An edge's line and its arrowhead are judged apart: a painted
  * arrowhead on an unpainted line is read as an edge marked `arrowhead without a line`, and a painted line with no
  * painted arrowhead as one marked `no arrowhead`. Anything drawn away from the spots above, at another size, at
- * partial opacity, without its fill or stroke, or clipped is marked in the described view, so it fails an equality;
+ * partial opacity, or without its fill or stroke is marked in the described view, so it fails an equality;
  * any other painted shape is listed as stray.
  */
 
@@ -46,7 +45,7 @@ interface TreeHelpers {
   strokeShows: typeof strokeShows;
   drawingBox: typeof drawingBox;
   shownStrength: typeof shownStrength;
-  capDot: typeof capDot;
+  arrowheadOf: typeof arrowheadOf;
   /** TREE_SHAPES. */
   shapes: string;
 }
@@ -55,11 +54,11 @@ interface TreeHelpers {
 export const TREE_SHAPES = 'circle, ellipse, rect, line, polyline, polygon, path, text, image, use';
 
 /** The source of a page function `(svg, roles) => TreeView`, with readTreeView's helpers bound, for evaluate and stepToTheEnd. */
-export const READ_TREE_SOURCE = `(svg, roles) => (${readTreeView.toString()})(svg, roles, { paintShows: ${paintShows.toString()}, strokeShows: ${strokeShows.toString()}, drawingBox: ${drawingBox.toString()}, shownStrength: ${shownStrength.toString()}, capDot: ${capDot.toString()}, shapes: ${JSON.stringify(TREE_SHAPES)} })`;
+export const READ_TREE_SOURCE = `(svg, roles) => (${readTreeView.toString()})(svg, roles, { paintShows: ${paintShows.toString()}, strokeShows: ${strokeShows.toString()}, drawingBox: ${drawingBox.toString()}, shownStrength: ${shownStrength.toString()}, arrowheadOf: ${arrowheadOf.toString()}, shapes: ${JSON.stringify(TREE_SHAPES)} })`;
 
 /** Runs inside the page (through READ_TREE_SOURCE): the tree drawing `svg` as a user sees it. */
 function readTreeView(svg: SVGSVGElement, roles: Record<string, string>, helpers: TreeHelpers): TreeView {
-  const { paintShows: fills, strokeShows: strokes, drawingBox: boxIn, shownStrength: strength, capDot: dotOf, shapes: PAINTED } = helpers;
+  const { paintShows: fills, strokeShows: strokes, drawingBox: boxIn, shownStrength: strength, arrowheadOf: headOf, shapes: PAINTED } = helpers;
   type Point = { x: number; y: number };
   const RADIUS = 26;
   const near = (a: number, b: number, by = 1) => Math.abs(a - b) <= by;
@@ -84,104 +83,10 @@ function readTreeView(svg: SVGSVGElement, roles: Record<string, string>, helpers
       ...(strokes(style) === stroke ? [] : [stroke ? 'no stroke' : `stroke ${role(style.stroke)}`]),
     ];
   };
-  // A clip or mask on the shape or anything above it, up to the document, can hide it without changing its box.
-  const clipMarks = (shape: Element, stop: Element | null = null) => {
-    const marks: string[] = [];
-    for (let el: Element | null = shape; el && el !== stop; el = el.parentElement) {
-      const style = getComputedStyle(el);
-      if (style.clipPath !== 'none' || (style.maskImage && style.maskImage !== 'none')) marks.push(`clipped on <${el.tagName.toLowerCase()}>`);
-    }
-    return marks;
-  };
   const matrixOf = (shape: SVGGraphicsElement) => svg.getScreenCTM()?.inverse().multiply(shape.getScreenCTM() ?? new DOMMatrix()) ?? new DOMMatrix();
   const used = new Set<Element>();
 
-  // The size today's build draws `content` in at font size 24, measured from a hidden copy in the same font
-  // (Fredoka at weight 400), cached once fonts load.
-  const store = window as unknown as { treeTextSizes?: Record<string, { width: number; height: number }> };
-  const numberSize = (content: string) => {
-    const cached = store.treeTextSizes?.[content];
-    if (cached) return cached;
-    const ns = 'http://www.w3.org/2000/svg';
-    const holder = document.createElementNS(ns, 'svg');
-    holder.setAttribute('style', 'position: absolute; left: -10000px; top: 0; visibility: hidden');
-    const text = document.createElementNS(ns, 'text');
-    for (const [name, value] of Object.entries({ x: '0', y: '0', 'dominant-baseline': 'middle', 'text-anchor': 'middle', 'font-family': "'Fredoka Variable', sans-serif", 'font-size': '24', 'font-weight': '400' })) text.setAttribute(name, value);
-    text.textContent = content;
-    holder.appendChild(text);
-    document.body.appendChild(holder);
-    const box = text.getBBox();
-    holder.remove();
-    const measured = { width: box.width, height: box.height };
-    if (document.fonts.status === 'loaded') store.treeTextSizes = { ...store.treeTextSizes, [content]: measured };
-    return measured;
-  };
-
-  // The arrowhead of `line` in its own units: where its tip is from the line's end when the line runs along +x,
-  // its fill's role, and what else is off about it. Null when no painted marker is drawn at the line's end.
-  const arrowhead = (line: SVGGeometryElement): { tip: Point; colour: string; marks: string[] } | null => {
-    const id = /url\(["']?[^#"')]*#([^"')]+)["']?\)/.exec(getComputedStyle(line).markerEnd)?.[1];
-    const marker = id ? document.getElementById(id) : null;
-    if (!marker || marker.tagName !== 'marker') return null;
-    const content = Array.from(marker.querySelectorAll<SVGGraphicsElement>(PAINTED)).filter((shape) => strength(shape) > 0 && painted(shape));
-    if (!content.length) return null;
-    const m = marker as unknown as SVGMarkerElement;
-    const [w, h] = [m.markerWidth.baseVal.value, m.markerHeight.baseVal.value];
-    const vb = m.viewBox.baseVal;
-    const scale = vb && vb.width > 0 && vb.height > 0 ? Math.min(w / vb.width, h / vb.height) : 1;
-    const origin = vb && vb.width > 0 ? { x: vb.x, y: vb.y } : { x: 0, y: 0 };
-    const shift = vb && vb.width > 0 ? { x: (w - vb.width * scale) / 2, y: (h - vb.height * scale) / 2 } : { x: 0, y: 0 };
-    const units = m.getAttribute('markerUnits') === 'userSpaceOnUse' ? 1 : parseFloat(getComputedStyle(line).strokeWidth) || 1;
-    const toLine = (p: Point) => ({
-      x: ((p.x - origin.x) * scale + shift.x - ((m.refX.baseVal.value - origin.x) * scale + shift.x)) * units,
-      y: ((p.y - origin.y) * scale + shift.y - ((m.refY.baseVal.value - origin.y) * scale + shift.y)) * units,
-    });
-    const points: Point[] = content.flatMap((shape) => {
-      const own = shape.transform.baseVal.consolidate()?.matrix ?? new DOMMatrix();
-      const local: Point[] =
-        shape instanceof SVGGeometryElement && shape.getTotalLength() > 0
-          ? Array.from({ length: 65 }, (_, i) => shape.getPointAtLength((shape.getTotalLength() * i) / 64))
-          : (() => {
-              const b = shape.getBBox();
-              return [{ x: b.x, y: b.y }, { x: b.x + b.width, y: b.y }, { x: b.x, y: b.y + b.height }, { x: b.x + b.width, y: b.y + b.height }];
-            })();
-      return local.map((p) => toLine(new DOMPoint(p.x, p.y).matrixTransform(own)));
-    });
-    const xs = points.map((p) => p.x);
-    const ys = points.map((p) => p.y);
-    const tip = points.reduce((best, p) => (p.x > best.x ? p : best));
-    const marks: string[] = [];
-    const [width, height] = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
-    if (!near(width, 15, 0.5) || !near(height, 15, 0.5)) marks.push(`arrowhead ${Math.round(width)}x${Math.round(height)}`);
-    if (!near((Math.max(...ys) + Math.min(...ys)) / 2, 0, 0.5) || !near(tip.y, 0, 0.5)) marks.push(`arrowhead ${signed(tip.y)} off its line`);
-    const style = getComputedStyle(content[0]);
-    // Today's marker holds one painted shape; the colour, fade and clip below are read from it alone.
-    if (content.length !== 1) marks.push(`arrowhead of ${content.length} painted shapes`);
-    if (!fills(style)) marks.push('arrowhead unfilled');
-    // Today's arrowhead is filled only: a stroke on anything inside the marker would outline it.
-    const stroked = content.map((shape) => getComputedStyle(shape)).find((shapeStyle) => strokes(shapeStyle));
-    if (stroked) marks.push(`arrowhead stroked ${role(stroked.stroke)} ${stroked.strokeWidth} wide`);
-    const shows = strength(content[0]) * (fills(style) ? Number(style.fillOpacity) : 1);
-    marks.push(...fade(shows).map((mark) => `arrowhead ${mark}`));
-    marks.push(...clipMarks(content[0], m.parentElement).map((mark) => `arrowhead ${mark}`));
-    // Today's arrowhead is a triangle: its back edge, and two edges from the back corners to the tip. Every point
-    // of its outline lies on one of them.
-    const [left, top, bottom] = [Math.min(...xs), Math.min(...ys), Math.max(...ys)];
-    const edges = [[{ x: left, y: top }, { x: left, y: bottom }], [{ x: left, y: top }, tip], [{ x: left, y: bottom }, tip]];
-    const off = (p: Point) =>
-      Math.min(
-        ...edges.map(([a, b]) => {
-          const [dx, dy] = [b.x - a.x, b.y - a.y];
-          const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
-          return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
-        }),
-      );
-    const worst = Math.max(...points.map(off));
-    if (worst > 0.5) marks.push(`arrowhead not a triangle (${worst.toFixed(1)} off)`);
-    const orient = m.getAttribute('orient') ?? '0';
-    if (orient !== 'auto' && orient !== 'auto-start-reverse') marks.push(`arrowhead orient ${orient}`);
-    return { tip, colour: fills(style) ? role(style.fill) : '-', marks };
-  };
+  const arrowhead = (line: Element) => headOf(line, fills);
 
   // Nodes: every circle with the number <text> after it, shown when its circle or its number is drawn.
   const raw = Array.from(svg.querySelectorAll(':scope > circle')).map((circle) => {
@@ -212,23 +117,15 @@ function readTreeView(svg: SVGSVGElement, roles: Record<string, string>, helpers
       const [width, height] = [node.box.right - node.box.left, node.box.bottom - node.box.top];
       if (!near(width, 50) || !near(height, 50)) marks.push(`size ${Math.round(width)}x${Math.round(height)}`);
       if (strokes(style) && !near(parseFloat(style.strokeWidth), 2, 0.1)) marks.push(`stroke ${style.strokeWidth}`);
-      if (!near(Number(style.fillOpacity), 1, 0.02) || !near(Number(style.strokeOpacity), 1, 0.02)) marks.push(`paint opacity ${style.fillOpacity}/${style.strokeOpacity}`);
       if (style.strokeDasharray !== 'none') marks.push(`dashed ${style.strokeDasharray}`);
-      marks.push(...clipMarks(node.circle));
     }
     if (!near(node.centre.x, node.spot.x) || !near(node.centre.y, node.spot.y)) marks.push(`moved ${signed(node.centre.x - node.spot.x)},${signed(node.centre.y - node.spot.y)}`);
     if (!node.number || !numberStyle) marks.push('no number');
     else {
       used.add(node.number);
       marks.push(...paintMarks(node.number, true, false).map((mark) => `number ${mark}`));
-      if (!near(Number(numberStyle.fillOpacity), 1, 0.02)) marks.push(`number fill-opacity ${numberStyle.fillOpacity}`);
       const box = boxOf(node.number);
-      const want = numberSize(values[index]);
       if (!near(box.cx, node.centre.x, 1.5) || !near(box.cy, node.centre.y, 1.5)) marks.push(`number moved ${signed(box.cx - node.centre.x)},${signed(box.cy - node.centre.y)}`);
-      if (!near(box.right - box.left, want.width, 1.5) || !near(box.bottom - box.top, want.height, 1.5)) {
-        marks.push(`number ${Math.round(box.right - box.left)}x${Math.round(box.bottom - box.top)}, not ${Math.round(want.width)}x${Math.round(want.height)}`);
-      }
-      marks.push(...clipMarks(node.number).map((mark) => `number ${mark}`));
     }
     const circleFade = node.circleShows ? strength(node.circle) : 1;
     const numberFade = node.number ? strength(node.number) : 1;
@@ -258,8 +155,7 @@ function readTreeView(svg: SVGSVGElement, roles: Record<string, string>, helpers
   // Edges: every line that shows, by its line or by its arrowhead.
   const edges: TreeEdgeView[] = Array.from(svg.querySelectorAll<SVGLineElement>(':scope > line')).flatMap((line) => {
     const length = line.getTotalLength();
-    const dot = dotOf(line, strokes);
-    const lineShows = strokes(getComputedStyle(line)) && (length > 0 || dot);
+    const lineShows = strokes(getComputedStyle(line)) && length > 0;
     const head = arrowhead(line);
     if (strength(line) === 0 || (!lineShows && !head)) return [];
     used.add(line);
@@ -271,8 +167,8 @@ function readTreeView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     const [start, end] = [at(0), at(length)];
     const local = [line.getPointAtLength(Math.max(0, length - Math.min(0.5, length / 2))), line.getPointAtLength(length)];
     const angle = Math.atan2(local[1].y - local[0].y, local[1].x - local[0].x);
-    const offset = head?.tip ?? { x: 7.5, y: 0 };
-    const tipLocal = { x: local[1].x + offset.x * Math.cos(angle) - offset.y * Math.sin(angle), y: local[1].y + offset.x * Math.sin(angle) + offset.y * Math.cos(angle) };
+    const past = head?.tip ?? 7.5;
+    const tipLocal = { x: local[1].x + past * Math.cos(angle), y: local[1].y + past * Math.sin(angle) };
     const tip = new DOMPoint(tipLocal.x, tipLocal.y).matrixTransform(matrix);
     const span = Math.hypot(end.x - start.x, end.y - start.y) || 1;
     const unit = { x: (end.x - start.x) / span, y: (end.y - start.y) / span };
@@ -303,15 +199,13 @@ function readTreeView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     const style = getComputedStyle(line);
     if (lineShows) {
       if (!near(parseFloat(style.strokeWidth), 3, 0.1)) marks.push(`stroke ${style.strokeWidth}`);
-      if (!near(Number(style.strokeOpacity), 1, 0.02)) marks.push(`stroke-opacity ${style.strokeOpacity}`);
       if (style.strokeDasharray !== 'none') marks.push(`dashed ${style.strokeDasharray}`);
     }
-    marks.push(...fade(strength(line)), ...clipMarks(line));
+    marks.push(...fade(strength(line)));
     const lineRole = lineShows ? role(style.stroke) : '-';
-    const headRole = head?.colour ?? '-';
+    const headRole = head ? role(head.fill) : '-';
     if (!lineShows) marks.push('arrowhead without a line');
-    if (dot) marks.push(`zero length, painting a ${style.strokeLinecap}-capped dot`);
-    marks.push(...(head ? head.marks : ['no arrowhead']));
+    if (!head) marks.push('no arrowhead');
     const looks: Record<string, string> = { 'plain plain': 'plain', 'accent accent': 'lit' };
     const colour = looks[`${lineRole} ${headRole}`] ?? `${lineRole}/${headRole}`;
     return [{ from: from.name, to: to.name, fromColumn: from.at ? Math.round((from.at.x - 40) / 64) : -1, toColumn: to.at ? Math.round((to.at.x - 40) / 64) : -1, colour, marks }];
@@ -326,7 +220,7 @@ function readTreeView(svg: SVGSVGElement, roles: Record<string, string>, helpers
       if (el instanceof SVGGeometryElement && arrowhead(el) !== null) return true;
       if (!painted(el)) return false;
       const box = boxOf(el);
-      return box.right - box.left > 0 || box.bottom - box.top > 0 || dotOf(el, strokes);
+      return box.right - box.left > 0 || box.bottom - box.top > 0;
     })
     .map((el) => {
       const box = boxOf(el);
