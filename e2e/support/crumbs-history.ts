@@ -64,6 +64,13 @@ export class CrumbsHistoryPage {
     await expect(this.arrayGroup, `${context}: after reloading /crumbs the Crumb array should be shown again`).toBeVisible();
   }
 
+  /** Presses the browser's Back button to return to /crumbs and waits for the restored crumb array. */
+  async browserBackToCrumbs(context: string): Promise<void> {
+    await this.page.goBack();
+    await expect(this.page, `${context}: the browser's Back should return to /crumbs`).toHaveURL(/\/crumbs$/);
+    await expect(this.arrayGroup, `${context}: back on /crumbs the Crumb array should be shown again`).toBeVisible();
+  }
+
   /** Every slot in Crumb array is disabled, so a finished crumb can't be edited. */
   async expectArrayFrozen(count: number, context: string): Promise<void> {
     const slots = this.arrayGroup.getByRole('button');

@@ -36,7 +36,10 @@ interface StageProps {
 }
 
 /** Where a playing run is heading: the drawing's upcoming bounds and the part the step works on. */
-type Ahead = { bounds: DrawingBounds | null; focus: DrawingBounds | null };
+type Ahead = { status: 'running'; bounds: DrawingBounds | null; focus: DrawingBounds | null };
+
+/** A complete run: no step is to come, so it is fitted to what is drawn. */
+type Finished = { status: 'finished' };
 
 const idOf = (selector: string) => selector.replace(/^#/, '');
 
@@ -57,8 +60,11 @@ const Stage = ({
   const step = useSnapshot((s) => s.step);
   const targetBounds = useSnapshot((s) => s.bounds);
   const focus = useSnapshot((s) => s.focus);
-  const aheadRef = useRef<Ahead>({ bounds: targetBounds, focus });
-  aheadRef.current = { bounds: targetBounds, focus };
+  const now: Ahead | Finished = complete
+    ? { status: 'finished' }
+    : { status: 'running', bounds: targetBounds, focus };
+  const latestRef = useRef({ run: now });
+  latestRef.current = { run: now };
   const prevStep = useRef(step);
 
   const zoomFromCentre = useCallback((factor: number) => {
@@ -78,11 +84,12 @@ const Stage = ({
       type: 'reset-fit' | 'auto-fit' | 'manual-fit',
       mode: FitMode = 'always',
       transition: ViewTransition = 'smooth',
-      ahead: Ahead | null = null
+      run: Ahead | Finished | null = null
     ) => {
       const svg = svgRef.current;
       const container = containerRef.current;
       if (!svg || !container) return;
+      const ahead = run?.status === 'running' ? run : null;
       const box = unionBounds(visibleBounds(svg), ahead?.bounds ?? null);
       const { width, height } = container.getBoundingClientRect();
       dispatchCamera({
@@ -104,14 +111,14 @@ const Stage = ({
 
   useLayoutEffect(() => {
     prevStep.current = 0;
-    dispatchFit('reset-fit', 'always', 'instant', aheadRef.current);
+    dispatchFit('reset-fit', 'always', 'instant', latestRef.current.run);
   }, [layoutVersion, dispatchFit]);
 
   useEffect(() => {
     let second = 0;
     const first = requestAnimationFrame(() => {
       second = requestAnimationFrame(() =>
-        dispatchFit('auto-fit', 'always', 'instant', aheadRef.current)
+        dispatchFit('auto-fit', 'always', 'instant', latestRef.current.run)
       );
     });
     return () => {
@@ -128,7 +135,7 @@ const Stage = ({
       'auto-fit',
       complete ? 'always' : 'if-overflowing',
       jumped ? 'instant' : 'smooth',
-      complete ? null : { bounds: targetBounds, focus }
+      complete ? { status: 'finished' } : { status: 'running', bounds: targetBounds, focus }
     );
   }, [step, complete, targetBounds, focus, camera.status, dispatchFit]);
 
