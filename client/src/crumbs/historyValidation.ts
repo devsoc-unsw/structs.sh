@@ -1,4 +1,4 @@
-import { MAX_TRIES, type PlayInput, type TryScore } from './playMachine';
+import type { PlayInput, TryScore } from './playMachine';
 import type { ArrayCrumb, Crumb } from './crumb';
 import { isI32 } from './i32';
 import { isRunnable } from './operations';
@@ -35,18 +35,6 @@ export const previousIsoDate = (date: string) => {
   const day = String(time.getUTCDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 };
-
-const sameTry = (a: SavedTry, b: SavedTry) => JSON.stringify(a) === JSON.stringify(b);
-
-/** Whether two try sequences contain the exact same inputs and scores in order. */
-export const sameTries = (a: SavedTry[], b: SavedTry[]) =>
-  a.length === b.length && a.every((saved, i) => sameTry(saved, b[i]));
-
-export const extendsExisting = (existing: SavedTry[], next: SavedTry[]) =>
-  existing.length < MAX_TRIES &&
-  next.length <= MAX_TRIES &&
-  next.length > existing.length &&
-  existing.every((saved, i) => sameTry(saved, next[i]));
 
 export const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

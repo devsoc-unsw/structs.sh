@@ -7,7 +7,7 @@ import { REPLY_COOKIE } from './crumbReplies.ts';
 import type { Tried } from './crumbScores.ts';
 import { storage } from './crumbsClicks.ts';
 import { HISTORY_KEY } from './crumbsCustom.ts';
-import { QUICKSORT_DATE, QUICKSORT_GOAL, QUICKSORT_NUMBER, QUICKSORT_START, savedHistoryJson, type SavedPersistTry } from './persistChecks.ts';
+import { QUICKSORT_DATE, QUICKSORT_START, type SavedPersistTry } from './persistChecks.ts';
 
 export const PERSIST_LEDGER_KEY = 'bombadil.persist.ledger';
 export const PERSIST_SIGNAL_KEY = 'bombadil.persist.signal';
@@ -179,23 +179,13 @@ export const broadcastOtherTabResult = registerCustomAction(
       arrangement: number[];
       score: number;
     };
-    const rawHistory = savedHistoryJson([
-      {
-        date: QUICKSORT_DATE,
-        number: QUICKSORT_NUMBER,
-        template: 'quicksort-most-comparisons',
-        goal: QUICKSORT_GOAL,
-        tries: [{ arrangement, score }],
-      },
-    ]);
-    const history = JSON.parse(rawHistory) as { results: Record<string, { tries: unknown[] }> };
-    const tries = history.results[QUICKSORT_DATE]?.tries ?? [];
+    const tries = [{ input: { kind: 'arrangement', arrangement }, score }];
     const ch = new BroadcastChannel('crumbs');
     ch.postMessage({ type: 'playback', key, change: { action: 'finish' }, date: QUICKSORT_DATE });
     ch.postMessage({
       type: 'result',
       key,
-      result: { score, tries, outcome: { status: 'saved', history, tries } },
+      result: { score, tries, saved: true },
       date: QUICKSORT_DATE,
     });
     ch.close();

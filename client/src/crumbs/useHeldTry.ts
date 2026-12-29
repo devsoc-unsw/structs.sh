@@ -1,11 +1,14 @@
 import { useCallback, useRef, type RefObject } from 'react';
 import type { Crumb } from './crumb';
-import type { PersistOutcome, SavedTry } from './history';
+import type { SavedTry } from './history';
 import type { PlayInput, TryScore } from './playMachine';
 import { scoreRun, tryScoreOf } from './templates';
 
-/** A try scored and saved when Run was pressed, waiting to be shown when its run ends. */
-export type HeldTry = { score: TryScore; tries: SavedTry[]; outcome: PersistOutcome };
+/**
+ * A try scored when Run was pressed, waiting to be shown when its run ends. `tries` ends with it,
+ * and `saved` is false when they couldn't be saved.
+ */
+export type HeldTry = { score: TryScore; tries: SavedTry[]; saved: boolean };
 
 type HeldSlot = { status: 'idle' } | { status: 'pending'; runId: number; result: Promise<HeldTry> };
 
@@ -18,16 +21,16 @@ export const useHeldTry = (
   crumb: Crumb,
   /** The tries this tab shows as saved; the held try is saved after them. */
   savedTries: RefObject<SavedTry[]>,
-  onRecordTries: (tries: SavedTry[]) => Promise<PersistOutcome>
+  onRecordTries: (tries: SavedTry[]) => boolean
 ) => {
   const slot = useRef<HeldSlot>({ status: 'idle' });
 
   const hold = (runId: number, input: PlayInput): Promise<HeldTry> => {
     const before = savedTries.current;
-    const next = scoreRun(crumb, input).then(async (evaluation) => {
+    const next = scoreRun(crumb, input).then((evaluation) => {
       const score = tryScoreOf(crumb, evaluation);
       const tries = [...before, { input, score }];
-      return { score, tries, outcome: await onRecordTries(tries) };
+      return { score, tries, saved: onRecordTries(tries) };
     });
     // Reported when the run ends; until then a failed score must not count as unhandled.
     next.catch(() => {});

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { Crumb } from './crumb';
-import { loadHistory, sameTries, savedTriesForCrumb } from './history';
+import { loadHistory, savedTriesForCrumb } from './history';
 import type { PlayEvent, PlayInput, PlayState, TryScore } from './playMachine';
 import { Rig, useStageSnapshot } from './rig';
 import {
@@ -61,12 +61,10 @@ type RunSyncOptions = {
 /** What another tab's try came to, read from storage when that tab never said. */
 const resultFromStorage = async (crumb: Crumb, run: RunMessage): Promise<HeldTry> => {
   const score = tryScoreOf(crumb, await scoreRun(crumb, run.input));
-  const history = loadHistory();
-  const tries = savedTriesForCrumb(history, crumb);
-  const recorded =
-    tries.length === run.scores.length + 1 &&
-    sameTries(tries.slice(-1), [{ input: run.input, score }]);
-  return { score, tries, outcome: { status: recorded ? 'saved' : 'synced', history, tries } };
+  const tries = savedTriesForCrumb(loadHistory(), crumb);
+  return tries.length > run.scores.length
+    ? { score, tries, saved: true }
+    : { score, tries: [...tries, { input: run.input, score }], saved: false };
 };
 
 const sameScores = (a: TryScore[], b: TryScore[]) => JSON.stringify(a) === JSON.stringify(b);

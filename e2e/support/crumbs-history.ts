@@ -103,33 +103,6 @@ export class CrumbsHistoryPage {
     return { raw, parsed: JSON.parse(raw) as StoredHistory };
   }
 
-  /** Writes a single saved arrangement try directly to localStorage, simulating another tab saving first. */
-  async seedSavedTry(crumb: DatedCrumb, values: readonly number[], score: number): Promise<void> {
-    await this.page.evaluate(
-      ({ key, savedCrumb, arrangement, savedScore }) => {
-        window.localStorage.setItem(
-          key,
-          JSON.stringify({
-            version: 1,
-            results: {
-              [savedCrumb.date]: {
-                date: savedCrumb.date,
-                number: savedCrumb.number,
-                template: savedCrumb.template,
-                goal: savedCrumb.goal,
-                tries: [{ input: { kind: 'arrangement', arrangement }, score: savedScore }],
-                completed: false,
-                bestScore: savedScore,
-                goalReached: savedScore >= savedCrumb.goal,
-              },
-            },
-          }),
-        );
-      },
-      { key: HISTORY_STORAGE_KEY, savedCrumb: crumb, arrangement: [...values], savedScore: score },
-    );
-  }
-
   /**
    * Writes a whole saved history (version 1) under `localStorage[key]`, one entry per day, each try an
    * arrangement with its score. Used to check which storage key the page reads.
@@ -204,14 +177,6 @@ export class CrumbsHistoryPage {
       this.page.getByRole('alert').filter({ hasText: /couldn['’]?t save progress/i }),
       `${context}: an alert should warn that progress couldn't be saved`,
     ).toBeVisible();
-  }
-
-  /** No alert warns about failed browser storage saves. */
-  async expectNoSaveFailedAlert(context: string): Promise<void> {
-    await expect(
-      this.page.getByRole('alert').filter({ hasText: /couldn['’]?t save progress/i }),
-      `${context}: the save-failed alert should clear once progress is saved`,
-    ).toHaveCount(0);
   }
 
   /** An alert says the server can't be reached, with an enabled `Try again` button. */

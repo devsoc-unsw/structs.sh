@@ -1,7 +1,7 @@
 import { test, expect } from '../support/test';
 import { CRUMBS_12 } from '../support/crumbs-fixtures';
 import { HISTORY_STORAGE_KEY, type DatedCrumb } from '../support/crumbs-history';
-import { CrumbsPage } from '../support/crumbs-page';
+import type { CrumbsPage } from '../support/crumbs-page';
 
 const fmt = (values: readonly number[]) => `[${values.join(', ')}]`;
 const dated = (number: number, date: string): DatedCrumb => ({ ...CRUMBS_12.crumb, number, date });
@@ -189,34 +189,7 @@ test.describe('crumbs game streaks and history', () => {
     expect(await crumbsPage.values(), `${ctx}: Crumb array should show ${fmt(CRUMBS_12.start.values)}`).toEqual([...CRUMBS_12.start.values]);
   });
 
-  test('a stale tab reconciles with another tab instead of counting rejected tries', async ({ crumbsPage, crumbsTemplate, crumbsHistory }) => {
-    await crumbsHistory.serveOnly(DAY_21);
-    await crumbsPage.open();
-
-    // Another tab saves its first try before this tab presses Run. The seed writes from this same page, so no
-    // storage event reaches it: this tab is stale and still shows 3 tries left when it presses Run.
-    await crumbsHistory.seedSavedTry(DAY_21, CRUMBS_12.goal.values, CRUMBS_12.goal.count);
-    await crumbsPage.run();
-    await crumbsPage.skip('stale tab try 1, run after missing another tab’s save of goal');
-
-    const syncedCtx = 'stale tab after reconciling with another tab’s first try';
-    await crumbsPage.expectStatusNumber('Tries left', 2, `${syncedCtx}: should reflect the saved try`);
-    await crumbsTemplate.expectTryChips([`${CRUMBS_12.goal.count} ⭐`], syncedCtx);
-    await crumbsHistory.expectSyncedNotice(syncedCtx);
-
-    await swapRunSkip(crumbsPage, CRUMBS_12.goal.swap, `${syncedCtx} try 2`);
-    await swapRunSkip(crumbsPage, CRUMBS_12.highFromGoal.swap, `${syncedCtx} try 3`);
-    const endCtx = `${syncedCtx}, after finishing remaining 2 tries`;
-    const chips = [`${CRUMBS_12.goal.count} ⭐`, `${CRUMBS_12.goal.count} ⭐`, `${CRUMBS_12.highFromGoal.count} ⭐`];
-    await crumbsPage.expectStatusNumber('Tries left', 0, `${endCtx}: Tries left`);
-    await crumbsTemplate.expectTryChips(chips, endCtx);
-
-    await crumbsHistory.reload(`${endCtx} then reload`);
-    await crumbsTemplate.expectTryChips(chips, `${endCtx}, after reload: tries must survive`);
-    expect(await crumbsPage.canShare(), `${endCtx}, after reload: Share should stay enabled`).toBe(true);
-  });
-
-  test('another day saving in another tab does not erase an unsaved in-memory try after a quota error', async ({ context, crumbsPage, crumbsTemplate, crumbsHistory }) => {
+  test("a last try that can't be saved still counts on the page, with an alert and no streak", async ({ crumbsPage, crumbsTemplate, crumbsHistory }) => {
     await crumbsHistory.serveOnly(DAY_21);
     await crumbsPage.open();
     await swapRunSkip(crumbsPage, null, `${DAY_21.date} try 1`);
@@ -229,62 +202,6 @@ test.describe('crumbs game streaks and history', () => {
     await crumbsHistory.expectSaveFailedAlert(failedCtx);
     await crumbsHistory.expectStreak(null, `${failedCtx}: streak must not increase for an unsaved 3rd try`);
     await crumbsTemplate.expectTryChips(chips, failedCtx);
-
-    const secondPage = await context.newPage();
-    try {
-      await secondPage.route('**/api/crumbs', (route) =>
-        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(DAY_20) }),
-      );
-      const secondCrumbs = new CrumbsPage(secondPage);
-      await secondCrumbs.open();
-      await finishDay(secondCrumbs, `${DAY_20.date} in second tab`);
-
-      const afterCtx = `${DAY_21.date} tab after another tab finished ${DAY_20.date}`;
-      await crumbsHistory.expectStreak(1, `${afterCtx}: storage event should deliver yesterday's streak`);
-      await crumbsPage.expectStatusNumber('Tries left', 0, `${afterCtx}: in-memory finished state must stay`);
-      await crumbsTemplate.expectTryChips(chips, afterCtx);
-      expect(await crumbsPage.canShare(), `${afterCtx}: Share must stay enabled`).toBe(true);
-    } finally {
-      await secondPage.close();
-    }
-  });
-
-  test('a deferred same-day prefix sync keeps an unsaved third try and clears the alert once saved', async ({ context, crumbsPage, crumbsTemplate, crumbsHistory }) => {
-    await crumbsHistory.serveOnly(DAY_21);
-    await crumbsPage.open();
-    await swapRunSkip(crumbsPage, null, `${DAY_21.date} try 1`);
-
-    await crumbsHistory.failStorageWrites();
-    await swapRunSkip(crumbsPage, CRUMBS_12.goal.swap, `${DAY_21.date} try 2 with quota full`);
-    await crumbsHistory.expectSaveFailedAlert('after try 2 failed to save');
-
-    await crumbsPage.swap(CRUMBS_12.highFromGoal.swap[0], CRUMBS_12.highFromGoal.swap[1]);
-    await crumbsPage.run();
-
-    const secondPage = await context.newPage();
-    try {
-      await secondPage.route('**/api/crumbs', (route) =>
-        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(DAY_21) }),
-      );
-      const secondCrumbs = new CrumbsPage(secondPage);
-      await secondCrumbs.open();
-      await swapRunSkip(secondCrumbs, CRUMBS_12.goal.swap, `${DAY_21.date} second tab saves try 2 while first tab runs try 3`);
-
-      await crumbsPage.skip(`${DAY_21.date} try 3 finishing with quota full after second tab saved try 2`);
-      const chips = [`${CRUMBS_12.start.count}`, `${CRUMBS_12.goal.count} ⭐`, `${CRUMBS_12.highFromGoal.count} ⭐`];
-      const deferredCtx = `${DAY_21.date} tab after deferred prefix sync`;
-      await crumbsPage.expectStatusNumber('Tries left', 0, `${deferredCtx}: third try must not be discarded`);
-      await crumbsTemplate.expectTryChips(chips, deferredCtx);
-      await crumbsHistory.expectSaveFailedAlert(`${deferredCtx}: third try is still unsaved`);
-      expect(await crumbsPage.canShare(), `${deferredCtx}: Share must stay enabled`).toBe(true);
-
-      await swapRunSkip(secondCrumbs, CRUMBS_12.highFromGoal.swap, `${DAY_21.date} second tab saves matching try 3`);
-      const clearedCtx = `${DAY_21.date} tab after second tab persisted matching try 3`;
-      await crumbsHistory.expectNoSaveFailedAlert(clearedCtx);
-      await crumbsHistory.expectStreak(1, `${clearedCtx}: streak should reflect completed day`);
-      await crumbsTemplate.expectTryChips(chips, clearedCtx);
-    } finally {
-      await secondPage.close();
-    }
+    expect(await crumbsPage.canShare(), `${failedCtx}: Share should be enabled`).toBe(true);
   });
 });

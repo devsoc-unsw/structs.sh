@@ -2,18 +2,16 @@ import { bestScore, MAX_TRIES, reachesGoal } from './playMachine';
 import { isTemplate, type Crumb, type Template } from './crumb';
 import {
   dayNumber,
-  extendsExisting,
   isFiniteNumber,
   isIsoDate,
   isPlainObject,
   isSavedTry,
   isValidTryForCrumb,
   previousIsoDate,
-  sameTries,
   type SavedTry,
 } from './historyValidation';
 
-export { extendsExisting, isIsoDate, sameTries, type SavedTry } from './historyValidation';
+export { isIsoDate, type SavedTry } from './historyValidation';
 
 /** Bumped when the saved format changes, so older saves are dropped instead of misread. */
 export const HISTORY_VERSION = 1 as const;
@@ -39,12 +37,6 @@ export type CrumbHistory = {
 };
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
-
-/** Outcome of trying to persist a crumb's tries into storage. */
-export type PersistOutcome =
-  | { status: 'saved'; history: CrumbHistory; tries: SavedTry[] }
-  | { status: 'synced'; history: CrumbHistory; tries: SavedTry[] }
-  | { status: 'failed'; history: CrumbHistory; tries: SavedTry[] };
 
 const emptyHistory = (): CrumbHistory => ({ version: HISTORY_VERSION, results: {} });
 
@@ -184,44 +176,17 @@ export function recordCrumbTries(
   };
 }
 
-/** Merges `tries` for `crumb` into the latest stored history without losing other days or overwriting divergent same-day progress. */
-const persistCrumbTriesWithStatus = (
+/**
+ * Saves `tries` as the crumb's day in the latest stored history, keeping the other days. False
+ * when they couldn't be saved. If two tabs save different tries for a day, the last one wins.
+ */
+export const persistCrumbTries = (
   crumb: Crumb,
   tries: SavedTry[],
   storage?: StorageLike | null
-): PersistOutcome => {
-  const latest = loadHistory(storage);
-  if (!isIsoDate(crumb.date)) return { status: 'saved', history: latest, tries };
-  const existingTries = savedTriesForCrumb(latest, crumb);
-  if (existingTries.length > 0 && !extendsExisting(existingTries, tries)) {
-    return {
-      status: sameTries(existingTries, tries) ? 'saved' : 'synced',
-      history: latest,
-      tries: existingTries,
-    };
-  }
-  const next = recordCrumbTries(latest, crumb, tries);
-  if (!saveHistory(next, storage)) {
-    return { status: 'failed', history: latest, tries: existingTries };
-  }
-  return { status: 'saved', history: next, tries: next.results[crumb.date]?.tries ?? tries };
-};
-
-/** Serializes cross-tab history writes with Web Locks when available and reports whether the write saved, reconciled, or failed. */
-export async function persistCrumbTriesLocked(
-  crumb: Crumb,
-  tries: SavedTry[],
-  storage?: StorageLike | null
-): Promise<PersistOutcome> {
-  const run = () => persistCrumbTriesWithStatus(crumb, tries, storage);
-  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-  if (!locks?.request) return run();
-  try {
-    return await locks.request(HISTORY_STORAGE_KEY, run);
-  } catch {
-    return run();
-  }
-}
+): boolean =>
+  !isIsoDate(crumb.date) ||
+  saveHistory(recordCrumbTries(loadHistory(storage), crumb, tries), storage);
 
 const completedDays = (history: CrumbHistory) =>
   new Set(

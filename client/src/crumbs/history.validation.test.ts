@@ -4,12 +4,11 @@ import {
   HISTORY_VERSION,
   currentStreak,
   loadHistory,
-  persistCrumbTriesLocked,
+  persistCrumbTries,
   recordCrumbTries,
   savedTriesForCrumb,
   streakForCrumb,
   type CrumbHistory,
-  type SavedTry,
   type StorageLike,
 } from './history';
 import type { PlayInput, TryScore } from './playMachine';
@@ -59,7 +58,7 @@ const memoryStorage = () => {
   return { items, storage };
 };
 
-describe('corrupt history, restored-input validation, and cross-tab merging', () => {
+describe('corrupt history, restored-input validation, and saving', () => {
   it('derives completed from validated tries and drops entries over MAX_TRIES', () => {
     const { storage } = memoryStorage();
     storage.setItem(
@@ -156,44 +155,25 @@ describe('corrupt history, restored-input validation, and cross-tab merging', ()
     ).toHaveLength(1);
   });
 
-  it('merges into fresh storage without erasing another tab or regressing same-day tries', async () => {
+  it('saves a day without erasing another day saved since', () => {
     const { storage } = memoryStorage();
-    const persist = async (crumb: Crumb, tries: SavedTry[]) =>
-      (await persistCrumbTriesLocked(crumb, tries, storage)).history;
-    const scores = (tries: SavedTry[] | undefined) => JSON.stringify(tries?.map((t) => t.score));
     const day22 = { ...QUICK_12, number: 13, date: '2026-12-22' };
-    await persist(day22, [tryOf(30), tryOf(34), tryOf(31)]);
-    const afterStaleTab = await persist(QUICK_12, [tryOf(30)]);
+    const saves = [
+      persistCrumbTries(day22, [tryOf(30), tryOf(34), tryOf(31)], storage),
+      persistCrumbTries(QUICK_12, [tryOf(30)], storage),
+      persistCrumbTries(QUICK_12, [tryOf(30), tryOf(34)], storage),
+    ];
+    const { results } = loadHistory(storage);
+    const scores = Object.fromEntries(
+      Object.entries(results).map(([date, { tries }]) => [date, tries.map(({ score }) => score)])
+    );
     expect(
-      afterStaleTab.results['2026-12-22']?.completed,
-      `persist 2026-12-22 (3 tries), then 2026-12-21 (1 try): 2026-12-22 saved by another tab must stay completed, got ${JSON.stringify(afterStaleTab.results['2026-12-22'])}`
-    ).toBe(true);
-    const afterRegress = await persist(day22, [tryOf(30)]);
-    expect(
-      afterRegress.results['2026-12-22']?.tries.length,
-      `persist 2026-12-22 again with 1 try after 3 were saved: the stale tab must not overwrite them, got scores ${scores(afterRegress.results['2026-12-22']?.tries)}`
-    ).toBe(3);
-
-    const day23 = { ...QUICK_12, number: 14, date: '2026-12-23' };
-    const tabATry = tryOf(34, arrangement([8, 1, 5, 3, 2, 7, 4, 6]));
-    const tabBTry = tryOf(30, arrangement([8, 1, 6, 3, 2, 7, 4, 5]));
-    await persist(day23, [tabATry]);
-    const afterEqualStale = await persist(day23, [tabBTry]);
-    expect(
-      afterEqualStale.results['2026-12-23']?.tries,
-      `persist 2026-12-23 [tab A's try 34], then [tab B's try 30]: an equal-length divergent write must not erase tab A's try`
-    ).toEqual([tabATry]);
-    const afterDivergentLonger = await persist(day23, [tabBTry, tryOf(31)]);
-    expect(
-      afterDivergentLonger.results['2026-12-23']?.tries,
-      `persist 2026-12-23 [tab B's try 30, 31] over [tab A's try 34]: a longer divergent write must not erase tab A's try`
-    ).toEqual([tabATry]);
-
-    const afterOverCap = await persist(day22, [tryOf(30), tryOf(34), tryOf(31), tryOf(36)]);
-    expect(
-      afterOverCap.results['2026-12-22']?.tries,
-      `persist 2026-12-22 with 4 tries over a completed 3-try day: must keep the 3 saved tries, got scores ${scores(afterOverCap.results['2026-12-22']?.tries)}`
-    ).toHaveLength(3);
+      { saves, scores },
+      'persistCrumbTries(2026-12-22, 3 tries), then 2026-12-21 with 1 try and with 2: each should be saved, keeping the other day'
+    ).toEqual({
+      saves: [true, true, true],
+      scores: { '2026-12-21': [30, 34], '2026-12-22': [30, 34, 31] },
+    });
   });
 
   it('excludes today from streakForCrumb when saved tries fail validation for today', () => {
@@ -229,118 +209,24 @@ describe('corrupt history, restored-input validation, and cross-tab merging', ()
     ).toBe(0);
   });
 
-  it('reports failed write without claiming completion or incrementing streak when setItem throws', async () => {
+  it('says a try was not saved, and keeps the saved ones, when setItem throws', () => {
     const { items, storage } = memoryStorage();
-    await persistCrumbTriesLocked(QUICK_12, [tryOf(30), tryOf(34)], storage);
-
-    const quotaStorage: StorageLike = {
+    persistCrumbTries(QUICK_12, [tryOf(30), tryOf(34)], storage);
+    const fullStorage: StorageLike = {
       getItem: (key) => items.get(key) ?? null,
       setItem: () => {
         throw new Error('QuotaExceededError');
       },
     };
-    const outcome = await persistCrumbTriesLocked(
-      QUICK_12,
-      [tryOf(30), tryOf(34), tryOf(31)],
-      quotaStorage
-    );
     const call =
-      'persistCrumbTriesLocked(QUICK_12, 3 tries, storage whose setItem throws) after 2 tries were saved';
+      'persistCrumbTries(QUICK_12, 3 tries, storage whose setItem throws) after 2 tries were saved';
     expect(
-      outcome.status,
-      `${call}: expected status 'failed', got ${JSON.stringify(outcome.status)}`
-    ).toBe('failed');
-    expect(
-      outcome.tries,
-      `${call}: must report only the 2 tries already saved, got scores ${JSON.stringify(outcome.tries.map((t) => t.score))}`
-    ).toHaveLength(2);
-    expect(
-      outcome.history.results['2026-12-21']?.completed,
-      `${call}: the 3rd try was not saved, so the returned history must not mark 2026-12-21 completed`
+      persistCrumbTries(QUICK_12, [tryOf(30), tryOf(34), tryOf(31)], fullStorage),
+      `${call}: should return false`
     ).toBe(false);
     expect(
-      streakForCrumb(outcome.history, QUICK_12),
-      `${call}: the 3rd try was not saved, so the streak must stay 0`
-    ).toBe(0);
-  });
-
-  it('waits for navigator.locks before writing, and both days share one lock so neither is lost', async () => {
-    const { items, storage } = memoryStorage();
-    const originalLocks = navigator.locks;
-    // A stand-in for Web Locks that holds every callback until the test grants it.
-    const requests: { name: string; grant: () => Promise<unknown> }[] = [];
-    Object.defineProperty(navigator, 'locks', {
-      configurable: true,
-      value: {
-        request: <T>(name: string, callback: () => T | Promise<T>): Promise<T> =>
-          new Promise<T>((resolve, reject) => {
-            requests.push({
-              name,
-              grant: async () => {
-                try {
-                  resolve(await callback());
-                } catch (error) {
-                  reject(error);
-                }
-              },
-            });
-          }),
-      },
-    });
-    try {
-      const day22 = { ...QUICK_12, number: 13, date: '2026-12-22' };
-      const call =
-        'persistCrumbTriesLocked(2026-12-21, 3 tries) and persistCrumbTriesLocked(2026-12-22, 3 tries) started together';
-      const firstWrite = persistCrumbTriesLocked(
-        QUICK_12,
-        [tryOf(30), tryOf(34), tryOf(31)],
-        storage
-      );
-      const secondWrite = persistCrumbTriesLocked(
-        day22,
-        [tryOf(30), tryOf(34), tryOf(36)],
-        storage
-      );
-      await Promise.resolve();
-
-      expect(
-        [...items.keys()],
-        `${call}: before any lock is granted, neither write may reach storage (it must wait for navigator.locks.request), but storage already has keys ${JSON.stringify([...items.keys()])}`
-      ).toEqual([]);
-      const names = requests.map(({ name }) => name);
-      expect(
-        names.length,
-        `${call}: each write should request a lock from navigator.locks, got requests for ${JSON.stringify(names)}`
-      ).toBe(2);
-      expect(
-        names[1],
-        `${call}: both writes must request the same lock so they run one after the other, got ${JSON.stringify(names)}`
-      ).toBe(names[0]);
-
-      await requests[0]?.grant();
-      await requests[1]?.grant();
-      const [first, second] = await Promise.all([firstWrite, secondWrite]);
-      expect(
-        first.status,
-        `${call}, locks granted in order: the 2026-12-21 write should report 'saved', got ${JSON.stringify(first.status)}`
-      ).toBe('saved');
-      expect(
-        second.status,
-        `${call}, locks granted in order: the 2026-12-22 write should report 'saved', got ${JSON.stringify(second.status)}`
-      ).toBe('saved');
-      const final = loadHistory(storage);
-      const days = Object.keys(final.results).sort();
-      expect(
-        days,
-        `${call}, locks granted in order: loadHistory afterwards should hold both days, got ${JSON.stringify(days)}`
-      ).toEqual(['2026-12-21', '2026-12-22']);
-      const streak = currentStreak(final, '2026-12-22');
-      expect(
-        streak,
-        `${call}, locks granted in order: both days are finished, so currentStreak on 2026-12-22 should be 2, got ${streak}`
-      ).toBe(2);
-    } finally {
-      Object.defineProperty(navigator, 'locks', { configurable: true, value: originalLocks });
-    }
+      savedTriesForCrumb(loadHistory(storage), QUICK_12).map(({ score }) => score),
+      `${call}: the 2 tries saved before should still be there`
+    ).toEqual([30, 34]);
   });
 });

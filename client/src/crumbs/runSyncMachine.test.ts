@@ -22,11 +22,7 @@ const input = { kind: 'arrangement' as const, arrangement: [1, 2, 3] };
 const heldTry: HeldTry = {
   score: 12,
   tries: [{ input, score: 12 }],
-  outcome: {
-    status: 'saved',
-    history: { version: 1, results: {} },
-    tries: [{ input, score: 12 }],
-  },
+  saved: true,
 };
 
 describe('SyncState transitions', () => {
@@ -70,14 +66,7 @@ describe('SyncState transitions', () => {
       'resolved followed run exposes its HeldTry result'
     ).toBe(heldTry);
 
-    const authoritativeHostResult: HeldTry = {
-      ...heldTry,
-      outcome: {
-        status: 'saved',
-        history: { version: 1, results: {} },
-        tries: [{ input, score: 12 }],
-      },
-    };
+    const authoritativeHostResult: HeldTry = { ...heldTry };
     const refreshedByHost = transitionOnFollowResult(
       resolvedByFallback,
       'run-2',

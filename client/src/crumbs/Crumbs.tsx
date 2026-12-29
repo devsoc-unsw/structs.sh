@@ -1,5 +1,5 @@
 import '@fontsource-variable/fredoka';
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import logo from '@/assets/img/structs.png';
 import hero from '@/landing/HeroSection.module.css';
@@ -17,34 +17,29 @@ import {
   HISTORY_STORAGE_KEY,
   isIsoDate,
   loadHistory,
-  type PersistOutcome,
-  persistCrumbTriesLocked,
+  persistCrumbTries,
   SavedTry,
   savedTriesForCrumb,
   streakForCrumb,
 } from './history';
-import { historyReducer, initHistoryState } from './historyState';
 import type { ArrayCrumb, Crumb, IndexDriftCrumb } from './crumb';
 import type { PlayInput } from './playMachine';
 import { stagePlanFor } from './templates';
 import { useCrumb } from './useCrumb';
-import type { ExternalSync } from './useSavedTries';
 import styles from './Crumbs.module.css';
 
 /** What `Play` needs to resume today's tries and save new ones. */
 type Progress = {
-  initialTries: SavedTry[];
-  externalSync: ExternalSync;
-  onAcknowledgeSync: () => void;
+  storedTries: SavedTry[];
   streak?: number;
   /** Saves tries at Run; the page (streak badge, tries) catches up when `onTriesShown` runs at run end. */
-  onRecordTries: (tries: SavedTry[]) => Promise<PersistOutcome>;
+  onRecordTries: (tries: SavedTry[]) => boolean;
   onTriesShown: () => void;
 };
 
 type ViewProps<P> = { crumb: P; theme: Theme; progress: Progress };
 
-const lastInput = (progress: Progress) => progress.initialTries.at(-1)?.input;
+const lastInput = (progress: Progress) => progress.storedTries.at(-1)?.input;
 
 /** A copy of `input`'s arrangement when it fills `crumb`'s slots, or undefined. */
 const fittingArrangement = (crumb: ArrayCrumb, input: PlayInput | undefined) =>
@@ -132,47 +127,21 @@ const IndexDriftView = ({ crumb, theme, progress }: ViewProps<IndexDriftCrumb>) 
 };
 
 const CrumbView = ({ crumb, theme }: { crumb: Crumb; theme: Theme }) => {
-  const [historyState, dispatchHistory] = useReducer(historyReducer, crumb, initHistoryState);
+  const [history, setHistory] = useState(() => loadHistory());
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === HISTORY_STORAGE_KEY) {
-        const nextHistory = loadHistory();
-        dispatchHistory({
-          type: 'storage-changed',
-          history: nextHistory,
-          tries: savedTriesForCrumb(nextHistory, crumb),
-        });
-      }
+      if (event.key === null || event.key === HISTORY_STORAGE_KEY) setHistory(loadHistory());
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, [crumb]);
+  }, []);
 
-  const acknowledgeSync = useCallback(() => dispatchHistory({ type: 'ack-external-sync' }), []);
-  const dated = isIsoDate(crumb.date);
-  const initialTries = savedTriesForCrumb(historyState.history, crumb);
-  const streak = dated ? streakForCrumb(historyState.history, crumb) : undefined;
+  const streak = isIsoDate(crumb.date) ? streakForCrumb(history, crumb) : undefined;
   const progress: Progress = {
-    initialTries,
-    externalSync: historyState.externalSync,
-    onAcknowledgeSync: acknowledgeSync,
+    storedTries: savedTriesForCrumb(history, crumb),
     streak,
-    onRecordTries: async (tries) => {
-      const outcome = await persistCrumbTriesLocked(crumb, tries);
-      dispatchHistory({
-        type: 'recorded',
-        tries: savedTriesForCrumb(outcome.history, crumb),
-      });
-      return outcome;
-    },
-    onTriesShown: () => {
-      const nextHistory = loadHistory();
-      dispatchHistory({
-        type: 'shown',
-        history: nextHistory,
-        tries: savedTriesForCrumb(nextHistory, crumb),
-      });
-    },
+    onRecordTries: (tries) => persistCrumbTries(crumb, tries),
+    onTriesShown: () => setHistory(loadHistory()),
   };
 
   return (

@@ -1,25 +1,16 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { Crumb } from './crumb';
-import { extendsExisting, sameTries, type PersistOutcome, type SavedTry } from './history';
+import type { SavedTry } from './history';
 import { MAX_TRIES, PlayEvent, PlayInput, PlayState } from './playMachine';
 import { valuesForInput } from './templates';
 import { HeldTry, useHeldTry } from './useHeldTry';
 
-/** External history detected from another tab waiting to be applied once no run is active. */
-export type ExternalSync = { status: 'idle' } | { status: 'pending'; tries: SavedTry[] };
-
-type SaveStatus = 'ok' | 'failed';
-
 /** What the page gives `Play` to resume, save, and sync today's tries. */
 export type SavedTriesProps = {
-  /** Tries saved from an earlier visit today, resumed on load. */
-  initialTries: SavedTry[];
-  /** Tries updated from storage outside this tab, applied once the run is idle. */
-  externalSync: ExternalSync;
-  /** Marks a pending `externalSync` as handled. */
-  onAcknowledgeSync: () => void;
-  /** Saves every try so far under a cross-tab lock and reports the persistence outcome. */
-  onRecordTries: (tries: SavedTry[]) => Promise<PersistOutcome>;
+  /** Today's saved tries: resumed on load, and shown once another tab has saved more of them. */
+  storedTries: SavedTry[];
+  /** Saves every try so far; false when they couldn't be saved. */
+  onRecordTries: (tries: SavedTry[]) => boolean;
   /** Called when a try saved at Run is shown at its run's end, so the page catches up. */
   onTriesShown: () => void;
   /** Restores the editor input when another tab's completion freezes this crumb. */
@@ -44,19 +35,19 @@ export const useSavedTries = ({
   play,
   dispatch,
   draw,
-  initialTries,
-  externalSync,
-  onAcknowledgeSync,
+  storedTries,
   onRecordTries,
   onTriesShown,
   onRestoreInput,
 }: SavedTriesOptions) => {
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>('ok');
-  const savedTries = useRef(initialTries);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const savedTries = useRef(storedTries);
+  const busy = play.stage === 'running' || play.stage === 'scoring';
 
-  const applySynced = useEffectEvent((tries: SavedTry[]) => {
+  const showStored = useEffectEvent((tries: SavedTry[]) => {
+    if (tries.length <= savedTries.current.length) return;
     savedTries.current = tries;
-    setSaveStatus('ok');
+    setSaveFailed(false);
     if (tries.length >= MAX_TRIES) {
       const finalInput = tries.at(-1)?.input;
       if (finalInput) {
@@ -68,30 +59,16 @@ export const useSavedTries = ({
   });
 
   const { hold, follow, held, releaseHeld } = useHeldTry(crumb, savedTries, onRecordTries);
-  const showHeld = useEffectEvent(({ score, tries, outcome }: HeldTry) => {
-    if (outcome.status === 'synced') {
-      applySynced(outcome.tries);
-    } else {
-      setSaveStatus(outcome.status === 'failed' ? 'failed' : 'ok');
-      savedTries.current = outcome.status === 'saved' ? outcome.tries : tries;
-      dispatch({ type: 'scored', score });
-    }
+  const showHeld = useEffectEvent(({ score, tries, saved }: HeldTry) => {
+    setSaveFailed(!saved);
+    savedTries.current = tries;
+    dispatch({ type: 'scored', score });
     onTriesShown();
   });
 
   useEffect(() => {
-    if (externalSync.status !== 'pending') return;
-    if (play.stage === 'running' || play.stage === 'scoring') return;
-    onAcknowledgeSync();
-    if (sameTries(externalSync.tries, savedTries.current)) {
-      setSaveStatus('ok');
-      return;
-    }
-    if (externalSync.tries.length > 0 && extendsExisting(externalSync.tries, savedTries.current)) {
-      return;
-    }
-    applySynced(externalSync.tries);
-  }, [externalSync, play.stage, onAcknowledgeSync]);
+    if (!busy) showStored(storedTries);
+  }, [storedTries, busy]);
 
   useEffect(() => {
     if (play.stage !== 'scoring') return undefined;
@@ -114,5 +91,5 @@ export const useSavedTries = ({
     };
   }, [play, held, releaseHeld, dispatch]);
 
-  return { saveFailed: saveStatus === 'failed', hold, follow };
+  return { saveFailed, hold, follow };
 };
