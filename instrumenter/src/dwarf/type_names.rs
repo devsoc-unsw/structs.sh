@@ -13,7 +13,10 @@ impl UnitReader<'_, '_> {
         match ty.map(|ty| &self.types[ty]) {
             Some(Type::Pointer { to, .. }) => self.format_pointer_declarator(*to, inner),
             Some(Type::Array { of, count, .. }) => {
-                self.format_declarator(Some(*of), &format!("{inner}[{count}]"))
+                self.format_declarator(Some(*of), &format!("{inner}[{}]", count.unwrap_or(0)))
+            }
+            Some(Type::VariableLengthArray { of, length, .. }) => {
+                self.format_declarator(Some(*of), &format!("{inner}[{}]", length.variable))
             }
             Some(Type::Function {
                 returns,
@@ -73,7 +76,10 @@ impl UnitReader<'_, '_> {
             format!("* {qualifiers} {inner}")
         };
         let target = to.map(|to| &self.types[to]);
-        if matches!(target, Some(Type::Array { .. } | Type::Function { .. })) {
+        if matches!(
+            target,
+            Some(Type::Array { .. } | Type::VariableLengthArray { .. } | Type::Function { .. })
+        ) {
             self.format_declarator(to, &format!("({star})"))
         } else {
             self.format_declarator(to, &star)

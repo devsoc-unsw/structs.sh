@@ -1,7 +1,13 @@
 use gimli::{AttributeValue, UnitOffset};
 
-use super::types::Type;
-use super::{Entry, UnitReader};
+use super::types::{Length, Type};
+use super::{Entry, Location, UnitReader};
+
+enum Count {
+    Fixed(u64),
+    Variable(Length),
+    Unknown,
+}
 
 impl UnitReader<'_, '_> {
     /// The type an entry's `DW_AT_type` names, or None for `void`.
@@ -122,18 +128,20 @@ impl UnitReader<'_, '_> {
             };
             return Ok(self.record_type(offset, void_array));
         };
-        let counts = self.subrange_counts(offset)?;
-        // int a[2][3] is an array of 2 arrays of 3 ints.
-        let mut inner = element;
-        for &count in counts.iter().skip(1).rev() {
-            inner = self.push_array_dimension(inner, count);
+        let mut counts = self.subrange_counts(offset)?;
+        if counts.is_empty() {
+            counts.push(Count::Unknown);
         }
-        let index = self.push_array_dimension(inner, counts.first().copied().unwrap_or(0));
+        // int a[2][3] is an array of 2 arrays of 3 ints.
+        let mut index = element;
+        for count in counts.into_iter().rev() {
+            index = self.push_array_dimension(index, count);
+        }
         self.types_by_offset.insert(offset, index);
         Ok(index)
     }
 
-    fn subrange_counts(&self, offset: UnitOffset) -> gimli::Result<Vec<u64>> {
+    fn subrange_counts(&self, offset: UnitOffset) -> gimli::Result<Vec<Count>> {
         let mut counts = Vec::new();
         let mut tree = self.unit.entries_tree(Some(offset))?;
         let root = tree.root()?;
@@ -141,21 +149,58 @@ impl UnitReader<'_, '_> {
         while let Some(child) = children.next()? {
             let range = child.entry();
             if range.tag() == gimli::DW_TAG_subrange_type {
-                let count = match Self::number(range, gimli::DW_AT_count)? {
-                    Some(count) => count,
-                    None => {
-                        Self::number(range, gimli::DW_AT_upper_bound)?.map_or(0, |bound| bound + 1)
-                    }
-                };
-                counts.push(count);
+                counts.push(self.subrange_count(range)?);
             }
         }
         Ok(counts)
     }
 
-    fn push_array_dimension(&mut self, of: usize, count: u64) -> usize {
-        let name = self.format_declarator(Some(of), &format!("[{count}]"));
-        self.types.push(Type::Array { name, of, count });
+    fn subrange_count(&self, range: &Entry) -> gimli::Result<Count> {
+        if let Some(AttributeValue::UnitRef(variable)) = range.attr_value(gimli::DW_AT_count)?
+            && let Some(length) = self.length(variable)?
+        {
+            return Ok(Count::Variable(length));
+        }
+        if let Some(count) = Self::number(range, gimli::DW_AT_count)? {
+            return Ok(Count::Fixed(count));
+        }
+        let bound = Self::number(range, gimli::DW_AT_upper_bound)?;
+        Ok(bound.map_or(Count::Unknown, |bound| Count::Fixed(bound + 1)))
+    }
+
+    fn length(&self, declaration: UnitOffset) -> gimli::Result<Option<Length>> {
+        let entry = self.unit.entry(declaration)?;
+        let name = self.string(&entry, gimli::DW_AT_name)?;
+        Ok(match (name, self.locations(&entry)?.as_slice()) {
+            (Some(variable), &[(None, Location::Frame(offset))]) => Some(Length {
+                variable,
+                declaration,
+                offset,
+            }),
+            _ => None,
+        })
+    }
+
+    fn push_array_dimension(&mut self, of: usize, count: Count) -> usize {
+        let name = |length: &str| self.format_declarator(Some(of), &format!("[{length}]"));
+        let ty = match count {
+            Count::Fixed(count) => Type::Array {
+                name: name(&count.to_string()),
+                of,
+                count: Some(count),
+            },
+            Count::Unknown => Type::Array {
+                name: name("0"),
+                of,
+                count: None,
+            },
+            Count::Variable(length) => Type::VariableLengthArray {
+                name: name(&length.variable),
+                of,
+                length,
+            },
+        };
+        self.types.push(ty);
         self.types.len() - 1
     }
 

@@ -16,11 +16,8 @@ import { runWasi } from './run';
 // RANDOM_PROGRAMS=5000 tries that many new programs, instead of the same ones each time.
 //
 // The debugger gets these wrong so far, so they aren't checked:
-// - It doesn't list a variable-length array. Once it does, this fails: then declare it in
-//   statementSource.ts, so that the programs print it.
-// - It doesn't list static locals, or a struct passed by value that the function never uses, which
-//   the programs don't have.
-// - It lists clang's own variable for a variable-length array's size.
+// - It doesn't list static locals, or a struct passed by value or variable-length array that the
+//   function never uses, which the programs don't have.
 // - It rounds whole numbers past 2 ** 53, so they're compared once rounded.
 
 // About 30 s in CI, and finding the smallest failure takes longer.
@@ -68,14 +65,9 @@ const shownBy = async (
   });
 };
 
-/** Clang's own variable for the size of a variable-length array, which the debugger lists. */
-const isFromClang = (name: string) => name.startsWith('__vla_expr');
-
 const withoutGarbage = ({ variables, ...seen }: Seen, looks: Look[]): Seen => {
   const garbage = looks[seen.look].notYetDeclared();
-  const kept = Object.entries(variables).filter(
-    ([name]) => !garbage.has(name) && !isFromClang(name)
-  );
+  const kept = Object.entries(variables).filter(([name]) => !garbage.has(name));
   return { ...seen, variables: Object.fromEntries(kept) };
 };
 

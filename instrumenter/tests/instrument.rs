@@ -9,7 +9,7 @@ use wasmparser::{Parser, Payload, Validator};
 
 /// Programs from e2e/programs, and the C files in fixtures/, compiled as the
 /// browser compiles them (see fixtures/README.md).
-const FIXTURES: [(&str, &[u8]); 5] = [
+const FIXTURES: [(&str, &[u8]); 6] = [
     ("hello", include_bytes!("fixtures/hello.wasm")),
     ("functions", include_bytes!("fixtures/functions.wasm")),
     ("linked_list", include_bytes!("fixtures/linked_list.wasm")),
@@ -18,6 +18,10 @@ const FIXTURES: [(&str, &[u8]); 5] = [
         include_bytes!("fixtures/unused_function.wasm"),
     ),
     ("by_value", include_bytes!("fixtures/by_value.wasm")),
+    (
+        "variable_length",
+        include_bytes!("fixtures/variable_length.wasm"),
+    ),
 ];
 
 /// Calls the instrumenter adds, which every instrumented program imports.
@@ -204,6 +208,43 @@ fn a_struct_that_is_returned_lives_in_the_frame() {
         statement.is_some_and(|statement| statement.contains(r#""name":"made""#)
             && statement.matches(r#""offset":"#).count() == 2),
         "by_value.wasm structs.debug: the statement on line 12, in make, should list value and made, each at an offset from the frame; got {statement:?} in {debug}"
+    );
+}
+
+#[test]
+fn a_variable_length_array_is_listed_once_it_is_set_aside() {
+    // fixtures/variable_length.c: line 3 sets aside squares[count], whose
+    // address is then in a wasm local.
+    let debug = debug_section(FIXTURES[5].1);
+    let lists_squares = |line| {
+        let statement = statement_on_line(&debug, line)
+            .unwrap_or_else(|| panic!("no statement on line {line} in {debug}"));
+        let variable = statement.split(r#"{"name":"squares","#).nth(1)?;
+        Some(variable.split('}').next()?.contains(r#""local":"#))
+    };
+
+    assert_eq!(
+        [2, 3, 4, 5, 6].map(lists_squares),
+        [None, None, Some(true), Some(true), Some(true)],
+        "variable_length.wasm structs.debug: only the statements after line 3 should list squares, with the wasm \"local\" its address is in; got {debug}"
+    );
+}
+
+#[test]
+fn a_variable_length_array_says_where_its_length_is_stored() {
+    // fixtures/variable_length.c: clang keeps the length of squares in a
+    // variable of its own, __vla_expr0.
+    let debug = debug_section(FIXTURES[5].1);
+
+    assert!(
+        debug.contains(
+            r#"{"kind":"variable-length array","name":"int [__vla_expr0]","of":0,"length":{"variable":"__vla_expr0","offset":"#
+        ),
+        "variable_length.wasm structs.debug: should have a variable-length array of type 0, int, with the frame offset of its length; got {debug}"
+    );
+    assert!(
+        !debug.contains(r#"{"name":"__vla_expr0""#),
+        "variable_length.wasm structs.debug: no statement should list __vla_expr0, which isn't in the program; got {debug}"
     );
 }
 

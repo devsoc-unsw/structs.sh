@@ -92,8 +92,12 @@ export const createWriter = (functionName: string, looks: Look[] | null) => {
       ];
       const known = {
         stack: () => declare(scope, name, arrayLocal('long long', size, name)),
-        // The debugger doesn't list a variable-length array yet, so it isn't declared here.
-        'variable-length': () => declare(scope, count, numberLocal('int', count)),
+        'variable-length': () =>
+          declare(
+            declare(scope, count, numberLocal('int', count)),
+            name,
+            arrayLocal('long long', size, name)
+          ),
         heap: () =>
           declare(
             declare(scope, name, pointerLocal('int', name)),

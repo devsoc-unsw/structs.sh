@@ -45,7 +45,8 @@ pub(crate) struct Variable {
 pub(crate) enum Location {
     /// At this offset from the function's frame base.
     Frame(i64),
-    /// At the address in this wasm local, as a struct passed by value is.
+    /// At the address in this wasm local, as a struct passed by value or a
+    /// variable-length array is.
     Local(u32),
 }
 
@@ -108,7 +109,7 @@ fn read(dwarf: &Dwarf, code_start: u32) -> gimli::Result<DebugInfo> {
             let variables = functions
                 .iter()
                 .find(|(function, _)| function.ranges.iter().any(|r| r.contains(&offset)))
-                .map(|(_, scopes)| scopes::visible(scopes, address))
+                .map(|(_, scopes)| scopes::visible(reader.types, scopes, address))
                 .unwrap_or_default();
             info.statement_at_offset
                 .insert(offset, info.statements.len());

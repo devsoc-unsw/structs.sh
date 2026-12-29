@@ -21,9 +21,21 @@ export type DebugType =
   | { kind: 'other'; name: string; size: number };
 
 /**
+ * An array whose length each call works out as it runs, and keeps at `offset`
+ * from its frame base. clang calls that `variable`, as the array's name does:
+ * `int [__vla_expr0]`.
+ */
+export type VariableLengthArray = {
+  kind: 'variable-length array';
+  name: string;
+  of: number;
+  length: { variable: string; offset: number };
+};
+
+/**
  * A variable, and where it lives: at an offset from the call's frame base, or
  * at the address in wasm local `local` as the statement starts, as a struct
- * passed by value does.
+ * passed by value or a variable-length array does.
  */
 export type DebugVariable = { name: string; type: number } & (
   | { offset: number }
@@ -39,7 +51,7 @@ export type DebugSection = {
     /** Innermost scope first. */
     variables: DebugVariable[];
   }[];
-  types: DebugType[];
+  types: (DebugType | VariableLengthArray)[];
 };
 
 export type TypeDeclaration = {
@@ -74,7 +86,7 @@ export const unqualifiedType = (types: DebugType[], index: number): DebugType =>
   return type.kind === 'qualified' && type.to !== null ? unqualifiedType(types, type.to) : type;
 };
 
-const structOf = (types: DebugType[], index: number | null): DebugType | null => {
+const structOf = (types: DebugSection['types'], index: number | null) => {
   const type = index === null ? null : types[index];
   if (type?.kind === 'typedef' || type?.kind === 'qualified') return structOf(types, type.to);
   return type?.kind === 'struct' ? type : null;
@@ -105,7 +117,7 @@ export const structDeclarations = (debug: DebugSection): TypeDeclaration[] => {
     }
     if (type.kind === 'pointer' || type.kind === 'typedef' || type.kind === 'qualified') {
       visit(type.to);
-    } else if (type.kind === 'array') {
+    } else if (type.kind === 'array' || type.kind === 'variable-length array') {
       visit(type.of);
     } else if (type.kind === 'struct') {
       type.fields.forEach((field) => visit(field.type));

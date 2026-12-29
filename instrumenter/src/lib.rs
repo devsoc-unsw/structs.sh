@@ -10,7 +10,7 @@
 //!   most of its variables can be found.
 //! - `structs.local(index, value)` just before a `structs.line`, for each wasm
 //!   local that holds the address of one of the statement's variables, such as
-//!   a struct passed by value.
+//!   a struct passed by value or a variable-length array.
 //! - `structs.exit()` when the function returns.
 //!
 //! Before each of those functions sets up its stack frame, it fills the frame
@@ -29,7 +29,9 @@
 //!
 //! A `structs.debug` custom section, a JSON object, describes them: the
 //! functions' C names (indexed by `enter`), each statement's line and the
-//! variables in scope there (indexed by `line`), and the variables' types.
+//! variables in scope there (indexed by `line`), and the variables' types. A
+//! variable-length array's type says where its length is, as each call has its
+//! own.
 //!
 //! The program's own functions are the ones the line table covers. The C library
 //! has no debug info, so it gets no calls and stepping goes over it.

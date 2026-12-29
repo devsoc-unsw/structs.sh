@@ -5,7 +5,8 @@ import { createRememberedStructs } from './rememberedStructs';
 import { runWasi, WAITING_FOR_INPUT } from './run';
 import { readDebugSection, structDeclarations, TypeDeclaration } from './debugSection';
 import { HeapEntry, readHeap } from './heap';
-import { CallFrame, readVariables, Variable } from './variables';
+import { createTypeTable } from './typeTable';
+import { LocatedVariable, locateVariables, readVariables, Variable } from './variables';
 
 export type { HeapEntry } from './heap';
 export type { TypeDeclaration } from './debugSection';
@@ -63,6 +64,15 @@ export type Recording = {
   types: TypeDeclaration[];
 };
 
+/** Computes a value when it's first asked for, and then keeps it. */
+const once = <T>(compute: () => T) => {
+  let kept: { value: T } | null = null;
+  return () => {
+    kept ??= { value: compute() };
+    return kept.value;
+  };
+};
+
 /** wasm passes pointers and sizes as signed 32-bit numbers. */
 const unsigned = (value: number) => (value < 0 ? value + 2 ** 32 : value);
 
@@ -79,7 +89,7 @@ type CallStage =
 
 type Call = {
   function: string;
-  at: (CallFrame & { line: number | null }) | null;
+  at: { line: number | null; variables: () => LocatedVariable[] } | null;
   stage: CallStage;
 };
 
@@ -122,17 +132,19 @@ export const recordRun = async (
   };
 
   const { allocationOf, ...allocations } = createAllocations();
-  const remembered = createRememberedStructs(debug.types, allocationOf);
+  const typeTable = createTypeTable(debug.types);
+  const { types } = typeTable;
+  const remembered = createRememberedStructs(types, allocationOf);
   const shareUnchanged = createHeapSharing();
   let recordedSize = 0;
 
   const captureStepWithinLimits = (call: Call, memory: () => DataView): Step | null => {
     if (call.at === null || call.at.line === null) return null;
     const view = memory();
-    const variables = readVariables(debug, call.at, view);
-    const callFrames = calls.flatMap(({ at }) => (at === null ? [] : [at]));
+    const variables = readVariables(types, call.at.variables(), view);
+    const frames = calls.map(({ at }) => at?.variables() ?? []);
     const { heap, size: heapSize } = shareUnchanged(
-      readHeap(debug, callFrames, view, allocationOf, checkTime, {
+      readHeap(types, frames, view, allocationOf, checkTime, {
         roots: remembered.roots(),
         onRemembered: remembered.remember,
         onOverlapped: remembered.forget,
@@ -196,11 +208,12 @@ export const recordRun = async (
           checkTime();
           const call = calls.at(-1);
           if (!call) return;
+          const frame = { statement: event.statement, frameBase: event.frameBase, locals };
           call.at = {
-            statement: event.statement,
             line: debug.statements[event.statement]?.line ?? null,
-            frameBase: event.frameBase,
-            locals,
+            // They stay put while the call waits for one it makes, so later
+            // steps don't look for them again.
+            variables: once(() => locateVariables(debug, typeTable, frame, memory())),
           };
           locals = new Map();
           addStep(call, memory);

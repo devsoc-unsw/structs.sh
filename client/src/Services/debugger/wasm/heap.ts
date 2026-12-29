@@ -1,10 +1,4 @@
-import {
-  DebugSection,
-  DebugType,
-  isAnonymousStruct,
-  resolveTypeIndex,
-  unqualifiedType,
-} from './debugSection';
+import { DebugType, isAnonymousStruct, resolveTypeIndex, unqualifiedType } from './debugSection';
 import {
   clashesWithReached,
   ReachedByStart,
@@ -12,7 +6,7 @@ import {
   indexReachedByStart,
 } from './heapOverlap';
 import { formatAddress, readValue, Value } from './values';
-import { CallFrame, variableAddress } from './variables';
+import { fitsInMemory, LocatedVariable } from './variables';
 
 export type HeapField = { typeName: string; value: Value };
 
@@ -56,15 +50,15 @@ type ArrayType = Extract<DebugType, { kind: 'array' }>;
  * struct, or one is a field inside the other.
  */
 export const readHeap = (
-  debug: DebugSection,
-  frames: CallFrame[],
+  types: DebugType[],
+  /** Each frame's variables. */
+  frames: LocatedVariable[][],
   memory: DataView,
   allocationOf: (address: number) => Allocation | null,
   /** Called now and then during a long walk; it may throw to stop it. */
   checkTime: () => void = () => {},
   { roots = [], onRemembered, onOverlapped }: RememberedStructsOptions = {}
 ): Record<string, HeapEntry> => {
-  const { types } = debug;
   const heap: Record<string, HeapEntry> = Object.create(null);
   const inAllocation = (address: number, size: number) => {
     const allocation = allocationOf(address);
@@ -158,6 +152,8 @@ export const readHeap = (
 
   const followArray = (type: ArrayType, address: number) => {
     const { size } = types[type.of];
+    // Such as `struct node *a[n][0]`, which fits in memory however wrong n is.
+    if (size === 0) return;
     const pointers = types[resolveTypeIndex(types, type.of)].kind === 'pointer';
     for (let i = 0; i < type.count; i += 1) {
       tick();
@@ -188,13 +184,11 @@ export const readHeap = (
     }
   };
 
-  frames.forEach((frame) =>
-    (debug.statements[frame.statement]?.variables ?? [])
-      .filter(({ type }) => mayContainPointers(type))
-      .forEach((variable) => {
-        const address = variableAddress(variable, frame);
-        if (address !== null) visit(variable.type, address);
-      })
+  frames.forEach((variables) =>
+    variables
+      .filter((variable) => mayContainPointers(variable.type))
+      .filter((variable) => fitsInMemory(types, variable, memory))
+      .forEach(({ type, address }) => visit(type, address))
   );
   walk();
   stage = { from: 'remembered', reached: stage.reached, byStart: null };

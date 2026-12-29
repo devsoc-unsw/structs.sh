@@ -85,10 +85,16 @@ fn type_json(types: &[Type], index: usize) -> String {
         }
         Type::Array { of, count, .. } => {
             let size = size_of(types, index);
+            let count = count.unwrap_or(0);
             format!(
                 "{{\"kind\":\"array\",\"name\":{name},\"size\":{size},\"of\":{of},\"count\":{count}}}"
             )
         }
+        Type::VariableLengthArray { of, length, .. } => format!(
+            "{{\"kind\":\"variable-length array\",\"name\":{name},\"of\":{of},\"length\":{{\"variable\":{},\"offset\":{}}}}}",
+            json_string(&length.variable),
+            length.offset
+        ),
         Type::Typedef { to, .. } => alias_json("typedef", &name, size_of(types, index), *to),
         Type::Qualified { to, .. } => alias_json("qualified", &name, size_of(types, index), *to),
         Type::Function { .. } | Type::Other { .. } => {

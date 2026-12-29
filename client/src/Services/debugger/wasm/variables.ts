@@ -1,4 +1,5 @@
-import type { DebugSection, DebugVariable } from './debugSection';
+import type { DebugSection, DebugType, DebugVariable } from './debugSection';
+import type { TypeTable } from './typeTable';
 import { formatAddress, readValue, Value } from './values';
 
 export type Variable = { addr: string; typeName: string; value: Value };
@@ -11,36 +12,69 @@ export type CallFrame = {
   locals: ReadonlyMap<number, number>;
 };
 
+/** A variable at a step, with its type's index in the TypeTable. */
+export type LocatedVariable = { name: string; type: number; address: number };
+
 /** null if the address is in a wasm local that wasn't reported. */
-export const variableAddress = (variable: DebugVariable, frame: CallFrame): number | null =>
+const variableAddress = (variable: DebugVariable, frame: CallFrame): number | null =>
   'offset' in variable
     ? frame.frameBase + variable.offset
     : (frame.locals.get(variable.local) ?? null);
 
+/** The variables in scope at the statement a call is at, innermost scope first. */
+export const locateVariables = (
+  debug: DebugSection,
+  { sizedType }: TypeTable,
+  frame: CallFrame,
+  memory: DataView
+): LocatedVariable[] => {
+  // NaN, for a length outside memory in a broken frame, makes a size that never
+  // fits in memory, so the array can't be read.
+  const readLength = ({ offset }: { offset: number }) => {
+    const address = frame.frameBase + offset;
+    const inMemory = address >= 0 && address + 4 <= memory.byteLength;
+    return inMemory ? memory.getUint32(address, true) : NaN;
+  };
+  return (debug.statements[frame.statement]?.variables ?? []).flatMap((variable) => {
+    const address = variableAddress(variable, frame);
+    if (address === null) return [];
+    return [{ name: variable.name, type: sizedType(variable.type, readLength), address }];
+  });
+};
+
 /**
- * The variables in scope at the statement a call is at. A variable that can't
- * be read (an address past the end of memory, which a broken frame could give)
- * has the value null.
+ * Whether all of a variable is in memory. A variable-length array may not be,
+ * as its length can be wrong: `int n = -1; int a[n];` gives 4294967295.
+ */
+export const fitsInMemory = (
+  types: DebugType[],
+  { type, address }: LocatedVariable,
+  memory: DataView
+) => address + types[type].size <= memory.byteLength;
+
+/**
+ * The values of a call's variables. One that can't be read (an address past the
+ * end of memory, which a broken frame could give) has the value null.
  */
 export const readVariables = (
-  debug: DebugSection,
-  frame: CallFrame,
+  types: DebugType[],
+  located: LocatedVariable[],
   memory: DataView
 ): Record<string, Variable> => {
   const variables: Record<string, Variable> = Object.create(null);
-  (debug.statements[frame.statement]?.variables ?? []).forEach((variable) => {
-    const { name, type } = variable;
+  located.forEach((variable) => {
+    const { name, type, address } = variable;
     // An inner variable hides an outer one with the same name, as in C.
     if (name in variables) return;
-    const address = variableAddress(variable, frame);
-    if (address === null) return;
     let value: Value;
     try {
-      value = readValue(debug.types, type, memory, address);
+      value = fitsInMemory(types, variable, memory)
+        ? readValue(types, type, memory, address)
+        : null;
     } catch {
       value = null;
     }
-    variables[name] = { addr: formatAddress(address), typeName: debug.types[type].name, value };
+    variables[name] = { addr: formatAddress(address), typeName: types[type].name, value };
   });
   return variables;
 };

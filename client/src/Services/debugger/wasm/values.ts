@@ -107,6 +107,8 @@ export const readValue = (
     case 'array': {
       if (isChar(resolveType(types, type.of))) return readString(memory, address, type.count);
       const { size } = types[type.of];
+      // Such as `int a[n][n][n][0]`, which has many rows without filling any memory.
+      if (size === 0) return null;
       return Array.from({ length: Math.min(type.count, ARRAY_LIMIT) }, (_, i) =>
         readValue(types, type.of, memory, address + i * size)
       );
