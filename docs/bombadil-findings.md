@@ -313,11 +313,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** locking always goes to 100% (a viewBox of `2*max(pane,500)`), whatever the drawing's size.
   - **Fix:** locked, the view zooms out just far enough to show every node, its value, its names and room for its arrows, never past 100% and never below 25%, the limit of manual zoom. A drawing that fits stays centred on its nodes' mean, moved only as far as needed. The percent label shows the scale, and unlocking keeps the view. A drawing too big even for 25% is still cut off. Bombadil computes the same view and checks it (`viewMatches`), and `wholeDrawingSeen` checks on the page that no node, value or name lies outside the svg while locked above 25%. Playwright checks 9 and 3 nodes at 1280x800, 9 on a phone, and unlocking (`debugger-fit.spec.ts`).
 
-- **B51. Leaving `/crumbs` while the answer's body arrives logs an error.** (Minor.)
+- **B51. Leaving `/crumbs` while the answer's body arrives logs an error.** (Fixed.)
   - **Found by:** the review of `3a.1`, on `/crumbs`, and confirmed by a probe.
   - **Repro:** have `/api/crumbs` send its headers at once and its body 1s later, open `/crumbs` and click Go back after 0.4s: the console says `AbortError: signal is aborted without reason`. Leaving after the crumb has loaded logs nothing.
   - **Root cause:** in `useCrumb.ts`, the `catch` around `parseCrumb(await response.json())` logs every error, without checking `controller.signal.aborted` as the handler for the request itself does.
-  - **Temporary gate:** `loadActions.ts` leaves or reloads at the latest 0.4s before a slow answer is due (`INTERRUPT_BEFORE_MS`). Allow it at any time when fixing B51.
+  - **Fix:** `useCrumb.ts` logs nothing and sets no state when reading the body fails because the page was left. The fixture API sends a slow reply's headers and the first half of its body first and the rest 0.6s later, and `loadActions.ts` interrupts half of its interrupted slow requests between the two (`leftBody` in the trace), at any time.
 
 - **B52. Previous step from the end of bubble sort's run skips its last step.** (Minor.)
   - **Found by:** `3a.5`; a 60s `crumbs-playback` run failed `toolbarMatches` (bubble at the end, 69 of 69: Previous step showed step 67 of 69 at 99.7% instead of 68). A probe on all seven replies shows it every time on `bubble-exact-passes`, and on no other crumb.

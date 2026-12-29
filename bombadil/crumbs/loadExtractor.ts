@@ -2,12 +2,14 @@
 // page (crumbsPage.ts), turns what happened into events for the reducer
 // (loadWatch.ts) and compares the page with it. A document arriving on
 // /crumbs (a load, a link, Back or Forward) is `arrived`, a click on Try
-// again `retried`, and any other path `left`. Answers come from the answer
-// cookie the fixture API sets (crumbReplies.ts), not from resource timing:
-// Chrome leaves a `no-store` answer out of it until its body is read, and the
-// client has no need to read a failed one's. A document's answers are those
-// received after it started. Module state resets on a reload, as the page's
-// does, so the run-wide counts (asks, console errors) are kept by
+// again `retried`, and any other path `left` (`leftBody` when the answer
+// had come but the page still showed loading: between its headers and its
+// body). Answers come from the answer cookie the fixture API sets
+// (crumbReplies.ts), not from resource timing: Chrome leaves a `no-store`
+// answer out of it until its body is read, and the client has no need to read
+// a failed one's. A document's answers are those received after it started.
+// Module state resets on a reload, as the page's does, so the run-wide counts
+// (asks, console errors) are kept by
 // loadProperties.ts.
 import { extract, type Action, type State } from '@antithesishq/bombadil/browser';
 import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from '../debugger/configProgress.ts';
@@ -73,6 +75,8 @@ let heading: Heading | null = null;
 let headings = 0;
 let states = 0;
 let askedAt: number | null = null;
+/** What the page showed in the state before. */
+let seenBefore: SeenPage['kind'] = 'away';
 /** Since when the controls are blocked. */
 let blockedAt: number | null = null;
 let scrollWatch: ScrollWatch = STILL;
@@ -138,7 +142,8 @@ function nextModel(state: State): LoadModel {
 
   const events: LoadEvent[] = [];
   if (path !== CRUMBS_PATH) {
-    if (watch.status !== 'away') did.push(watch.status === 'asking' ? 'leftAsking' : 'left');
+    if (watch.status === 'asking') did.push('leftAsking');
+    else if (watch.status === 'answered') did.push(seenBefore === 'loading' ? 'leftBody' : 'left');
     events.push({ type: 'left' });
   } else if (watch.status === 'away') {
     did.push(arrivalWord(action, fresh));
@@ -157,6 +162,7 @@ function nextModel(state: State): LoadModel {
   if (action === 'Reload') did.push('reloaded');
 
   const seen = readCrumbsPage(state.document, state.window);
+  seenBefore = seen.kind;
   const difference = loadDifference(watch, seen);
   const subject = watch.status === 'away' ? null : `${Math.round(started)}:${watch.request}`;
   const open = check;

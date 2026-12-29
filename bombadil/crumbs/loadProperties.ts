@@ -45,8 +45,8 @@ export const crumbLoads = always(() => {
 
 /**
  * While a request has no answer the page says it is loading within 1s. A
- * slow answer takes 1.5s (SLOW_MS), so crumbLoads' 4s would let a page that
- * never says so match in time.
+ * slow answer's headers take 1.5s (SLOW_MS), so crumbLoads' 4s would let a
+ * page that never says so match in time.
  */
 export const loadingShown = always(() => {
   const { difference, subject, watch } = model();

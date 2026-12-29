@@ -717,15 +717,17 @@ cookies and `Server-Timing` included.
       unknown template, no or empty or text values, a fixed index out of
       range, no goal, no target passes, a target tree that is no BST
       preorder or of other keys, values on an index drift crumb, a blank or
-      number date). `slow-<name>` is any of them after 1.5s. Each says what
-      the page must show and whether the client logs an error. No reply holds
-      `best`.
+      number date). `slow-<name>` is any of them in two parts: the headers
+      and the first half of the body after 1.5s, the rest 0.6s later. Each
+      says what the page must show and whether the client logs an error. No
+      reply holds `best`.
     - `bombadil/fixtureApi.mjs` serves `GET /api/crumbs` with the reply the
       `bombadil-crumbs` cookie names (quicksort without one), names it in
       `Server-Timing: reply;desc="<name>"`, and also sets the answer cookie
       `bombadil-crumbs-answer` with its per-browser counts (requests
-      received, error-logging replies sent, requests abandoned during a
-      delay; browsers are told apart by a `bombadil-crumbs-client` cookie).
+      received, error-logging replies sent, less those left before the rest
+      of their body, requests abandoned during a delay; browsers are told
+      apart by a `bombadil-crumbs-client` cookie).
       The spec reads answers from that cookie, not from resource timing:
       Chrome leaves a `no-store` answer out of it until its body is read, and
       the client has no need to read a failed one's. `run.mjs --crumbs-api`
@@ -750,9 +752,10 @@ cookies and `Server-Timing` included.
       then asks by Reload, Try again while a notice is shown, or by leaving
       (Go back, the home link, browser Back) and coming back (a landing
       link, Back or Forward). A third of the slow requests is interrupted by
-      a reload or by leaving, at the latest 0.4s before the answer is due
-      (B51). Otherwise it waits while a check is open (at most 6s). Browser
-      Back is never taken from the first entry.
+      a reload or by leaving, half of those between the headers and the rest
+      of the body (`interruptTime` in `crumbsChoice.ts`). Otherwise it waits
+      while a check is open (at most 6s). Browser Back is never taken from
+      the first entry.
     - Properties (`bombadil/crumbs/loadProperties.ts`): the page shows what
       the reducer says within 4s of each request (`crumbLoads`), and says it
       is loading within 1s, before a 1.5s answer could hide that it did not

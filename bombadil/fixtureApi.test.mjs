@@ -2,7 +2,8 @@
 // free port. Requests go through node:http with no agent (unless a test keeps a
 // connection alive on purpose), so no client pool or timer of the test's own
 // is left behind to blur the checks on the server's timers. Those checks count
-// the process's timers, so the server tests run one at a time (about 4s).
+// the process's timers, so the server tests run one at a time (about 10s); the
+// slow requests within a test run side by side.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { request, Agent } from 'node:http';
@@ -14,6 +15,10 @@ import { startFixtureApi } from './fixtureApi.mjs';
 
 const { answerNoteOf, REPLIES } = await import('./crumbs/crumbReplies.ts');
 
+/** How long a slow reply waits for its headers, and then for the rest of its body (SLOW_MS, BODY_MS). */
+const HEADERS_MS = 1500;
+const BODY_MS = 600;
+
 /** One HTTP request; resolves with status, headers and body text. */
 function get(url, { cookie, method = 'GET', agent = false, signal } = {}) {
   return new Promise((resolve, reject) => {
@@ -22,6 +27,27 @@ function get(url, { cookie, method = 'GET', agent = false, signal } = {}) {
       res.setEncoding('utf8');
       res.on('data', (chunk) => { body += chunk; });
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+      res.on('error', reject);
+      res.on('close', () => { if (!res.complete) reject(new Error('the answer was cut off')); });
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+/**
+ * One request, watched as it arrives: when its headers came (`headersMs`), each
+ * part of its body (`chunks`, each with `ms`) and its end (`endMs`), all in ms
+ * from the request.
+ */
+function arrival(url, { cookie, method = 'GET' } = {}) {
+  const start = performance.now();
+  const since = () => performance.now() - start;
+  return new Promise((resolve, reject) => {
+    const req = request(url, { method, agent: false, headers: cookie === undefined ? {} : { cookie } }, (res) => {
+      const got = { status: res.statusCode, headers: res.headers, headersMs: since(), chunks: [], body: '' };
+      res.setEncoding('utf8');
+      res.on('data', (text) => { got.chunks.push({ ms: since(), text }); got.body += text; });
+      res.on('end', () => resolve({ ...got, endMs: since() }));
       res.on('error', reject);
     });
     req.on('error', reject);
@@ -50,6 +76,55 @@ async function withApi(fn) {
   const api = await startFixtureApi();
   try { return await fn(api); } finally { await api.close(); }
 }
+/** The note in an answer's Set-Cookie header, or null. */
+const noteSet = (headers) => answerNoteOf((headers['set-cookie'] ?? []).map((line) => line.split(';')[0]).join('; '));
+/**
+ * A browser of the fixture API: it keeps the cookies it is given and sends
+ * them back. `ask` returns the note on a whole answer. `leave` goes away
+ * before the headers; `leaveMidBody` 100ms after the headers and the first
+ * part of the body came, returning the note those headers carried and whether
+ * the body had ended by then.
+ */
+function browser(url) {
+  const jar = new Map();
+  const cookies = (name) => [...jar, ['bombadil-crumbs', name]].map((pair) => pair.join('=')).join('; ');
+  const keep = (headers) => { for (const line of headers['set-cookie'] ?? []) jar.set(...line.split(';')[0].split('=')); };
+  const ask = async (name) => {
+    const got = await get(`${url}/api/crumbs`, { cookie: cookies(name) });
+    keep(got.headers);
+    return answerNoteOf(cookies(name));
+  };
+  const leave = async (name, afterMs = 100) => {
+    const controller = new AbortController();
+    const gone = get(`${url}/api/crumbs`, { cookie: cookies(name), signal: controller.signal }).catch(() => {});
+    await pause(afterMs);
+    controller.abort();
+    await gone;
+    await pause(50);
+  };
+  const leaveMidBody = async (name) => {
+    const controller = new AbortController();
+    const note = await new Promise((resolve, reject) => {
+      const req = request(`${url}/api/crumbs`, { agent: false, signal: controller.signal, headers: { cookie: cookies(name) } }, (res) => {
+        res.on('error', () => {});
+        keep(res.headers);
+        res.once('data', async () => {
+          await pause(100);
+          const complete = res.complete;
+          controller.abort();
+          resolve({ note: noteSet(res.headers), complete });
+        });
+      });
+      req.on('error', (error) => { if (error.name !== 'AbortError') reject(error); });
+      req.end();
+    });
+    await pause(50);
+    return note;
+  };
+  return { ask, leave, leaveMidBody };
+}
+const counts = ({ seq, logged, abandoned, name }) => ({ seq, logged, abandoned, name });
+
 function expectReply(got, name, why) {
   const reply = REPLIES[name.replace(/^slow-/, '')];
   assert.equal(got.status, reply.status, `${why}: ${name} is a ${reply.status}`);
@@ -91,15 +166,46 @@ describe('startFixtureApi', () => {
     });
   });
 
-  it('waits SLOW_MS before a slow reply, and only for the slow one', async () => {
+  it('sends a slow reply\'s headers and first half after SLOW_MS, the rest BODY_MS later, and a quick one in one go', async () => {
     await withApi(async ({ url }) => {
-      const [slow, quick] = await Promise.all([
-        timed(get(`${url}/api/crumbs`, { cookie: 'bombadil-crumbs=slow-status-404' })),
-        timed(get(`${url}/api/crumbs`, { cookie: 'bombadil-crumbs=bubble' })),
+      const split = ['slow-quicksort', 'slow-html', 'slow-status-404', 'slow-null-body', 'slow-list-body'];
+      const ask = (name, method) => arrival(`${url}/api/crumbs`, { cookie: `bombadil-crumbs=${name}`, method });
+      const fullBrowser = browser(url);
+      const [parts, empty, head, quick, full] = await Promise.all([
+        Promise.all(split.map((name) => ask(name))),
+        ask('slow-empty'),
+        ask('slow-avl', 'HEAD'),
+        ask('bubble'),
+        (async () => {
+          await fullBrowser.ask('quicksort');
+          const note = await fullBrowser.ask('slow-html');
+          return { note, next: await fullBrowser.ask('bubble') };
+        })(),
       ]);
-      expectReply(slow.value, 'slow-status-404', 'a slow reply');
-      assert.ok(slow.ms >= 1450 && slow.ms < 2500, `slow-status-404 should take about 1.5s; took ${Math.round(slow.ms)}ms`);
-      assert.ok(quick.ms < 500, `a quick reply must not wait behind a slow one; took ${Math.round(quick.ms)}ms`);
+      for (const [i, name] of split.entries()) {
+        const got = parts[i];
+        const { body } = REPLIES[name.slice('slow-'.length)];
+        const at = `${name} (${body.length} characters; headers at ${Math.round(got.headersMs)}ms, parts at ${show(got.chunks.map(({ ms, text }) => [Math.round(ms), text.length]))}, end at ${Math.round(got.endMs)}ms)`;
+        expectReply(got, name, `${name} received in full`);
+        assert.ok(got.headersMs >= HEADERS_MS - 50 && got.headersMs < HEADERS_MS + 400, `${at}: the headers come after SLOW_MS (1.5s)`);
+        assert.equal(noteSet(got.headers)?.name, name, `${at}: the answer cookie comes with the headers and names the reply`);
+        const first = got.chunks.filter(({ ms }) => ms < got.headersMs + 300).map(({ text }) => text).join('');
+        assert.ok(first.length > 0 && first.length < body.length && Math.abs(first.length - body.length / 2) <= 1 && body.startsWith(first),
+          `${at}: the first half of the body comes with the headers, the rest only later; came with the headers: ${show(first)}`);
+        assert.ok(got.endMs - got.headersMs >= BODY_MS - 50, `${at}: the rest of the body comes BODY_MS (0.6s) after the headers`);
+        assert.ok(got.endMs >= HEADERS_MS + BODY_MS - 50 && got.endMs < HEADERS_MS + BODY_MS + 900, `${at}: a slow reply takes about 2.1s in all`);
+      }
+      for (const [got, name, why] of [[empty, 'slow-empty', 'an empty body has no halves'], [head, 'slow-avl', 'HEAD has no body']]) {
+        const at = `${name} (${why}; headers at ${Math.round(got.headersMs)}ms, end at ${Math.round(got.endMs)}ms)`;
+        assert.equal(got.body, '', `${at}: no body`);
+        assert.ok(got.headersMs >= HEADERS_MS - 50 && got.headersMs < HEADERS_MS + 400, `${at}: the headers come after SLOW_MS (1.5s)`);
+        assert.ok(got.endMs - got.headersMs < 300, `${at}: it ends at once with its headers, with no BODY_MS wait`);
+      }
+      expectReply(quick, 'bubble', 'a quick reply');
+      assert.ok(quick.endMs < 500, `a quick reply must not wait behind a slow one; took ${Math.round(quick.endMs)}ms`);
+      assert.ok(quick.endMs - quick.headersMs < 100, `a quick reply is sent in one go; its body ended ${Math.round(quick.endMs - quick.headersMs)}ms after its headers`);
+      assert.deepEqual(counts(full.note), { seq: 2, logged: 1, abandoned: 0, name: 'slow-html' }, 'slow-html received in full: its note counts it in logged');
+      assert.deepEqual(counts(full.next), { seq: 3, logged: 1, abandoned: 0, name: 'bubble' }, 'after slow-html was received in full, the next note still counts it in logged');
     });
   });
 
@@ -120,27 +226,7 @@ describe('startFixtureApi', () => {
 
   it('notes every answer in a cookie, with counts kept apart for each browser', async () => {
     await withApi(async ({ url }) => {
-      /** A browser: sends the cookies it was given, and returns the note on its answer. */
-      const browser = () => {
-        const jar = new Map();
-        const cookies = (name) => [...jar, ['bombadil-crumbs', name]].map((pair) => pair.join('=')).join('; ');
-        const ask = async (name) => {
-          const got = await get(`${url}/api/crumbs`, { cookie: cookies(name) });
-          for (const line of got.headers['set-cookie']) jar.set(...line.split(';')[0].split('='));
-          return answerNoteOf(cookies(name));
-        };
-        const leave = async (name) => {
-          const controller = new AbortController();
-          const gone = get(`${url}/api/crumbs`, { cookie: cookies(name), signal: controller.signal }).catch(() => {});
-          await pause(100);
-          controller.abort();
-          await gone;
-          await pause(50);
-        };
-        return { ask, leave };
-      };
-      const counts = ({ seq, logged, abandoned, name }) => ({ seq, logged, abandoned, name });
-      const [first, second] = [browser(), browser()];
+      const [first, second] = [browser(url), browser(url)];
       const start = Date.now();
       const note = await first.ask('quicksort');
       assert.deepEqual(counts(note), { seq: 1, logged: 0, abandoned: 0, name: 'quicksort' }, 'the first request; a crumb makes the client log nothing');
@@ -157,6 +243,31 @@ describe('startFixtureApi', () => {
     });
   });
 
+  it('counts a client that leaves before the headers or between the two parts once as abandoned, and drops its timer', async () => {
+    await withApi(async ({ url }) => {
+      const before = timers();
+      const [early, html, avl] = [browser(url), browser(url), browser(url)];
+      const [, htmlMid, avlMid] = await Promise.all([
+        (async () => { await early.ask('quicksort'); await early.leave('slow-html', 200); })(),
+        (async () => { await html.ask('quicksort'); return html.leaveMidBody('slow-html'); })(),
+        (async () => { await avl.ask('html'); return avl.leaveMidBody('slow-avl'); })(),
+      ]);
+      assert.equal(htmlMid.complete, false, 'slow-html: 100ms after its headers, when the client left, the rest of the body had not come');
+      assert.deepEqual(counts(htmlMid.note), { seq: 2, logged: 1, abandoned: 0, name: 'slow-html' },
+        'slow-html\'s headers carry the answer cookie, counting slow-html itself in logged');
+      assert.equal(avlMid.complete, false, 'slow-avl: 100ms after its headers, when the client left, the rest of the body had not come');
+      assert.deepEqual(counts(avlMid.note), { seq: 2, logged: 1, abandoned: 0, name: 'slow-avl' }, 'slow-avl\'s headers carry the answer cookie; a crumb logs nothing');
+      await pause(100);
+      assert.equal(timers(), before, 'the server must drop the pending timer of every client that left, before the headers or between the parts');
+      assert.deepEqual(counts(await early.ask('bubble')), { seq: 3, logged: 0, abandoned: 1, name: 'bubble' },
+        'left slow-html before its headers: abandoned once, and it never counted in logged');
+      assert.deepEqual(counts(await html.ask('bubble')), { seq: 3, logged: 0, abandoned: 1, name: 'bubble' },
+        'left slow-html between its parts: abandoned once, and the next note no longer counts it in logged (the client could not have read it)');
+      assert.deepEqual(counts(await avl.ask('bubble')), { seq: 3, logged: 1, abandoned: 1, name: 'bubble' },
+        'left slow-avl between its parts after html logged: abandoned once, and logged keeps html\'s count only');
+    });
+  });
+
   it('close() resolves promptly with a slow reply pending, and leaves no timer', async () => {
     const before = timers();
     const { url, close } = await startFixtureApi();
@@ -166,6 +277,33 @@ describe('startFixtureApi', () => {
     assert.ok(ms < 500, `close() must not wait out the 1.5s delay; took ${Math.round(ms)}ms`);
     assert.notEqual(await within(pending, 300, 'hanging'), 'hanging', 'the pending client is let go (cut off or answered) by close(), not left hanging');
     assert.equal(timers(), before, 'no delay timer outlives close()');
+    assert.ok(await refused(`${url}/api/crumbs`), 'after close() the port takes no new connections');
+  });
+
+  it('close() resolves promptly with a slow reply between its two parts, and leaves no timer', async () => {
+    const before = timers();
+    const { url, close } = await startFixtureApi();
+    let midway;
+    const headers = new Promise((resolve) => { midway = resolve; });
+    const pending = new Promise((resolve) => {
+      const req = request(`${url}/api/crumbs`, { agent: false, headers: { cookie: 'bombadil-crumbs=slow-bubble' } }, (res) => {
+        res.on('data', () => {});
+        res.on('end', () => resolve('answered'));
+        res.on('error', () => resolve('cut off'));
+        res.on('close', () => resolve(res.complete ? 'answered' : 'cut off'));
+        midway(res);
+      });
+      req.on('error', () => resolve('failed'));
+      req.end();
+    });
+    const res = await headers;
+    await pause(100);
+    const midBody = !res.complete;
+    const { ms } = await timed(close());
+    assert.ok(midBody, 'slow-bubble: 100ms after its headers came, when close() was called, the rest of its body should still have been to come');
+    assert.ok(ms < 500, `close() must not wait out the 0.6s before the rest of the body; took ${Math.round(ms)}ms`);
+    assert.notEqual(await within(pending, 300, 'hanging'), 'hanging', 'the client mid-body is let go (cut off or answered) by close(), not left hanging');
+    assert.equal(timers(), before, 'no body timer outlives close()');
     assert.ok(await refused(`${url}/api/crumbs`), 'after close() the port takes no new connections');
   });
 

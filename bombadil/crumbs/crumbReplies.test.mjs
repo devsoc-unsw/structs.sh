@@ -25,7 +25,7 @@ registerHooks({
 });
 const { parseCrumb } = await import('../../client/src/crumbs/crumb.ts');
 const {
-  ANSWER_COOKIE, answerCookieValue, answerNoteOf, REPLY_COOKIE, SERVER_TIMING_NAME, DEFAULT_REPLY, REPLIES, SLOW_PREFIX, SLOW_MS, replyNamed, replyNameOf,
+  ANSWER_COOKIE, answerCookieValue, answerNoteOf, BODY_MS, REPLY_COOKIE, SERVER_TIMING_NAME, DEFAULT_REPLY, REPLIES, SLOW_PREFIX, SLOW_MS, replyNamed, replyNameOf,
 } = await import('./crumbReplies.ts');
 
 const TEMPLATES = [
@@ -71,11 +71,15 @@ describe('the constants', () => {
     assert.equal(SERVER_TIMING_NAME, 'reply', 'the spec reads the reply name from this Server-Timing metric');
     assert.equal(DEFAULT_REPLY, 'quicksort', 'a request with no cookie gets quicksort');
     assert.equal(SLOW_PREFIX, 'slow-', '`slow-<name>` asks for <name> after a delay');
-    assert.equal(SLOW_MS, 1500, 'a slow reply takes 1.5s, under the 4s the properties allow');
+    assert.equal(SLOW_MS, 1500, 'a slow reply\'s headers come after 1.5s');
+    assert.equal(BODY_MS, 600, 'a slow reply\'s body ends 0.6s after its headers, 2.1s in all, under the 4s the properties allow');
   });
-  it('REPLIES has exactly the named replies, each with no delay', () => {
+  it('REPLIES has exactly the named replies, each with no delay before its headers or its body', () => {
     assert.deepEqual(Object.keys(REPLIES).sort(), [...ALL_NAMES].sort(), 'the contract lists every reply; slow ones come from replyNamed, not REPLIES');
-    for (const name of ALL_NAMES) assert.equal(REPLIES[name].delayMs, 0, `${name} is a quick reply; only slow-${name} waits`);
+    for (const name of ALL_NAMES) {
+      assert.equal(REPLIES[name].delayMs, 0, `${name} is a quick reply; only slow-${name} waits for its headers`);
+      assert.equal(REPLIES[name].bodyDelayMs, 0, `${name} is a quick reply, sent in one go; only slow-${name} waits between its two parts`);
+    }
   });
 });
 
@@ -185,10 +189,11 @@ describe('no reply holds the solver\'s best', () => {
 });
 
 describe('replyNamed', () => {
-  it('gives each reply by name, and slow-<name> as the same reply after SLOW_MS', () => {
+  it('gives each reply by name, and slow-<name> as the same reply with its headers after SLOW_MS and its body BODY_MS later', () => {
     for (const name of ALL_NAMES) {
       assert.deepEqual(replyNamed(name), REPLIES[name], `${name} is a known reply`);
-      assert.deepEqual(replyNamed(`slow-${name}`), { ...REPLIES[name], delayMs: 1500 }, `slow-${name} is ${name}, only 1.5s later`);
+      assert.deepEqual(replyNamed(`slow-${name}`), { ...REPLIES[name], delayMs: 1500, bodyDelayMs: 600 },
+        `slow-${name} is ${name} with delayMs 1500 (headers after 1.5s) and bodyDelayMs 600 (the rest of the body 0.6s later)`);
     }
   });
   it('gives null for names it does not know', () => {

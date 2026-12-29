@@ -8,7 +8,9 @@
 //
 // serves until SIGINT or SIGTERM. Each answer also sets the answer cookie
 // (crumbReplies.ts, ANSWER_COOKIE), so the page learns of answers whose body
-// it never reads. A client that leaves during a delay drops its timer, and
+// it never reads. A slow reply sends its headers and the first half of its
+// body after its delay, and the rest bodyDelayMs later, so a client can leave
+// between the two. A client that leaves during a delay drops its timer, and
 // close() cuts off pending and kept-alive connections.
 import { createServer } from 'node:http';
 import { realpathSync } from 'node:fs';
@@ -34,7 +36,7 @@ function clientOf(req, run) {
 }
 
 /**
- * Answers one request; delayed replies wait unless the client leaves first.
+ * Answers one request; slow replies wait unless the client leaves first.
  * `run` holds the delay timers and each browser's counts.
  */
 function handle(req, res, run) {
@@ -51,10 +53,16 @@ function handle(req, res, run) {
   const { counts } = client;
   counts.received += 1;
   const note = { seq: counts.received, receivedAt: Date.now() };
-  let timer;
+  const logsError = reply.view.kind === 'notice' && reply.view.logsError;
+  let timer = null;
+  // Between the two parts of a slow reply's body.
+  let midBody = false;
+  const later = (then, ms) => {
+    timer = setTimeout(() => { run.timers.delete(timer); timer = null; then(); }, ms);
+    run.timers.add(timer);
+  };
   const send = () => {
-    run.timers.delete(timer);
-    if (reply.view.kind === 'notice' && reply.view.logsError) counts.logged += 1;
+    if (logsError) counts.logged += 1;
     const answer = answerCookieValue({ ...note, logged: counts.logged, abandoned: counts.abandoned, name });
     const cookies = [`${ANSWER_COOKIE}=${answer}; Path=/; SameSite=Lax`];
     if (client.isNew) cookies.push(`${CLIENT_COOKIE}=${client.name}; Path=/; SameSite=Lax`);
@@ -64,17 +72,26 @@ function handle(req, res, run) {
       'Server-Timing': `${SERVER_TIMING_NAME};desc="${name}"`,
       'Set-Cookie': cookies,
     });
-    res.end(req.method === 'HEAD' ? undefined : reply.body);
+    if (req.method === 'HEAD') { res.end(); return; }
+    const body = Buffer.from(reply.body);
+    if (reply.bodyDelayMs === 0 || reply.body.length < 2) { res.end(body); return; }
+    // The first half goes with the headers: vite's proxy holds them back until body bytes come.
+    const half = Math.floor(body.length / 2);
+    res.write(body.subarray(0, half));
+    midBody = true;
+    later(() => { midBody = false; res.end(body.subarray(half)); }, reply.bodyDelayMs);
   };
   if (reply.delayMs === 0) { send(); return; }
-  timer = setTimeout(send, reply.delayMs);
-  run.timers.add(timer);
-  // The client went away before the answer: drop the timer.
+  later(send, reply.delayMs);
+  // The client went away before the answer ended: drop the timer. One that
+  // left mid-body never read the reply, so it no longer counts as logged.
   res.on('close', () => {
     if (res.writableEnded) return;
     clearTimeout(timer);
     run.timers.delete(timer);
+    timer = null;
     counts.abandoned += 1;
+    if (midBody && logsError) counts.logged -= 1;
   });
 }
 

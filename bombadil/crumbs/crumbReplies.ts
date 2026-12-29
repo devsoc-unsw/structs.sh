@@ -20,6 +20,8 @@ export const SERVER_TIMING_NAME = 'reply';
 export const DEFAULT_REPLY = 'quicksort';
 export const SLOW_PREFIX = 'slow-';
 export const SLOW_MS = 1500;
+/** How long a slow reply's second half of the body comes after its headers. */
+export const BODY_MS = 600;
 
 /** A crumb as the server sends it: the API's shape with an optional date. */
 export type ServedCrumb = CrumbResponse & { date?: string };
@@ -30,7 +32,8 @@ export type ReplyView =
   | { kind: 'crumb'; crumb: ServedCrumb }
   /** logsError: the client logs one console.error for it. */
   | { kind: 'notice'; notice: Notice; logsError: boolean };
-export type Reply = { status: number; contentType: string; body: string; delayMs: number; view: ReplyView };
+/** delayMs: before the headers; bodyDelayMs: then before the second half of the body (0: all at once). */
+export type Reply = { status: number; contentType: string; body: string; delayMs: number; bodyDelayMs: number; view: ReplyView };
 
 const JSON_TYPE = 'application/json; charset=utf-8';
 const HTML_TYPE = 'text/html; charset=utf-8';
@@ -101,7 +104,7 @@ const deepFreeze = <T>(value: T): T => {
   return value;
 };
 
-const quick = (status: number, contentType: string, body: string, view: ReplyView): Reply => ({ status, contentType, body, delayMs: 0, view });
+const quick = (status: number, contentType: string, body: string, view: ReplyView): Reply => ({ status, contentType, body, delayMs: 0, bodyDelayMs: 0, view });
 
 /** Every named reply, answered at once. `slow-<name>` comes from replyNamed. */
 export const REPLIES: Readonly<Record<string, Reply>> = deepFreeze({
@@ -112,11 +115,15 @@ export const REPLIES: Readonly<Record<string, Reply>> = deepFreeze({
     [name, quick(200, contentType ?? JSON_TYPE, body, { kind: 'notice', notice: 'error', logsError: true })])),
 });
 
-/** The reply a name asks for: `slow-<name>` is <name> after SLOW_MS. Null for an unknown name. */
+/**
+ * The reply a name asks for: `slow-<name>` is <name> with its headers and the
+ * first half of its body after SLOW_MS, the rest BODY_MS later. Null for an
+ * unknown name.
+ */
 export function replyNamed(name: string): Reply | null {
   if (Object.hasOwn(REPLIES, name)) return REPLIES[name];
   const base = name.startsWith(SLOW_PREFIX) ? name.slice(SLOW_PREFIX.length) : null;
-  return base !== null && Object.hasOwn(REPLIES, base) ? { ...REPLIES[base], delayMs: SLOW_MS } : null;
+  return base !== null && Object.hasOwn(REPLIES, base) ? { ...REPLIES[base], delayMs: SLOW_MS, bodyDelayMs: BODY_MS } : null;
 }
 
 /** The value of the cookie `name` in a Cookie header (or document.cookie), or null. */
@@ -153,8 +160,9 @@ export const CLIENT_COOKIE = 'bombadil-crumbs-client';
  * The last answer, as the server notes it for this browser. `seq` counts the
  * requests it had received from the browser when this one came, abandoned
  * ones included; `receivedAt` is when it came (ms since 1970); `logged`
- * counts the answers sent so far whose reply makes the client log an error,
- * and `abandoned` the requests whose client left before a slow answer.
+ * counts the answers sent so far whose reply makes the client log an error
+ * (less those whose client left before the rest of the body), and
+ * `abandoned` the requests whose client left before a slow answer ended.
  */
 export type AnswerNote = { seq: number; receivedAt: number; logged: number; abandoned: number; name: string };
 

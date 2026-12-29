@@ -37,6 +37,8 @@ export const useCrumb = (): { state: CrumbState; retry: () => void } => {
           try {
             settle({ status: 'ready', crumb: parseCrumb(await response.json()) });
           } catch (error) {
+            // Left before the body came: reading it was aborted.
+            if (controller.signal.aborted) return;
             console.error(error);
             settle({ status: 'error' });
           }

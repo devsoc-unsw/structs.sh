@@ -3,14 +3,15 @@
 // notice is shown, or leave (Go back, the home link, browser Back) and come
 // back (a landing link, Back or Forward). Replies not yet seen in the run are
 // favoured, about one in five is slow, and a third of the slow ones is
-// interrupted on purpose by a reload or by leaving. Otherwise, while a check
-// is open (loadExtractor.ts, waitFor), it only waits. Nothing else on the
-// landing page is clicked, and Back is never taken from the first entry,
-// which would leave the site.
+// interrupted on purpose by a reload or by leaving, half of those between the
+// answer's headers and the rest of its body (crumbsChoice.ts,
+// interruptTime). Otherwise, while a check is open (loadExtractor.ts,
+// waitFor), it only waits. Nothing else on the landing page is clicked, and
+// Back is never taken from the first entry, which would leave the site.
 import { actions, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import type { ActionGenerator } from '@antithesishq/bombadil';
-import { REPLIES, SLOW_MS, SLOW_PREFIX } from './crumbReplies.ts';
-import { pickWeighted } from './crumbsChoice.ts';
+import { REPLIES, SLOW_PREFIX } from './crumbReplies.ts';
+import { interruptTime, pickWeighted } from './crumbsChoice.ts';
 import { chooseReply } from './crumbsCustom.ts';
 import { backToCrumbs, click, clicks, leaving } from './crumbsNav.ts';
 import { CRUMBS_PATH } from './crumbsPage.ts';
@@ -20,12 +21,6 @@ import { reaching, wheelTo } from './reachActions.ts';
 
 const SLOW_CHANCE = 0.2;
 const INTERRUPT_CHANCE = 1 / 3;
-/**
- * When an interrupt may come, after the request. Well before the answer: a
- * page left between an answer's headers and its body logs an error (B51).
- */
-const INTERRUPT_FROM_MS = 150;
-const INTERRUPT_BEFORE_MS = SLOW_MS - 400;
 
 /**
  * What the generator has set up. `chosen`: the cookie names the reply for the
@@ -78,7 +73,7 @@ function chooseNext(): ActionTemplate[] {
   const name = names.find((candidate) => (pick -= replyWeight(candidate)) < 0) ?? names[0];
   const slow = Math.random() < SLOW_CHANCE;
   const interrupt = slow && Math.random() < INTERRUPT_CHANCE;
-  const interruptAfter = interrupt ? INTERRUPT_FROM_MS + Math.round(Math.random() * (INTERRUPT_BEFORE_MS - INTERRUPT_FROM_MS)) : null;
+  const interruptAfter = interrupt ? interruptTime() : null;
   plan = planTransition(plan, { type: 'chose', interruptAfter });
   return [chooseReply(slow ? `${SLOW_PREFIX}${name}` : name)];
 }
@@ -119,8 +114,10 @@ export const loadActions: ActionGenerator<ActionTemplate> = actions(() => {
   countSeen(view.did);
   const now = Date.now();
   if (view.asks > 0 && view.subject !== null) plan = planTransition(plan, { type: 'asked', subject: view.subject, now });
-  const due = plan.status === 'asked' && plan.subject === view.subject && plan.interruptAt !== null && now >= plan.interruptAt;
-  if (due && view.askedAt !== null && now < view.askedAt + INTERRUPT_BEFORE_MS) return interrupt(view);
+  // Once the page shows something, only the checks end the wait: leaving would drop them.
+  const loading = view.watch.status === 'asking' || view.seen.kind === 'loading';
+  const due = loading && plan.status === 'asked' && plan.subject === view.subject && plan.interruptAt !== null && now >= plan.interruptAt;
+  if (due) return interrupt(view);
   if (view.waitFor !== null) return ['Wait'];
   const next = (): ActionTemplate[] => {
     if (plan.status !== 'chosen') return chooseNext();
