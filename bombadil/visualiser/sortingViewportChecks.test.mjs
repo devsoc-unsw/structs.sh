@@ -4,7 +4,6 @@ import {
   PLAIN_BAR_INK,
   STAGE_VIEWPORT_TOLERANCE_PX,
   areActiveSortingItemsInStage,
-  isAffectedByMissingSortStepBounds,
   isBoxInsideStage,
   isHighlightedFill,
 } from './sortingViewportChecks.ts';
@@ -193,40 +192,4 @@ describe('areActiveSortingItemsInStage', () => {
       });
     }
   }
-});
-
-// ---------- isAffectedByMissingSortStepBounds (B2 gate) ----------
-
-describe('isAffectedByMissingSortStepBounds', () => {
-  const panel = (narrationState, narrationTitle) => ({
-    kind: 'present',
-    hasCode: true,
-    lineCount: 8,
-    activeLines: [1],
-    narrationState,
-    narrationTitle,
-    narrationHasDoneBody: narrationState === 'done',
-  });
-  const check = (input, expected, why) =>
-    expectResult('isAffectedByMissingSortStepBounds', isAffectedByMissingSortStepBounds, [input], expected, why);
-
-  it('flags playing and paused merge sort and quick sort', () => {
-    for (const state of ['playing', 'paused']) {
-      for (const title of ['Merge sort', '  MERGE   SORT ', 'Quick sort', 'quick sort']) {
-        check(panel(state, title), true, `${title} while ${state} lacks stepBounds (B2)`);
-      }
-    }
-  });
-
-  it('keeps bubble, insertion, selection, idle, done and absent states strict', () => {
-    check({ kind: 'absent' }, false, 'no code panel is mounted');
-    for (const title of ['Bubble sort', 'Insertion sort', 'Selection sort', 'Add values 10', '']) {
-      check(panel('playing', title), false, `${title || 'blank'} stays within the row`);
-      check(panel('paused', title), false, `${title || 'blank'} stays within the row`);
-    }
-    for (const title of ['Merge sort', 'Quick sort']) {
-      check(panel('idle', title), false, 'idle narration is not mid-step');
-      check(panel('done', title), false, 'completed sorts have settled and hidden pointers');
-    }
-  });
 });

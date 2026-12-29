@@ -3,7 +3,6 @@
 // here imports Bombadil, so Node can load it directly in
 // sortingViewportChecks.test.mjs; sortingProperties.ts wraps it in a property.
 import type { ThemeStateInput } from './chromeChecks.ts';
-import type { CodePanelStateInput } from './playbackChecks.ts';
 
 /** A box in screen (CSS pixel) coordinates. */
 export type ScreenBox = { left: number; top: number; right: number; bottom: number };
@@ -75,20 +74,4 @@ export function areActiveSortingItemsInStage(
     return true;
   }
   return snapshot.activeItems.every((item) => isBoxInsideStage(item.box, snapshot.stage));
-}
-
-const MISSING_STEP_BOUNDS_SORTS: ReadonlySet<string> = new Set(['merge sort', 'quick sort']);
-
-/**
- * Whether playback is mid-run in a sort affected by client bug B2 (Merge sort
- * and Quick sort omit `stepBounds`, so row-2 drops and `-1`/`len` pointers can
- * clip mid-step before `Stage` refits; see docs/bombadil-findings.md).
- */
-export function isAffectedByMissingSortStepBounds(codePanel: CodePanelStateInput): boolean {
-  if (codePanel.kind !== 'present') return false;
-  if (codePanel.narrationState !== 'playing' && codePanel.narrationState !== 'paused') {
-    return false;
-  }
-  const normalized = codePanel.narrationTitle.trim().replace(/\s+/g, ' ').toLowerCase();
-  return MISSING_STEP_BOUNDS_SORTS.has(normalized);
 }

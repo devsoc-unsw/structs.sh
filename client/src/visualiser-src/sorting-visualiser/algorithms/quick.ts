@@ -2,6 +2,7 @@ import { Polygon } from '@svgdotjs/svg.js';
 import { canvasTheme } from '@/visualiser-src/common/canvasTheme';
 import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
 import SortsQuickAnimationProducer from '../animation-producer/SortsQuickAnimationProducer';
+import { quickSortBounds } from '../util/helpers';
 
 function partition(
   elements: GraphicalSortsElement[],
@@ -208,6 +209,7 @@ export function quickSort(elements: GraphicalSortsElement[]): SortsQuickAnimatio
   const jpointer = GraphicalSortsElement.pointer(0, canvasTheme.danger);
 
   const producer = new SortsQuickAnimationProducer();
+  producer.setTargetBounds(quickSortBounds(elements.map((element) => element.data.value)));
   producer.renderQuickCode();
 
   const len = elements.length;

@@ -15,10 +15,7 @@ import {
   sortedMultisetOf,
 } from './sortingChecks.ts';
 import { sortingCell, sortingViewportCell } from './sortingExtractor.ts';
-import {
-  areActiveSortingItemsInStage,
-  isAffectedByMissingSortStepBounds,
-} from './sortingViewportChecks.ts';
+import { areActiveSortingItemsInStage } from './sortingViewportChecks.ts';
 
 /** At most two pointers show, in the pointer row and beside the bars. */
 export const sortingPointersValid = always(() => areSortingPointersValid(sortingCell.current));
@@ -60,11 +57,6 @@ export const sortingPreservesMultiset = always(() => {
  * actions.
  */
 export const sortingActiveBarsInView = always(() => {
-  // Temporary gate for known client bug B2 (see docs/bombadil-findings.md):
-  // Merge sort's row-2 drops and Quick sort's -1/len end pointers lack
-  // stepBounds, so Stage does not zoom out before a mid-step clip (and pausing
-  // mid-step leaves them clipped). Bubble, Insertion and Selection stay strict.
-  if (isAffectedByMissingSortStepBounds(codePanelCell.current)) return true;
   const viewport = sortingViewportCell.current;
   if (viewport.kind === 'transitioning') {
     return eventually(() => sortingViewportCell.current.kind !== 'transitioning').within(

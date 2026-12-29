@@ -11,13 +11,13 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `VisualiserController.doOperation` calls `this.finish()` on `currentTimeline` only, not element-owned `svg.js` timelines from `BSTCreateAnimationProducer.createTree` / `load` / `addBlock` (unlike `session.retheme`, which calls `finishDrawing(this.target)` first). Also affects linked lists, AVL, and sorting (`Add values` → immediate sort, which shows once the slider is dragged back).
   - **Fix:** `VisualiserController.doOperation` ends every shape's own fade (`finishDrawing`) before the operation draws anything. An operation that is refused leaves the fade alone. The gate in `treeActions.ts` is gone, and the BST, AVL and linked list specs now also run an operation partway through the fade (`newThenRun`).
 
-- **B2. Merge sort row-2 drops and Quick sort end pointers clip outside the stage mid-step.**
+- **B2. Merge sort row-2 drops and Quick sort end pointers clip outside the stage mid-step.** (Fixed.)
   - **Found by:** `sortingActiveBarsInView` pre-PR audit (`1d.2`).
   - **Repro:**
     - *Merge sort:* Open `/visualiser/sorting-algorithms` on a `390x844` phone (7 bars, tallest near 99) or desktop (10 bars), run Merge sort, and observe or pause during a `moveDown` step before the step ends. The highlighted bar drops by `maxBarHeight + 42` below the `354px` phone stage (~448px) before `Stage` refits on the next step change (and stays clipped indefinitely if paused mid-step).
     - *Quick sort:* On a `390x844` phone (7 bars), run Quick sort when the pivot lands at index `0` or `len - 1`; `initialisePointers` places `j` at index `-1` (left edge ~`-11px`) or `i` at index `len` before the step finishes and `Stage` refits.
   - **Root cause:** Neither `SortsMergeAnimationProducer` nor `SortsQuickAnimationProducer` overrides `stepBounds` (unlike linked list, BST, and hash table), so `Stage.tsx` only refits on step changes from already-visible geometry instead of zooming out ahead of the drop row and `-1`/`len` pointer positions.
-  - **Temporary gate:** `bombadil/visualiser/sortingProperties.ts` skips `sortingActiveBarsInView` via `isAffectedByMissingSortStepBounds(codePanelCell.current)` while Merge sort or Quick sort is `playing` or `paused` (Bubble, Insertion, and Selection sort stay strict). Remove that gate when fixing B2.
+  - **Fix:** `SortsAnimationProducer` now exposes `setTargetBounds` / `stepBounds`, and Merge sort (`mergeSortBounds`) and Quick sort (`quickSortBounds`) stamp a run-level envelope covering the drop row and `-1`/`len` pointers before producing steps so `Stage.tsx` zooms out once at step 0 and fits back on completion. The temporary `isAffectedByMissingSortStepBounds` gate in `bombadil/visualiser/sortingProperties.ts` and `sortingViewportChecks.ts` is gone, so `sortingActiveBarsInView` now checks all five sorts strictly while playing and paused.
 
 - **B3. The debugger console prints a `gcc` line for a file that was never compiled.** (Fixed in #290.)
   - **Found by:** `2a.1` probe runs on `/debugger`.

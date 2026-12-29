@@ -1,5 +1,5 @@
 import { Polygon, Rect, Svg, Text } from '@svgdotjs/svg.js';
-import AnimationProducer from '../../common/AnimationProducer';
+import AnimationProducer, { type DrawingBounds } from '../../common/AnimationProducer';
 import GraphicalSortsElement from '../data-structure/GraphicalSortsElement';
 import { boxWidth } from '../util/constants';
 import { getX } from '../util/helpers';
@@ -12,6 +12,17 @@ export interface BoxedItem {
 }
 
 export default class SortsAnimationProducer extends AnimationProducer {
+  private targetBounds: DrawingBounds | null = null;
+
+  /** Records the drawing bounds upcoming steps need visible so the stage can zoom out first. */
+  public setTargetBounds(bounds: DrawingBounds | null): void {
+    this.targetBounds = bounds;
+  }
+
+  protected get stepBounds(): DrawingBounds | null {
+    return this.targetBounds;
+  }
+
   public highlightItem(
     item: BoxedItem,
     color: string,
