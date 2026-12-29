@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { ChevronDownIcon } from '@radix-ui/react-icons';
 import SyntaxHighlighter from 'react-syntax-highlighter';
 import { github, dark } from 'react-syntax-highlighter/dist/esm/styles/hljs';
@@ -6,11 +6,10 @@ import type { TypeDeclaration } from '@/Services/debugger/wasm/debugSection';
 import { MotionCollapse } from './MotionCollapse';
 import './typeAnnotation.css';
 import { StructRole } from '../../Types/annotationType';
-import {
-  LinkedListNodeAnnotation,
-  findLinkedListFieldCandidates,
-} from './RoleAnnotation/LinkedListNodeAnnotation';
+import { LinkedListNodeAnnotation } from './RoleAnnotation/LinkedListNodeAnnotation';
 import { useTheme } from '../../Contexts/ThemeContexts';
+import { useGlobalStore } from '../../Store/globalStateStore';
+import { getTypeSetting } from '../../Store/typeSettings';
 
 export type TypeAnnotationProp = {
   typeDeclaration: TypeDeclaration;
@@ -20,15 +19,13 @@ export const TypeAnnotation: React.FC<TypeAnnotationProp> = ({
   typeDeclaration,
 }: TypeAnnotationProp) => {
   const { typeName } = typeDeclaration;
-  const [selectedRole, setSelectedRole] = useState<StructRole>(StructRole.Empty);
+  const typeSettings = useGlobalStore((state) => state.visualizer.typeSettings);
+  const setTypeRole = useGlobalStore((state) => state.setTypeRole);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const { darkMode } = useTheme();
-
-  useEffect(() => {
-    if (findLinkedListFieldCandidates(typeDeclaration) !== null) {
-      setSelectedRole(StructRole.LinkedList);
-    }
-  }, [typeDeclaration]);
+  const setting = getTypeSetting(typeSettings, typeDeclaration);
+  const selectedRole =
+    setting.status === 'notVisualized' ? StructRole.Empty : StructRole.LinkedList;
 
   return (
     <div style={{ paddingBottom: '8px' }}>
@@ -74,7 +71,7 @@ export const TypeAnnotation: React.FC<TypeAnnotationProp> = ({
                     key={role[0]}
                     type="button"
                     onClick={() => {
-                      setSelectedRole(role[1]);
+                      setTypeRole(typeDeclaration, role[1]);
                       setIsDropdownOpen(false);
                     }}
                     style={{

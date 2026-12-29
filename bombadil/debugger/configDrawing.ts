@@ -7,7 +7,7 @@ import { stackRoleOf, type ConfigWatch, type TypeSetting } from './configWatch.t
 
 export type Drawing = {
   nodes: readonly { text: string; x: number; y: number }[];
-  /** Edge markers' ids without `arrow-`, such as `0x102d0-0x102b0`. */
+  /** Edge markers' ids without `arrow-`, such as `0x1002d0-0x1002b0`. */
   edges: readonly string[];
   labels: readonly { names: readonly string[]; x: number; y: number }[];
 };
@@ -36,9 +36,9 @@ const item = (address: string, id: number, next: string, prev: string): HeapNode
 
 /** annotate.c's struct item nodes from SETTLED_LINE on, in the order `next` links them. */
 const ITEMS: readonly HeapNode[] = [
-  item('0x102d0', 10, '0x102b0', '0x0'),
-  item('0x102b0', 20, '0x10290', '0x102d0'),
-  item('0x10290', 30, '0x0', '0x102b0'),
+  item('0x1002d0', 10, '0x1002b0', '0x0'),
+  item('0x1002b0', 20, '0x100290', '0x1002d0'),
+  item('0x100290', 30, '0x0', '0x1002b0'),
 ];
 
 /** Its one struct node; its address is never needed, as it has no edge. */
@@ -46,8 +46,8 @@ const SOLO: HeapNode = { address: 'solo', fields: { 'int value': '4', 'struct no
 
 /** Stack pointers from SETTLED_LINE on: row as shown and the node it points at. */
 const POINTERS: readonly { row: string; at: string }[] = [
-  { row: 'struct item * list', at: '0x102d0' },
-  { row: 'struct item * last', at: '0x10290' },
+  { row: 'struct item * list', at: '0x1002d0' },
+  { row: 'struct item * last', at: '0x100290' },
   { row: 'struct node * solo', at: 'solo' },
 ];
 
@@ -70,15 +70,13 @@ function chainOf(nodes: readonly HeapNode[], setting: Extract<TypeSetting, { sta
   return { chain, edges };
 }
 
-/** What annotate.c must draw from SETTLED_LINE on with these settings; null while B29 applies. */
-export function expectedDrawing(watch: Listed): Expected | null {
+/** What annotate.c must draw from SETTLED_LINE on with these settings. */
+export function expectedDrawing(watch: Listed): Expected {
   const settingOf = (name: string) => (Object.hasOwn(watch.settings, name) ? watch.settings[name] : null);
   const lists = [
     { setting: settingOf('struct item'), nodes: ITEMS },
     { setting: settingOf('struct node'), nodes: [SOLO] },
   ];
-  // B29: a type set to Not Visualized is still drawn, so there is nothing right to compare.
-  if (lists.some(({ setting }) => setting?.status === 'notVisualized')) return null;
   const drawn = lists.flatMap(({ setting, nodes }) => (setting?.status === 'linkedList' ? [chainOf(nodes, setting, watch)] : []));
   return { chains: drawn.map((list) => list.chain).sort(), edges: drawn.flatMap((list) => list.edges).sort() };
 }

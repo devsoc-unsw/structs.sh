@@ -25,7 +25,7 @@ export const configRolesImmediate = always(() => model().rolesDifference === nul
 /** An open select offers exactly its type's fields, in order. */
 export const fieldsOffered = always(() => model().optionsDifference === null);
 
-/** annotate.c from line 37 on, at a fresh step (B32), is drawn as its settings say within 4s, while nothing changes (B29 gated). */
+/** annotate.c from line 37 on is drawn as its settings say within 4s, while nothing changes. */
 export const drawingShown = always(() => {
   const drawing = model().drawing;
   if (drawing === null || drawing.difference === null) return true;
@@ -36,7 +36,7 @@ export const drawingShown = always(() => {
   }).within(4, 'seconds');
 });
 
-/** At a fresh step of any program, no variable that is off, or not a row, is labelled within 3s, while nothing changes. */
+/** At any step of any program, no variable that is off, or not a row, is labelled within 3s, while nothing changes. */
 export const noWrongLabels = always(() => {
   const labels = model().labels;
   if (labels === null || labels.wrong.length === 0) return true;

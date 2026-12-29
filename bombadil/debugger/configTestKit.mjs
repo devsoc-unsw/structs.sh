@@ -48,8 +48,8 @@ export const settingsWith = (changes) => ({ ...DEFAULTS, ...changes });
 
 export const view = ({ tab = 'configure', typesOpen = true, stackOpen = true } = {}) => ({ tab, typesOpen, stackOpen });
 export const empty = (shownView = view()) => ({ status: 'empty', view: shownView });
-export const listed = ({ shownView = view(), types = ANNOTATE_TYPES, settings = DEFAULTS, stack = {}, latest = 0, changedAt = 0 } = {}) =>
-  ({ status: 'listed', view: shownView, types, settings, stack, latest, changedAt });
+export const listed = ({ shownView = view(), types = ANNOTATE_TYPES, settings = DEFAULTS, stack = {}, latest = 0 } = {}) =>
+  ({ status: 'listed', view: shownView, types, settings, stack, latest });
 
 // Stack rows of annotate.c from line 37 on, in the order shown ------------------
 export const ANNOTATE_ROWS = ['int count', 'struct pair p', 'struct item * list', 'struct item * last', 'struct node * solo', 'int * num'];
@@ -82,9 +82,9 @@ export const drawing = (bands, edges, extra = []) => ({
 /** annotate.c drawn with the default settings, as measured: 10 20 30, and 4 in a band below. */
 export const DEFAULT_DRAWING = deepFreeze(drawing(
   [band(100, ['10', 'list'], ['20'], ['30', 'last']), band(700, ['4', 'solo'])],
-  ['0x102d0-0x102b0', '0x102b0-0x10290'],
+  ['0x1002d0-0x1002b0', '0x1002b0-0x100290'],
 ));
-export const DEFAULT_EXPECTED = deepFreeze({ chains: [['10<-list', '20', '30<-last'], ['4<-solo']], edges: ['0x102b0-0x10290', '0x102d0-0x102b0'] });
+export const DEFAULT_EXPECTED = deepFreeze({ chains: [['10<-list', '20', '30<-last'], ['4<-solo']], edges: ['0x1002b0-0x100290', '0x1002d0-0x1002b0'] });
 
 // Assertions --------------------------------------------------------------------
 const plain = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));

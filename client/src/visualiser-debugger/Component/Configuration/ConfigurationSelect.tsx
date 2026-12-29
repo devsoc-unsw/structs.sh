@@ -1,25 +1,23 @@
 import styles from '@/styles/Configuration.module.css';
-import { useState } from 'react';
 import Select from '@/components/Select';
 import { SelectItem } from '@/components/Select/Select';
 import { NativeTypeName, Name } from '../../Types/programState';
 
 const ConfigurationSelect = ({
+  value,
   fields,
   handleUpdateAnnotation,
 }: {
+  value: string;
   fields: { typeName: NativeTypeName; name: Name }[];
   handleUpdateAnnotation: (name: string, typeName: string) => void;
 }) => {
-  const [value, setValue] = useState(fields[0]?.name);
-
   const handleValueChange = (newValue: string) => {
     const foundField = fields.find((field) => field.name === newValue);
     if (!foundField) {
       console.error('Field not found');
       return;
     }
-    setValue(newValue);
     handleUpdateAnnotation(foundField.name, foundField.typeName);
   };
 

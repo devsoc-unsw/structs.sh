@@ -1,8 +1,7 @@
 // What the Configure tab should show (2c.3), as a pure reducer over what the
 // person did: the tab and sections shown, each type's role and fields, and
 // the stack roles chosen by variable name. Settings survive section toggles
-// and tabs, as they should (B30, for the types' settings, is gated in configActions.ts). Unit tested
-// in Node.
+// and tabs. Unit tested in Node.
 import { canBeList, type FieldName, type TypeInfo } from './annotatePrograms.ts';
 
 export type TypeSetting =
@@ -27,8 +26,6 @@ export type ConfigWatch =
       stack: Readonly<Record<string, Role>>;
       /** The latest step's index. */
       latest: number;
-      /** The latest step's index when a setting last changed (0 at first). */
-      changedAt: number;
     };
 
 type Listed = Extract<ConfigWatch, { status: 'listed' }>;
@@ -107,7 +104,7 @@ export const stackRoleOf = (watch: ConfigWatch, row: string): Role => {
 const withSetting = (watch: Listed, name: string, setting: TypeSetting): ConfigWatch => {
   const before = settingOf(watch, name);
   if (before !== null && sameSetting(before, setting)) return watch;
-  return { ...watch, settings: { ...watch.settings, [name]: setting }, changedAt: watch.latest };
+  return { ...watch, settings: { ...watch.settings, [name]: setting } };
 };
 
 function onStepArrived(state: ConfigWatch, event: Extract<ConfigEvent, { type: 'stepArrived' }>): ConfigWatch {
@@ -115,7 +112,7 @@ function onStepArrived(state: ConfigWatch, event: Extract<ConfigEvent, { type: '
     case 'empty': {
       const settings: Record<string, TypeSetting> = {};
       for (const type of event.types) settings[type.name] = defaultSetting(type);
-      return { status: 'listed', view: state.view, types: event.types, settings, stack: {}, latest: event.latest, changedAt: 0 };
+      return { status: 'listed', view: state.view, types: event.types, settings, stack: {}, latest: event.latest };
     }
     case 'listed':
       return state.latest === event.latest ? state : { ...state, latest: event.latest };
@@ -156,7 +153,7 @@ function onFieldChosen(state: Listed, event: Extract<ConfigEvent, { type: 'field
 function onStackRole(state: Listed, event: Extract<ConfigEvent, { type: 'stackRoleChosen' }>): ConfigWatch {
   if (stackRoleOf(state, event.row) === event.role) return state;
   const { name } = splitRow(event.row);
-  return { ...state, stack: { ...state.stack, [name]: event.role }, changedAt: state.latest };
+  return { ...state, stack: { ...state.stack, [name]: event.role } };
 }
 
 function onSectionToggled(state: ConfigWatch, section: 'types' | 'stack'): ConfigWatch {

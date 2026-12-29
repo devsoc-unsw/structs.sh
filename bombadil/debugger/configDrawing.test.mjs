@@ -1,8 +1,8 @@
 // configDrawing.ts: what annotate.c must draw from SETTLED_LINE on, and the
-// same shape read from the page (2c.3). Heap, from the contract: 0x102d0 (id 10,
-// weight 10.5, next 0x102b0, prev 0x0), 0x102b0 (20, 20.5, next 0x10290, prev
-// 0x102d0), 0x10290 (30, 30.5, next 0x0, prev 0x102b0); list -> 0x102d0, last
-// -> 0x10290; solo -> one struct node (value 4, next NULL); num points at a
+// same shape read from the page (2c.3). Heap, from the contract: 0x1002d0 (id 10,
+// weight 10.5, next 0x1002b0, prev 0x0), 0x1002b0 (20, 20.5, next 0x100290, prev
+// 0x1002d0), 0x100290 (30, 30.5, next 0x0, prev 0x1002b0); list -> 0x1002d0, last
+// -> 0x100290; solo -> one struct node (value 4, next NULL); num points at a
 // stack int. Every heap node of a type set to a list is drawn; a stack pointer
 // that is on labels the node it points at. A chain is a row of nodes (same y
 // within 2px) ordered by x, a node written `text<-names`; a label belongs to the
@@ -23,12 +23,12 @@ const same = (exp, shown, why) => expectCall('drawingDifference', drawingDiffere
 const differs = (exp, shown, parts, why) => expectProblem('drawingDifference', drawingDifference, [exp, shown], parts, why);
 const NV = 'notVisualized';
 const LL = 'linkedList';
-const NEXT_EDGES = ['0x102b0-0x10290', '0x102d0-0x102b0'];
-const PREV_EDGES = ['0x10290-0x102b0', '0x102b0-0x102d0'];
+const NEXT_EDGES = ['0x1002b0-0x100290', '0x1002d0-0x1002b0'];
+const PREV_EDGES = ['0x100290-0x1002b0', '0x1002b0-0x1002d0'];
 /** listed annotate.c with item and node set as given. */
 const withLists = (itemData, itemNext, nodeData, stack = {}) => listed({
   settings: settingsWith({ 'struct item': listNode(itemData, `struct item * ${itemNext}`), 'struct node': listNode(nodeData, 'struct node * next') }),
-  stack, latest: 29, changedAt: 3,
+  stack, latest: 29,
 });
 
 describe('expectedDrawing: every Node Data and Next Node of annotate.c', () => {
@@ -38,10 +38,10 @@ describe('expectedDrawing: every Node Data and Next Node of annotate.c', () => {
     ['int id', 'prev', ['30<-last', '20', '10<-list'], PREV_EDGES],
     ['double weight', 'next', ['10.5<-list', '20.5', '30.5<-last'], NEXT_EDGES],
     ['double weight', 'prev', ['30.5<-last', '20.5', '10.5<-list'], PREV_EDGES],
-    ['struct item * next', 'next', ['0x102b0<-list', '0x10290', '0x0<-last'], NEXT_EDGES],
-    ['struct item * next', 'prev', ['0x0<-last', '0x10290', '0x102b0<-list'], PREV_EDGES],
-    ['struct item * prev', 'next', ['0x0<-list', '0x102d0', '0x102b0<-last'], NEXT_EDGES],
-    ['struct item * prev', 'prev', ['0x102b0<-last', '0x102d0', '0x0<-list'], PREV_EDGES],
+    ['struct item * next', 'next', ['0x1002b0<-list', '0x100290', '0x0<-last'], NEXT_EDGES],
+    ['struct item * next', 'prev', ['0x0<-last', '0x100290', '0x1002b0<-list'], PREV_EDGES],
+    ['struct item * prev', 'next', ['0x0<-list', '0x1002d0', '0x1002b0<-last'], NEXT_EDGES],
+    ['struct item * prev', 'prev', ['0x1002b0<-last', '0x1002d0', '0x0<-list'], PREV_EDGES],
   ];
   // '0x0<-solo' sorts before chains led by '1', '3' or '0x1' (third character '0' < '1') and after those led by
   // '0x0<-l' ('l' < 's'): the item chain comes first only when it starts with a NULL pointer and a label.
@@ -78,11 +78,11 @@ describe('expectedDrawing: the stack labels', () => {
   });
 });
 
-describe('expectedDrawing: null while B29 applies', () => {
-  it('null while a type that can be drawn is Not Visualized', () => {
-    expected(listed({ settings: settingsWith({ 'struct item': NOT_VISUALIZED }) }), null, 'B29: item is still drawn');
-    expected(listed({ settings: settingsWith({ 'struct node': NOT_VISUALIZED }) }), null, 'B29: node is still drawn');
-    expected(listed({ settings: settingsWith({ 'struct item': NOT_VISUALIZED, 'struct node': NOT_VISUALIZED }) }), null, 'B29: both');
+describe('expectedDrawing: Not Visualized and impossible types', () => {
+  it('omits any type set to Not Visualized', () => {
+    expected(listed({ settings: settingsWith({ 'struct item': NOT_VISUALIZED }) }), { chains: [['4<-solo']], edges: [] }, 'item off: only solo is drawn');
+    expected(listed({ settings: settingsWith({ 'struct node': NOT_VISUALIZED }) }), { chains: [['10<-list', '20', '30<-last']], edges: NEXT_EDGES }, 'node off: only item is drawn');
+    expected(listed({ settings: settingsWith({ 'struct item': NOT_VISUALIZED, 'struct node': NOT_VISUALIZED }) }), { chains: [], edges: [] }, 'both off: nothing is drawn');
   });
   it('pair, which cannot be drawn, does not count; impossible draws nothing', () => {
     expected(listed({ settings: settingsWith({ 'struct pair': IMPOSSIBLE }), latest: 29 }), DEFAULT_EXPECTED, 'the error shows, the drawing is unchanged');
@@ -96,7 +96,7 @@ describe('drawnAs', () => {
   it('orders nodes by x and sorts chains and edges, whatever the page order', () => {
     const top = band(100, ['4', 'solo']);
     const bottom = band(700, ['10', 'list'], ['20'], ['30', 'last']);
-    const shuffled = { nodes: [bottom.nodes[2], top.nodes[0], bottom.nodes[0], bottom.nodes[1]], edges: ['0x102b0-0x10290', '0x102d0-0x102b0'].reverse(), labels: [...bottom.labels, ...top.labels].reverse() };
+    const shuffled = { nodes: [bottom.nodes[2], top.nodes[0], bottom.nodes[0], bottom.nodes[1]], edges: ['0x1002b0-0x100290', '0x1002d0-0x1002b0'].reverse(), labels: [...bottom.labels, ...top.labels].reverse() };
     drawn(shuffled, DEFAULT_EXPECTED, 'the node band above the item band changes nothing');
   });
   it('allows 2px of jitter in y and in a label x', () => {
@@ -129,17 +129,17 @@ describe('drawingDifference', () => {
     same({ chains: [['4<-a,b']], edges: [] }, drawing([band(100, ['4', 'a', 'b'])], []), 'several names');
   });
   it('a missing, extra or swapped node', () => {
-    differs(DEFAULT_EXPECTED, drawing([ITEM_BAND(['10', 'list'], ['30', 'last']), SOLO], ['0x102d0-0x102b0', '0x102b0-0x10290']), ['20'], '20 is missing');
+    differs(DEFAULT_EXPECTED, drawing([ITEM_BAND(['10', 'list'], ['30', 'last']), SOLO], ['0x1002d0-0x1002b0', '0x1002b0-0x100290']), ['20'], '20 is missing');
     differs(DEFAULT_EXPECTED, drawing([ITEM_BAND(['10', 'list'], ['20'], ['30', 'last'], ['40']), SOLO], NEXT_EDGES), ['40'], '40 is extra');
     differs(DEFAULT_EXPECTED, drawing([ITEM_BAND(['20', 'list'], ['10'], ['30', 'last']), SOLO], NEXT_EDGES), ['10<-list', '20<-list'], '10 and 20 swapped');
     differs(DEFAULT_EXPECTED, drawing([ITEM_BAND(['10', 'list'], ['20'], ['30', 'last'])], NEXT_EDGES), ['4<-solo'], 'the node chain is missing');
     differs(DEFAULT_EXPECTED, drawing([ITEM_BAND(['10', 'list'], ['20'], ['30', 'last'], ['4', 'solo'])], NEXT_EDGES), ['4<-solo'], 'all in one row: one chain instead of two');
   });
   it('a missing, extra or swapped edge', () => {
-    differs(DEFAULT_EXPECTED, drawing([ITEM_BAND(['10', 'list'], ['20'], ['30', 'last']), SOLO], ['0x102d0-0x102b0']), ['0x102b0-0x10290'], 'an edge is missing');
-    differs(DEFAULT_EXPECTED, drawing([ITEM_BAND(['10', 'list'], ['20'], ['30', 'last']), SOLO], [...NEXT_EDGES, '0x10290-0x102b0']), ['0x10290-0x102b0'], 'an extra edge');
-    differs(DEFAULT_EXPECTED, drawing([ITEM_BAND(['10', 'list'], ['20'], ['30', 'last']), SOLO], ['0x102b0-0x10290', '0x102b0-0x102d0']), ['0x102d0-0x102b0', '0x102b0-0x102d0'], 'an edge the wrong way round');
-    differs(DEFAULT_EXPECTED, drawing([ITEM_BAND(['10', 'list'], ['20'], ['30', 'last']), SOLO], []), ['0x102b0-0x10290'], 'no edges at all');
+    differs(DEFAULT_EXPECTED, drawing([ITEM_BAND(['10', 'list'], ['20'], ['30', 'last']), SOLO], ['0x1002d0-0x1002b0']), ['0x1002b0-0x100290'], 'an edge is missing');
+    differs(DEFAULT_EXPECTED, drawing([ITEM_BAND(['10', 'list'], ['20'], ['30', 'last']), SOLO], [...NEXT_EDGES, '0x100290-0x1002b0']), ['0x100290-0x1002b0'], 'an extra edge');
+    differs(DEFAULT_EXPECTED, drawing([ITEM_BAND(['10', 'list'], ['20'], ['30', 'last']), SOLO], ['0x1002b0-0x100290', '0x1002b0-0x1002d0']), ['0x1002d0-0x1002b0', '0x1002b0-0x1002d0'], 'an edge the wrong way round');
+    differs(DEFAULT_EXPECTED, drawing([ITEM_BAND(['10', 'list'], ['20'], ['30', 'last']), SOLO], []), ['0x1002b0-0x100290'], 'no edges at all');
   });
   it('a missing, extra or swapped label', () => {
     differs(DEFAULT_EXPECTED, drawing([ITEM_BAND(['10', 'list'], ['20'], ['30']), SOLO], NEXT_EDGES), ['30<-last'], 'last is missing');

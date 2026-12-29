@@ -14,10 +14,7 @@ import {
 import { useQueue } from './useQueue';
 
 const addToTimeline = (state: ProgramState) => {
-  const { parser, userAnnotation } = useGlobalStore.getState().visualizer;
-  useFrontendStateStore
-    .getState()
-    .pushOrReplaceLatestStep(state, parser.parseState(state, userAnnotation));
+  useFrontendStateStore.getState().pushOrReplaceLatestStep(state, undefined);
 };
 
 const printCompileCommand = () => {

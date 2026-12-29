@@ -43,16 +43,14 @@ type Model = {
   rolesDifference: string | null;
   /** The open select offers other fields than its type has. */
   optionsDifference: string | null;
-  /** annotate.c from SETTLED_LINE on, at a fresh step (B32), while B29 does not apply. */
+  /** annotate.c from SETTLED_LINE on, at any step. */
   drawing: { subject: string; expected: Expected; difference: string | null } | null;
-  /** A fresh step whose variables were once seen as rows. */
+  /** Any step whose variables were once seen as rows. */
   labels: { subject: string; wrong: string[] } | null;
   /** `afterChoice`: this state's action chose a role or a field. */
   menus: { afterChoice: boolean; closed: boolean; select: boolean };
   /** Choices and drawing comparisons made in this session, for annotate.c from SETTLED_LINE on. */
   work: number;
-  /** Compile clicks since the page loaded. */
-  sessions: number;
   /** annotate.c's `list`, `last` or `solo` is turned off. */
   labelOff: boolean;
   /** A check still open: the generator only waits until it is met or too old. */
@@ -78,8 +76,6 @@ let menusSubject: string | null = null;
  * edited, so they hold in later sessions too, also while Inspect hides the rows.
  */
 const rowsByStep: Record<string, string[]> = {};
-/** Compile clicks since the page loaded. */
-let sessions = 0;
 let session: Session = NEW_SESSION;
 const checks: Record<Obligation, Check> = { config: NO_CHECK, drawing: NO_CHECK, labels: NO_CHECK, menus: NO_CHECK };
 
@@ -177,7 +173,6 @@ function follow(state: State, latest: number, line: number | null): { did: strin
   if (clickLabel(action) === 'Compile') {
     const dropped = watch.status === 'listed' && (!areTypesDefault(watch) || Object.keys(watch.stack).length > 0);
     watch = transition(watch, { type: 'compiled' });
-    sessions += 1;
     session = sessionTransition(session, { type: 'compiled' });
     did.push('compiled', ...(dropped ? ['recompileDropped'] : []));
   }
@@ -222,15 +217,13 @@ function nextModel(state: State): Model {
   const program = compile.status === 'started' ? compile.program.name : null;
   const shown = readShownConfig(doc);
   const drawn = readDrawing(doc);
-  // B32: a step made before the last change keeps its old drawing, so only fresh steps are compared.
-  const fresh = watch.status === 'listed' && index >= watch.changedAt;
   // Before a step is shown the slider says 0 too, with no line and no rows (B11).
   if (watch.status === 'listed' && line !== null && shown.stack !== null) rowsByStep[`${program}:${index}`] = shown.stack.map((row) => row.text);
   // Only the session's own file highlights a line, so while another is open nothing is expected.
-  const expected = watch.status === 'listed' && program === 'annotate.c' && line !== null && line >= SETTLED_LINE && fresh ? expectedDrawing(watch) : null;
+  const expected = watch.status === 'listed' && program === 'annotate.c' && line !== null && line >= SETTLED_LINE ? expectedDrawing(watch) : null;
   const drawing = expected && { subject: `${subject}:${index}`, expected, difference: drawingDifference(expected, drawn) };
   const rows = rowsByStep[`${program}:${index}`] ?? null;
-  const labels = fresh && rows ? { subject: `${subject}:${index}`, wrong: wrongLabels(watch, rows, drawn) } : null;
+  const labels = watch.status === 'listed' && rows ? { subject: `${subject}:${index}`, wrong: wrongLabels(watch, rows, drawn) } : null;
   const shownMenus = menusShown(doc);
   const closed = shownMenus.menus === 0 && !shownMenus.select && !shownMenus.bodyBlocked;
   if (chose) {
@@ -272,7 +265,6 @@ function nextModel(state: State): Model {
     labels,
     menus: { afterChoice: chose, closed, select: shownMenus.select },
     work: workOf(session),
-    sessions,
     labelOff: isLabelOff(watch),
     waitFor: open ?? null,
     did,

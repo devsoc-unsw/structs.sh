@@ -13,13 +13,11 @@
 // Escape; while a role menu is open only its choices or its button.
 // While a check is still open (configExtractor.ts, waitFor) they only wait,
 // so no fast action can hide a wrong panel or drawing.
-// Gates for client bugs (docs/bombadil-findings.md) are marked B30 and B31;
-// B29 and B32 are gated in the comparisons (configDrawing.ts, configExtractor.ts).
 import { actions, weighted, type ActionTemplate } from '@antithesishq/bombadil/browser';
 import { reload } from '@antithesishq/bombadil/browser/defaults/actions';
 import type { ActionGenerator } from '@antithesishq/bombadil';
 import type { ClickTarget } from '../visualiser/clickTarget.ts';
-import { ANNOTATE_PROGRAMS, canBeList } from './annotatePrograms.ts';
+import { ANNOTATE_PROGRAMS } from './annotatePrograms.ts';
 import { scrollHeader, scrollRow, seedConfigure, stepTo } from './configCustom.ts';
 import { configCell, type ConfigModel } from './configExtractor.ts';
 import type { Field, Section } from './configPage.ts';
@@ -65,10 +63,6 @@ const file = (names: readonly string[]) =>
   fileClicks((t) => t.files.filter((target) => names.includes(fingerprintLabel(target.fingerprint) ?? '')));
 const OTHER_PROGRAMS = Object.keys(ANNOTATE_PROGRAMS).filter((name) => name !== 'annotate.c');
 
-/** Types that can be drawn but are set to Not Visualized. */
-const offTypes = (watch: ConfigWatch): string[] =>
-  watch.status === 'listed' ? watch.types.filter((type) => canBeList(type) && watch.settings[type.name]?.status === 'notVisualized').map((type) => type.name) : [];
-
 /** Role buttons of a section's rows in view, and a scroll to those out of view. */
 const roleClicks = (section: Section) => pick((t) => t.roles.filter((r) => r.section === section).map((r) => r.target));
 /** annotate.c's variables that point at a drawn node: turning one off changes the drawing. */
@@ -92,11 +86,7 @@ const selectsOf = (program: string | null, watch: ConfigWatch): [number, ActionG
     : [[4, pick((t) => t.selects.map((s) => s.target))]];
 const selectScrolls = actions(() => configTargets.current.selects.filter((s) => s.target === null).map((s) => scrollRow('types', s.row)));
 
-/**
- * Many steps in one go: to line 37, to the end of annotate.c, or a few
- * more. Steps after a change are fresh (B32), so from line 37 on the
- * settings are changed with steps still to come.
- */
+/** Many steps in one go: to line 37, to the end of annotate.c, or a few more. */
 const stepRun = (model: ConfigModel): ActionGenerator<ActionTemplate> => {
   const { latest } = model;
   // Only while Step forward can be clicked: after the end it stays disabled.
@@ -109,19 +99,8 @@ const stepRun = (model: ConfigModel): ActionGenerator<ActionTemplate> => {
   ]);
 };
 
-/**
- * B30: the types' settings live in the components, so the Types rows leaving
- * the page reset them. Types is closed and Configure left only while every
- * type has its default settings.
- */
-const canCloseTypes = (watch: ConfigWatch): boolean => areTypesDefault(watch);
-const canLeaveConfigure = (watch: ConfigWatch): boolean => areTypesDefault(watch);
-
 /** Whether a section header has the focus, as after a click on it, and may be toggled. */
-function canPressHeader(watch: ConfigWatch): boolean {
-  const { focused } = configTargets.current;
-  return focused !== null && (focused === 'stack' || !watch.view.typesOpen || canCloseTypes(watch));
-}
+const canPressHeader = (): boolean => configTargets.current.focused !== null;
 /** Enter or Space on the focused header. */
 const headerKeys = (): ActionGenerator<ActionTemplate> =>
   weighted([
@@ -167,17 +146,16 @@ function startActions(): ActionGenerator<ActionTemplate> {
   ]);
 }
 
-/** B31: steps made before the type rows are on the page draw nothing, so the first step is made with Configure selected and Types open. */
+/** Before the first step: step forward whether Configure/Types are open or not, or toggle the view first. */
 function firstStepActions(watch: ConfigWatch): ActionGenerator<ActionTemplate> {
   const { view } = watch;
   const inConfigure = view.tab === 'configure';
-  const ready = inConfigure && view.typesOpen;
   return weighted([
-    [ready ? 10 : 0, forward],
-    [inConfigure ? 0 : 10, tab('configure')],
-    [inConfigure && !view.typesOpen ? 10 : 0, header('types')],
-    [inConfigure && canLeaveConfigure(watch) ? 3 : 0, tab('inspect')],
-    [inConfigure && view.typesOpen ? 1 : 0, header('types')],
+    [10, forward],
+    [inConfigure ? 0 : 3, tab('configure')],
+    [inConfigure && !view.typesOpen ? 3 : 0, header('types')],
+    [inConfigure ? 3 : 0, tab('inspect')],
+    [inConfigure && view.typesOpen ? 2 : 0, header('types')],
     [1, theme],
   ]);
 }
@@ -188,10 +166,7 @@ function sessionActions(model: ConfigModel, watch: ConfigWatch): ActionGenerator
   const { latest, index, program } = model;
   const annotate = program === 'annotate.c';
   const settled = !annotate || latest >= SETTLED_INDEX;
-  // B30 keeps Types open and Configure selected once a type is changed, so every third session leaves the types alone,
-  // and so do all from the second on until a step was made in Inspect with a label off.
   const rarestDone = seen.has('stepWithOffInInspect');
-  const typesAlone = model.sessions % 3 === 2 || (model.sessions > 2 && !rarestDone);
   const inConfigure = view.tab === 'configure';
   const stackChanged = watch.status === 'listed' && Object.keys(watch.stack).length > 0;
   const changed = watch.status === 'listed' && (!areTypesDefault(watch) || stackChanged);
@@ -208,36 +183,30 @@ function sessionActions(model: ConfigModel, watch: ConfigWatch): ActionGenerator
   }
   // It makes the rarest mix first: a label turned off, then a step made in Inspect, where it must stay off.
   // Only at a settled step: an earlier one can show another function's variables, without a label to turn off.
-  if (typesAlone && annotate && index >= SETTLED_INDEX && latest < LAST_INDEX && canLeaveConfigure(watch) && !rarestDone) {
+  if (annotate && index >= SETTLED_INDEX && latest < LAST_INDEX && !rarestDone) {
     if (model.labelOff) return tab('inspect');
     return weighted([[6, labelledClicks], [1, scrolls], [view.stackOpen ? 0 : 6, header('stack')]]);
   }
-  // From line 37 on a step back or forward is a cheap new comparison, also of a step made before a change (B32).
   const inSettled = annotate && index >= SETTLED_INDEX;
   const done = model.work >= (annotate ? WORK_IN_ANNOTATE : WORK_ELSEWHERE);
   const atEnd = configTargets.current.forward.length === 0 || (annotate && latest >= LAST_INDEX);
   return weighted([
     [latest >= LAST_INDEX ? 0 : settled ? 2 : 10, stepRun(model)],
-    // A setting must hold for the steps that arrive after it.
-    // At an earlier step a change is not compared (B32): go on to the latest.
-    [index < latest ? 30 : inSettled && latest < LAST_INDEX ? (stackChanged ? untried(6, 'stepWithOff') : 3) : 1, forward],
-    [index > 0 ? (index === latest ? 3 : 8) : 0, back],
-    [typesAlone ? 0 : settled ? untried(3, 'typeRole', 'impossible') : 3, roleClicks('types')],
-    // B29 leaves no drawing to compare while a type that can be drawn is off: turning it back on is likely.
-    [offTypes(watch).length > 0 ? 8 : 0, pick((t) => t.roles.filter((r) => offTypes(watch).includes(r.row)).map((r) => r.target))],
+    [index < latest ? 12 : inSettled && latest < LAST_INDEX ? (stackChanged ? untried(6, 'stepWithOff') : 3) : 1, forward],
+    [index > 0 ? (index === latest ? 5 : 8) : 0, back],
+    [settled ? untried(3, 'typeRole', 'impossible') : 3, roleClicks('types')],
     [untried(2, 'nonPointerOn'), roleClicks('stack')],
     [annotate ? untried(5, 'stackRole') : 0, labelledClicks],
-    ...(typesAlone ? [] : selectsOf(program, watch)),
+    ...selectsOf(program, watch),
     [2, scrolls],
-    [typesAlone ? 0 : 1, selectScrolls],
-    [view.typesOpen ? (canCloseTypes(watch) ? untried(2, 'closed:types') : 0) : 12, header('types')],
-    // Stack choices must survive closing their section.
+    [1, selectScrolls],
+    [view.typesOpen ? untried(2, 'closed:types') : 12, header('types')],
     [view.stackOpen ? (stackChanged ? untried(2, 'closedWithChoices') : 1) : 12, header('stack')],
-    [canPressHeader(watch) ? untried(4, 'headerKey:enter', 'headerKey:space') : 0, headerKeys()],
+    [canPressHeader() ? untried(4, 'headerKey:enter', 'headerKey:space') : 0, headerKeys()],
     // Inspect is visited mostly with steps still to come, so steps are made there too.
-    [canLeaveConfigure(watch) ? (latest >= LAST_INDEX || !annotate ? 1 : stackChanged ? untried(8, 'stepWithOffInInspect') : 3) : 0, tab('inspect')],
+    [latest >= LAST_INDEX || !annotate ? 2 : stackChanged ? untried(8, 'stepWithOffInInspect') : 3, tab('inspect')],
     // A closed section must still be closed on coming back.
-    [canLeaveConfigure(watch) && !(view.typesOpen && view.stackOpen) ? untried(4, 'tab:configureWithClosed') : 0, tab('inspect')],
+    [!(view.typesOpen && view.stackOpen) ? untried(4, 'tab:configureWithClosed') : 0, tab('inspect')],
     [1, theme],
     // A session is left (recompiled, another program, a reload) once enough was done in it, most often at its end.
     // annotate.c shows the most, so another program is soon left for it.
@@ -284,9 +253,6 @@ export const configActions: ActionGenerator<ActionTemplate> = actions(() => {
   if (model.menus.select) return selectActions(targets).generate();
   if (targets.roles.some((r) => r.menuOpen)) return menuActions(targets).generate();
   if (compileWatch.status !== 'started') return startActions().generate();
-  // B31: the first step can take a while to arrive (Step forward is disabled meanwhile); Configure and Types must stay open until then.
-  // A first step that never arrives is the stepping spec's to find.
-  if (model.latest < 0 && targets.forward.length === 0) return ['Wait'];
   const watch = model.watch as ConfigWatch;
   return (model.latest < 0 ? firstStepActions(watch) : sessionActions(model, watch)).generate();
 });

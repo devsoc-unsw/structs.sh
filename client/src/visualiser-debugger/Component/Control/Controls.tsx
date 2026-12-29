@@ -11,8 +11,6 @@ import { useCompilerStatusStore } from '@/Services/debugger/compilerStatusStore'
 import { useFrontendStateStore } from '@/visualiser-debugger/Store/frontendStateStore';
 import { Button } from '@/components/Button';
 import Slider from '@/components/Timeline/Slider';
-import { useGlobalStore } from '@/visualiser-debugger/Store/globalStateStore';
-import { isInitialProgramState } from '@/visualiser-debugger/Types/programState';
 import {
   DEFAULT_MESSAGE_DURATION,
   useToastStateStore,
@@ -46,8 +44,6 @@ const afterStepFetched = (stage: ControlsStage): ControlsStage =>
   stage === 'fetchingStepThenPlay' ? 'playRequested' : 'idle';
 
 const Controls = ({ showConsole }: { showConsole: () => void }) => {
-  const { latestProgramState } = useGlobalStore();
-  const { userAnnotation, parser } = useGlobalStore().visualizer;
   const { startDebugging, requestSteps, requestNextStep } = useDebugger(showConsole);
   const { states, currentIndex, stepForward, stepBackward, jumpToState, isActive } =
     useFrontendStateStore();
@@ -114,25 +110,6 @@ const Controls = ({ showConsole }: { showConsole: () => void }) => {
       setStage('idle');
     }
   }, [stage, currentIndex, setMessage, buffer, states.length]);
-
-  useEffect(() => {
-    if (isInitialProgramState(latestProgramState)) {
-      return;
-    }
-
-    if (latestProgramState && userAnnotation) {
-      const newParsedState = parser.parseState(latestProgramState, userAnnotation);
-      useFrontendStateStore.getState().pushOrReplaceLatestStep(latestProgramState, newParsedState);
-    } else {
-      let issue = 'something';
-      if (!latestProgramState) {
-        issue = 'latestProgramState';
-      } else if (!userAnnotation) {
-        issue = 'localsAnnotations';
-      }
-      console.error(`Unable to parse program state: ${issue} is undefined`);
-    }
-  }, [latestProgramState, userAnnotation, parser]);
 
   return (
     <div className={styles.timeline}>

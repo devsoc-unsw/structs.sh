@@ -2,9 +2,8 @@
 // the first step of a session; the first step lists the types with their
 // default settings. Type settings: Not Visualized, a list with its Node Data and
 // Next Node, or impossible (the error). Stack roles go by variable name for the
-// whole session, and only what the user chose is kept. changedAt is the latest
-// step at the last real change of a setting. The view (tab, open sections) and
-// the settings survive toggles and tabs (B30 is gated); Compile empties it.
+// whole session, and only what the user chose is kept. The view (tab, open
+// sections) and the settings survive toggles and tabs; Compile empties it.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
@@ -20,7 +19,7 @@ const expectSame = (state, event, why) => expectSameFirst('transition', transiti
 const play = (start, steps, why) => steps.reduce((state, [event, expected]) => expectNext(state, event, expected, why), start);
 const LL = 'linkedList';
 const NV = 'notVisualized';
-const AT5 = { latest: 5, changedAt: 0 };
+const AT5 = { latest: 5 };
 
 describe('FRESH_CONFIG and defaultSetting', () => {
   it('FRESH_CONFIG is empty in Configure with both sections open', () => {
@@ -37,21 +36,21 @@ describe('FRESH_CONFIG and defaultSetting', () => {
 });
 
 describe('stepArrived and compiled', () => {
-  it('the first step lists the types with their default settings, no stack choice, changedAt 0', () => {
+  it('the first step lists the types with their default settings and no stack choice', () => {
     expectNext(FRESH_CONFIG, stepArrived(0), listed(), 'measured: the first step fills both sections');
     const shownView = view({ tab: 'inspect', typesOpen: false });
     expectNext(empty(shownView), stepArrived(0), listed({ shownView }), 'the view is kept');
     expectNext(FRESH_CONFIG, stepArrived(0, []), listed({ types: [], settings: {} }), 'functions.c: no types to list');
   });
   it('a later step changes only latest; types and settings stay', () => {
-    const before = listed({ settings: settingsWith({ 'struct pair': IMPOSSIBLE }), stack: { list: NV }, latest: 3, changedAt: 2 });
-    expectNext(before, stepArrived(4), { ...before, latest: 4 }, 'settings hold for new steps; changedAt is not a setting change');
+    const before = listed({ settings: settingsWith({ 'struct pair': IMPOSSIBLE }), stack: { list: NV }, latest: 3 });
+    expectNext(before, stepArrived(4), { ...before, latest: 4 }, 'settings hold for new steps');
     expectNext(before, stepArrived(4, []), { ...before, latest: 4 }, 'the types are listed once per session');
     expectSame(before, stepArrived(3), 'the same latest step: nothing changes');
   });
   it('compiled empties it and keeps the view; settings and stack choices are dropped', () => {
     const shownView = view({ stackOpen: false });
-    expectNext(listed({ shownView, settings: settingsWith({ 'struct item': NOT_VISUALIZED }), stack: { list: NV }, latest: 9, changedAt: 4 }), COMPILED, empty(shownView), 'measured: Compile drops them all');
+    expectNext(listed({ shownView, settings: settingsWith({ 'struct item': NOT_VISUALIZED }), stack: { list: NV }, latest: 9 }), COMPILED, empty(shownView), 'measured: Compile drops them all');
     play(listed({ stack: { list: NV }, latest: 2 }), [
       [COMPILED, empty()],
       [stepArrived(0), listed()],
@@ -63,15 +62,15 @@ describe('stepArrived and compiled', () => {
 describe('typeRoleChosen', () => {
   it('Not Visualized on a list, then Linked List Node again: the first choices, not the old ones', () => {
     play(listed({ settings: settingsWith({ 'struct item': listNode('double weight', 'struct item * prev') }), ...AT5 }), [
-      [typeRole('struct item', NV), listed({ settings: settingsWith({ 'struct item': NOT_VISUALIZED }), latest: 5, changedAt: 5 })],
-      [typeRole('struct item', LL), listed({ latest: 5, changedAt: 5 })],
+      [typeRole('struct item', NV), listed({ settings: settingsWith({ 'struct item': NOT_VISUALIZED }), latest: 5 })],
+      [typeRole('struct item', LL), listed({ latest: 5 })],
     ], 'turning a type on gives the default setting of a list');
   });
   it('Linked List Node on a type that cannot be a list: impossible; Not Visualized brings it back', () => {
     play(listed(AT5), [
-      [typeRole('struct pair', LL), listed({ settings: settingsWith({ 'struct pair': IMPOSSIBLE }), latest: 5, changedAt: 5 })],
-      [stepArrived(6), listed({ settings: settingsWith({ 'struct pair': IMPOSSIBLE }), latest: 6, changedAt: 5 })],
-      [typeRole('struct pair', NV), listed({ latest: 6, changedAt: 6 })],
+      [typeRole('struct pair', LL), listed({ settings: settingsWith({ 'struct pair': IMPOSSIBLE }), latest: 5 })],
+      [stepArrived(6), listed({ settings: settingsWith({ 'struct pair': IMPOSSIBLE }), latest: 6 })],
+      [typeRole('struct pair', NV), listed({ latest: 6 })],
     ], 'measured: the error shows, no selects');
   });
   it('choosing the role a type already has changes nothing', () => {
@@ -89,20 +88,20 @@ describe('typeRoleChosen', () => {
 
 describe('fieldChosen', () => {
   const DATA = ['int id', 'double weight', 'struct item * next', 'struct item * prev'];
-  it('Node Data: any of the four fields of item; changedAt becomes latest', () => {
+  it('Node Data: any of the four fields of item', () => {
     for (const choice of DATA.slice(1)) {
-      expectNext(listed(AT5), fieldChosen('struct item', 'data', choice), listed({ settings: settingsWith({ 'struct item': listNode(choice, 'struct item * next') }), latest: 5, changedAt: 5 }), 'a field item offers');
+      expectNext(listed(AT5), fieldChosen('struct item', 'data', choice), listed({ settings: settingsWith({ 'struct item': listNode(choice, 'struct item * next') }), latest: 5 }), 'a field item offers');
     }
   });
   it('Next Node: prev, then back to next', () => {
     play(listed(AT5), [
-      [fieldChosen('struct item', 'next', 'struct item * prev'), listed({ settings: settingsWith({ 'struct item': listNode('int id', 'struct item * prev') }), latest: 5, changedAt: 5 })],
-      [stepArrived(7), listed({ settings: settingsWith({ 'struct item': listNode('int id', 'struct item * prev') }), latest: 7, changedAt: 5 })],
-      [fieldChosen('struct item', 'next', 'struct item * next'), listed({ latest: 7, changedAt: 7 })],
-    ], 'each real change moves changedAt to latest');
-    expectNext(listed(AT5), fieldChosen('struct node', 'data', 'struct node * next'), listed({ settings: settingsWith({ 'struct node': listNode('struct node * next', 'struct node * next') }), latest: 5, changedAt: 5 }), 'node data can be its next pointer');
+      [fieldChosen('struct item', 'next', 'struct item * prev'), listed({ settings: settingsWith({ 'struct item': listNode('int id', 'struct item * prev') }), latest: 5 })],
+      [stepArrived(7), listed({ settings: settingsWith({ 'struct item': listNode('int id', 'struct item * prev') }), latest: 7 })],
+      [fieldChosen('struct item', 'next', 'struct item * next'), listed({ latest: 7 })],
+    ], 'each real change updates the field');
+    expectNext(listed(AT5), fieldChosen('struct node', 'data', 'struct node * next'), listed({ settings: settingsWith({ 'struct node': listNode('struct node * next', 'struct node * next') }), latest: 5 }), 'node data can be its next pointer');
   });
-  it('the choice a select already shows changes nothing, changedAt included', () => {
+  it('the choice a select already shows changes nothing', () => {
     expectSame(listed(AT5), fieldChosen('struct item', 'data', 'int id'), 'measured: choosing the checked option again');
     expectSame(listed(AT5), fieldChosen('struct item', 'next', 'struct item * next'), 'the same Next Node');
   });
@@ -147,19 +146,19 @@ describe('stackRoleOf', () => {
 });
 
 describe('stackRoleChosen', () => {
-  it('records the choice by name and moves changedAt', () => {
+  it('records the choice by name', () => {
     play(listed(AT5), [
-      [stackRole('struct item * list', NV), listed({ stack: { list: NV }, latest: 5, changedAt: 5 })],
-      [stepArrived(8), listed({ stack: { list: NV }, latest: 8, changedAt: 5 })],
-      [stackRole('int count', LL), listed({ stack: { list: NV, count: LL }, latest: 8, changedAt: 8 })],
+      [stackRole('struct item * list', NV), listed({ stack: { list: NV }, latest: 5 })],
+      [stepArrived(8), listed({ stack: { list: NV }, latest: 8 })],
+      [stackRole('int count', LL), listed({ stack: { list: NV, count: LL }, latest: 8 })],
     ], 'only what the user chose is kept, by variable name');
   });
   it('turning a choice back keeps it as an explicit choice, so it holds for the name everywhere', () => {
     const back = play(listed({ stack: { count: LL }, ...AT5 }), [
-      [stackRole('int count', NV), listed({ stack: { count: NV }, latest: 5, changedAt: 5 })],
+      [stackRole('int count', NV), listed({ stack: { count: NV }, latest: 5 })],
     ], 'count off after on');
     expectCall('stackRoleOf', stackRoleOf, [back, 'int * count'], NV, 'the client stores null for the name: a pointer named count is off too');
-    expectNext(listed({ stack: { list: NV }, ...AT5 }), stackRole('struct item * list', LL), listed({ stack: { list: LL }, latest: 5, changedAt: 5 }), 'list back on');
+    expectNext(listed({ stack: { list: NV }, ...AT5 }), stackRole('struct item * list', LL), listed({ stack: { list: LL }, latest: 5 }), 'list back on');
   });
   it('choosing what the row already shows changes nothing, whatever its default', () => {
     expectSame(listed(AT5), stackRole('struct item * list', LL), 'a pointer is on by default');
@@ -174,7 +173,6 @@ describe('stackRoleChosen', () => {
       assert.equal(next.status, 'listed', `${name}: still listed`);
       assert.ok(Object.hasOwn(next.stack, name) && next.stack[name] === NV, `stackRoleChosen(int * ${name}, notVisualized) should record ${show(name)}: ${show(NV)} as an own key; got ${show(next.stack)}`);
       assert.equal(Object.keys(next.stack).length, 1, `only ${show(name)} was chosen; got keys ${show(Object.keys(next.stack))}`);
-      assert.equal(next.changedAt, 5, `a real change moves changedAt to 5; got ${next.changedAt}`);
       assert.equal(stackRoleOf(next, `int * ${name}`), NV, `stackRoleOf should read the choice for ${show(name)} back`);
       expectSame(listed(AT5), stackRole(`int * ${name}`, LL), `${show(name)} is a pointer, on by default`);
     }
@@ -197,10 +195,10 @@ describe('the view: sections and tabs', () => {
     expectSame(FRESH_CONFIG, tabSelected('configure'), 'already Configure');
     expectSame(listed({ shownView: view({ tab: 'inspect' }) }), tabSelected('inspect'), 'already Inspect');
   });
-  it('settings, stack choices and changedAt survive toggles and tabs (what is right; B30 gated)', () => {
+  it('settings and stack choices survive toggles and tabs', () => {
     const settings = settingsWith({ 'struct item': listNode('double weight', 'struct item * prev'), 'struct pair': IMPOSSIBLE, 'struct node': NOT_VISUALIZED });
-    const start = listed({ settings, stack: { list: NV, count: LL }, latest: 12, changedAt: 9 });
-    const at = (shownView) => listed({ shownView, settings, stack: { list: NV, count: LL }, latest: 12, changedAt: 9 });
+    const start = listed({ settings, stack: { list: NV, count: LL }, latest: 12 });
+    const at = (shownView) => listed({ shownView, settings, stack: { list: NV, count: LL }, latest: 12 });
     play(start, [
       [toggled('types'), at(view({ typesOpen: false }))],
       [tabSelected('inspect'), at(view({ tab: 'inspect', typesOpen: false }))],
@@ -245,7 +243,7 @@ describe('every state and event', () => {
     }
   });
   it('DEFAULTS are what the first step of annotate.c gives', () => {
-    expectCall('transition', transition, [FRESH_CONFIG, stepArrived(0, ANNOTATE_TYPES)], listed({ settings: DEFAULTS, latest: 0, changedAt: 0 }), 'item and node lists, pair off; changedAt 0 at first');
+    expectCall('transition', transition, [FRESH_CONFIG, stepArrived(0, ANNOTATE_TYPES)], listed({ settings: DEFAULTS, latest: 0 }), 'item and node lists, pair off');
   });
 });
 
