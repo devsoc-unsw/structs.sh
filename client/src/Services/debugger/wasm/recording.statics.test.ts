@@ -222,4 +222,30 @@ describe('recordRun: static variables inside a function', () => {
     },
     CLANG_TIMEOUT
   );
+
+  it(
+    'stays fast with a large static array of structs that hold no pointers',
+    async () => {
+      const source = [
+        'struct point { int x, y; };', // 1
+        'int main(void) {', // 2
+        '    static struct point grid[50000];', // 3
+        '    for (int i = 0; i < 1000; i++) {', // 4
+        '        grid[i].x = i;', // 5
+        '    }', // 6
+        '    return grid[7].x;', // 7
+        '}', // 8
+      ].join('\n');
+
+      // Looking through the whole array for pointers at every step takes over 30 seconds.
+      const { end, steps } = await record('grid.c', source, { timeLimitMs: 5_000 });
+
+      expect(end, `grid.c: how it ended, after ${steps.length} steps in at most 5 seconds`).toEqual(
+        {
+          exitCode: 7,
+        }
+      );
+    },
+    CLANG_TIMEOUT
+  );
 });

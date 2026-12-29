@@ -28,15 +28,15 @@ export type RememberedStructsOptions = {
 type WalkStage =
   | { from: 'variables'; found: ReachedStruct[] }
   | {
-      from: 'remembered' | 'statics' | 'rememberedFromStatics';
+      from: 'remembered' | 'statics';
       found: ReachedStruct[];
-      earlier: ReachedStruct[][];
+      earlier: ReachedStruct[];
       byStart: ReachedByStart | null;
     };
 type LaterStage = Exclude<WalkStage, { from: 'variables' }>;
 
 const earlierByStart = (stage: LaterStage) => {
-  stage.byStart ??= indexReachedByStart(stage.earlier.flat());
+  stage.byStart ??= indexReachedByStart(stage.earlier);
   return stage.byStart;
 };
 
@@ -46,13 +46,12 @@ type ArrayType = Extract<DebugType, { kind: 'array' }>;
  * The structs on the heap that the variables of every frame reach, following
  * pointers through struct fields, arrays and tables of pointers. A pointer is
  * only followed into memory `allocationOf` says is live. The ordinary variables
- * are walked first, then what's `remembered` from them, then the static
- * variables, which can outlive what they point to, then what's
- * `rememberedFromStatics`, those only static variables have reached. What's
- * found first wins: a struct that overlaps one found in an earlier stage isn't
- * recorded or followed, unless it's that struct, or one is a field inside the
- * other. The first struct found at an address has its entry, until an ordinary
- * variable, or what's remembered from one, finds one that starts with it.
+ * are walked first, then what's `remembered`, then the static variables, which
+ * can outlive what they point to. What's found first wins: a struct that
+ * overlaps one found in an earlier stage isn't recorded or followed, unless it's
+ * that struct, or one is a field inside the other. The first struct found at an
+ * address has its entry, until a stage before the statics finds one that starts
+ * with it.
  */
 export const readHeap = (
   types: DebugType[],
@@ -62,8 +61,7 @@ export const readHeap = (
   allocationOf: (address: number) => Allocation | null,
   /** Called now and then during a long walk; it may throw to stop it. */
   checkTime: () => void = () => {},
-  remembered: RememberedStructsOptions = {},
-  rememberedFromStatics: RememberedStructsOptions = {}
+  remembered: RememberedStructsOptions = {}
 ): Record<string, HeapEntry> => {
   /** The type of the struct that has each heap entry, by address. */
   const entryTypes = new Map<number, number>();
@@ -98,10 +96,8 @@ export const readHeap = (
   let stage: WalkStage = { from: 'variables', found: [] };
   const startStage = (from: LaterStage['from']) => {
     const earlier = stage.from === 'variables' ? [] : stage.earlier;
-    stage = { from, found: [], earlier: [...earlier, stage.found], byStart: null };
+    stage = { from, found: [], earlier: [...earlier, ...stage.found], byStart: null };
   };
-  const stageRemembers = () =>
-    stage.from === 'variables' || stage.from === 'remembered' ? remembered : rememberedFromStatics;
 
   const lowestSlotScanned = new Map<string, number>();
   const scanPointerTable = (slotType: number, slotSize: number, firstSlot: number) => {
@@ -136,9 +132,8 @@ export const readHeap = (
           break;
         case 'remembered':
         case 'statics':
-        case 'rememberedFromStatics':
           if (clashesWithReached(types, earlierByStart(stage), ...struct)) {
-            stageRemembers().onOverlapped?.(address, index);
+            remembered.onOverlapped?.(address, index);
             return;
           }
           break;
@@ -148,10 +143,10 @@ export const readHeap = (
       stage.found.push(struct);
 
       const entryType = entryTypes.get(address);
-      const mayReplace = stage.from === 'variables' || stage.from === 'remembered';
+      const mayReplace = stage.from !== 'statics';
       if (entryType === undefined || (mayReplace && startsWithStruct(types, index, entryType))) {
         entryTypes.set(address, index);
-        stageRemembers().onRemembered?.(address, index);
+        remembered.onRemembered?.(address, index);
       }
     }
     type.fields
@@ -207,9 +202,6 @@ export const readHeap = (
   walk();
   startStage('statics');
   statics.forEach(({ type, address }) => visit(type, address));
-  walk();
-  startStage('rememberedFromStatics');
-  visitInGivenOrder(rememberedFromStatics.roots ?? []);
   walk();
 
   // Read only now, so that one replaced on the way isn't read for nothing.

@@ -136,7 +136,6 @@ export const recordRun = async (
   const typeTable = createTypeTable(debug.types);
   const { types } = typeTable;
   const remembered = createRememberedStructs(types, allocationOf);
-  const rememberedFromStatics = createRememberedStructs(types, allocationOf);
   const shareUnchanged = createHeapSharing();
   let recordedSize = 0;
 
@@ -146,27 +145,11 @@ export const recordRun = async (
     const variables = readVariables(types, call.at.variables(), view);
     const frames = calls.map(({ at }) => at?.variables() ?? []);
     const { heap, size: heapSize } = shareUnchanged(
-      readHeap(
-        types,
-        frames,
-        view,
-        allocationOf,
-        checkTime,
-        {
-          roots: remembered.roots(),
-          onRemembered: remembered.remember,
-          onOverlapped: (address, type) => {
-            remembered.forget(address, type);
-            // Each struct is walked once a step, so a later stage won't do this.
-            rememberedFromStatics.forget(address, type);
-          },
-        },
-        {
-          roots: rememberedFromStatics.roots(),
-          onRemembered: rememberedFromStatics.remember,
-          onOverlapped: rememberedFromStatics.forget,
-        }
-      )
+      readHeap(types, frames, view, allocationOf, checkTime, {
+        roots: remembered.roots(),
+        onRemembered: remembered.remember,
+        onOverlapped: remembered.forget,
+      })
     );
     const size = JSON.stringify(variables).length + heapSize;
     if (recordedSize + size > sizeLimit) throw new LimitReached({ sizeLimit });
@@ -245,14 +228,12 @@ export const recordRun = async (
         } else if (event.type === 'freed') {
           allocations.remove(unsigned(event.pointer));
           remembered.freed(unsigned(event.pointer));
-          rememberedFromStatics.freed(unsigned(event.pointer));
         } else if (event.pointer !== 0) {
           const old = unsigned(event.old);
           const start = unsigned(event.pointer);
           const size = unsigned(event.size);
           allocations.remove(old);
           remembered.reallocated(old, start, size);
-          rememberedFromStatics.reallocated(old, start, size);
           allocations.add(start, size);
         }
       },
