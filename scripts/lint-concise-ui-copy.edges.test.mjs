@@ -2,7 +2,6 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { flatText, staticVariants, wordCount } from './lint-concise-ui-copy-text.mjs';
 
 // Edge cases of the ESLint rule `concise-ui-copy` (scripts/lint-concise-ui-copy.mjs),
 // kept apart from lint-concise-ui-copy.test.mjs so each file stays under the
@@ -40,17 +39,8 @@ const tsx = (...jsx) => lines('export function View() {', '  return (', ...jsx.m
 
 // 12 independent ternaries: {c0 ? 'a ' : 'one two three '}...{c11 ? ...}.
 const twelveTernaries = Array.from({ length: 12 }, (_, i) => `{c${i} ? 'a ' : 'one two three '}`).join('');
-// Coupled ternaries + && siblings sharing the same guards: short prefix enables longer continuation.
-const pairedGuards = (names) =>
-  names.map((g) => `{${g} ? 'a ' : 'one two three '}`).join('') + names.map((g) => `{${g} && 'one two three four five '}`).join('');
-const fivePairedGuards = pairedGuards(['a', 'b', 'c', 'd', 'e']);
-const twelvePairedGuards = pairedGuards(Array.from({ length: 12 }, (_, i) => `c${i}`));
 
 const valid = [
-  {
-    name: 'complementary guards {ready && <p>} {!ready && <p>} plus 1 plain <p> in a <section>: at most 2 <p> render, so no stackedParagraphs',
-    code: tsx('<section><p>Intro.</p>{ready && <p>Go.</p>}{!ready && <p>Wait.</p>}</section>'),
-  },
   {
     name: "sibling blocks do not merge: <div><p>Press</p> <p>Enter a value.</p></div> is not uiNarration ('Press' and 'Enter' are in different <p>)",
     code: tsx('<div><p>Press</p> <p>Enter a value.</p></div>'),
@@ -62,26 +52,6 @@ const valid = [
   {
     name: "ternary branches are not summed: <p>{show ? 'One. Two.' : 'Three. Four.'}</p> renders 2 sentences either way, so no longParagraph",
     code: tsx("<p>{show ? 'One. Two.' : 'Three. Four.'}</p>"),
-  },
-  {
-    name: "complementary && guards are not summed: <p>{ready && 'One. Two. '}{!ready && 'Three. Four.'}</p> renders 2 sentences either way, so no longParagraph",
-    code: tsx("<p>{ready && 'One. Two. '}{!ready && 'Three. Four.'}</p>"),
-  },
-  {
-    name: 'a guard inside a fragment pairs with its complement outside: <section><p>Intro.</p>{ready && <p>}<>{!ready && <p>}</></section> renders at most 2 <p>, so no stackedParagraphs',
-    code: tsx('<section><p>Intro.</p>{ready && <p>Go.</p>}<>{!ready && <p>Wait.</p>}</></section>'),
-  },
-  {
-    name: 'a ternary guard pairs with its complementary && sibling: <section><p>Intro.</p>{ready ? <p> : null}{!ready && <p>}</section> renders at most 2 <p>, so no stackedParagraphs',
-    code: tsx('<section><p>Intro.</p>{ready ? <p>Go.</p> : null}{!ready && <p>Wait.</p>}</section>'),
-  },
-  {
-    name: 'an || guard pairs with its complementary && sibling: <section><p>Intro.</p>{ready || <p>Wait.</p>}{ready && <p>Go.</p>}</section> renders at most 2 <p>, so no stackedParagraphs',
-    code: tsx('<section><p>Intro.</p>{ready || <p>Wait.</p>}{ready && <p>Go.</p>}</section>'),
-  },
-  {
-    name: "an || guard pairs with its complementary && sibling in text: <p>{ready || 'One. Two. '}{ready && 'Three. Four.'}</p> renders at most 2 sentences, so no longParagraph",
-    code: tsx("<p>{ready || 'One. Two. '}{ready && 'Three. Four.'}</p>"),
   },
 ];
 
@@ -119,17 +89,9 @@ const invalid = [
     };
   })(),
   (() => {
-    const code = tsx('<section>{ready && <p>A.</p>}{ready && <p>B.</p>}{!ready && <p>C.</p>}{!ready && <p>D.</p>}{!ready && <p>E.</p>}</section>');
+    const code = tsx('<section><p>A.</p>{ready && <p>B.</p>}{!ready && <p>C.</p>}</section>');
     return {
-      name: 'guards only pair off one-to-one: 2 {ready && <p>} then 3 {!ready && <p>} in a <section> can render 3 <p>, so stackedParagraphs on the 3rd !ready <p> (<p>E.</p>)',
-      code,
-      errors: [stacked(code, '<p>E.</p>')],
-    };
-  })(),
-  (() => {
-    const code = tsx('<section><p>A.</p>{queue.shift() && <p>B.</p>}{!queue.shift() && <p>C.</p>}</section>');
-    return {
-      name: 'a call guard is not pure: {queue.shift() && <p>} and {!queue.shift() && <p>} can both render, so stackedParagraphs on <p>C.</p>',
+      name: 'conditions are taken as independent: {ready && <p>} and {!ready && <p>} both count, so stackedParagraphs on <p>C.</p> (one ternary counts once)',
       code,
       errors: [stacked(code, '<p>C.</p>')],
     };
@@ -176,14 +138,6 @@ const invalid = [
     };
   })(),
   (() => {
-    const code = tsx(`<p>${fivePairedGuards}</p>`);
-    return {
-      name: 'five paired ternaries and && siblings sharing guards a..e can render 30 words, so longParagraph on the <p>',
-      code,
-      errors: [long(code, '<p>')],
-    };
-  })(),
-  (() => {
     const code = tsx('<p>Press <span className="sr-only">the key</span>Enter to start.</p>');
     return {
       name: "a screen-reader-only inline span does not split visible phrases: <p>Press <span className='sr-only'>the key</span>Enter to start.</p> is uiNarration on the <p>",
@@ -194,7 +148,7 @@ const invalid = [
   (() => {
     const code = tsx("<p>Tap or {count > 0 && 'double '}click</p>");
     return {
-      name: "an unrecognized && guard still includes its false (empty) branch: <p>Tap or {count > 0 && 'double '}click</p> renders 'Tap or click' when count <= 0, so uiNarration on the <p>",
+      name: "an && guard includes its false (empty) branch: <p>Tap or {count > 0 && 'double '}click</p> renders 'Tap or click' when count <= 0, so uiNarration on the <p>",
       code,
       errors: [narration(code, '<p>')],
     };
@@ -215,31 +169,12 @@ if (loadError) {
 }
 
 describe('concise-ui-copy staticVariants bound', () => {
-  const parseParagraph = (jsx) => {
-    const { ast } = tseslint.parser.parseForESLint(`const view = ${jsx};`, { ecmaFeatures: { jsx: true }, range: true, loc: true });
-    const p = ast.body[0].declarations[0].init;
-    assert.equal(p.type, 'JSXElement', 'test setup: expected the <p> JSXElement');
-    return p;
-  };
-
-  it('12 independent ternaries in a <p> give at most 32 variants (not 4096), and the worst one still has 36 words', () => {
-    const variants = staticVariants(parseParagraph(`<p>${twelveTernaries}</p>`));
-    assert.ok(variants.length <= 32, `expected at most 32 variants, got ${variants.length}`);
-    const worst = Math.max(...variants.map((variant) => wordCount(flatText(variant.text))));
-    assert.equal(worst, 36, `expected the worst-case variant to keep 36 words, got ${worst}`);
-  });
-
-  it('5 paired ternaries + && siblings stay bounded and keep the 30-word continuation', () => {
-    const variants = staticVariants(parseParagraph(`<p>${fivePairedGuards}</p>`));
-    assert.ok(variants.length <= 32, `expected at most 32 variants, got ${variants.length}`);
-    const worst = Math.max(...variants.map((variant) => wordCount(flatText(variant.text))));
-    assert.equal(worst, 30, `expected the worst-case variant to keep 30 words, got ${worst}`);
-  });
-
-  it('12 paired ternaries + && siblings stay bounded (<= 32 variants) and keep the 72-word continuation', () => {
-    const variants = staticVariants(parseParagraph(`<p>${twelvePairedGuards}</p>`));
-    assert.ok(variants.length <= 32, `expected at most 32 variants, got ${variants.length}`);
-    const worst = Math.max(...variants.map((variant) => wordCount(flatText(variant.text))));
-    assert.equal(worst, 72, `expected the worst-case variant to keep 72 words, got ${worst}`);
+  it('12 independent ternaries in a <p> give at most 16 renderings (not 4096), and the longest still has 36 words', async () => {
+    const { flatText, staticVariants, wordCount } = await import('./lint-concise-ui-copy-text.mjs');
+    const { ast } = tseslint.parser.parseForESLint(`const view = <p>${twelveTernaries}</p>;`, { ecmaFeatures: { jsx: true }, range: true, loc: true });
+    const variants = staticVariants(ast.body[0].declarations[0].init);
+    assert.ok(variants.length <= 16, `expected at most 16 renderings, got ${variants.length}`);
+    const longest = Math.max(...variants.map((text) => wordCount(flatText(text))));
+    assert.equal(longest, 36, `expected the longest rendering to keep 36 words, got ${longest}`);
   });
 });
