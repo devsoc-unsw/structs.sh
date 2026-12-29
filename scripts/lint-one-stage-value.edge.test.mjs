@@ -89,6 +89,11 @@ const noExhaustiveDepsInvalid = [
     errors: [{ messageId: 'noExhaustiveDepsDisable' }],
   },
   {
+    name: 'noExhaustiveDepsDisable: inline /* eslint "react-hooks/exhaustive-deps": "off" -- temporary */ is still off despite the -- description, so it must report noExhaustiveDepsDisable',
+    code: lines('/* eslint "react-hooks/exhaustive-deps": "off" -- temporary */', 'const x = 1;'),
+    errors: [{ messageId: 'noExhaustiveDepsDisable' }],
+  },
+  {
     name: 'noExhaustiveDepsDisable: inline /* eslint react-hooks/exhaustive-deps: 0 */ numeric-off rule-config comment must report noExhaustiveDepsDisable',
     code: lines('/* eslint react-hooks/exhaustive-deps: 0 */', 'const x = 1;'),
     errors: [{ messageId: 'noExhaustiveDepsDisable' }],
@@ -106,6 +111,10 @@ const noExhaustiveDepsInvalid = [
 ];
 
 const flatStageEdgeValid = [
+  {
+    name: "flatStageWithNullables: a union member whose stage is one literal ('open') may have 2 optional fields, and must pass with 0 errors",
+    code: lines("type DialogState = { status: 'closed' } | { status: 'open'; draft?: string; error?: string };"),
+  },
   {
     name: 'flatStageWithNullables: DialogProps with local discriminated object union DialogState and optional props must pass with 0 errors',
     code: lines(
@@ -136,25 +145,6 @@ const flatStageEdgeValid = [
     ),
   },
   {
-    name: 'flatStageWithNullables: inner object-union alias FetchState genuinely shadowing outer scalar alias inside helper() must pass with 0 errors',
-    code: lines(
-      "type FetchState = 'idle' | 'ready';",
-      'function helper() {',
-      "  type FetchState = { status: 'idle' } | { status: 'ready'; data: string };",
-      '  interface Props { state: FetchState; className?: string; onClose?: () => void; }',
-      '  return null as unknown as Props;',
-      '}',
-    ),
-  },
-  {
-    name: 'flatStageWithNullables: qualified Flow.State resolves namespace object union (NOT outer type State = "a" | "b") and must pass with 0 errors',
-    code: lines(
-      "namespace Flow { export type State = { status: 'closed' } | { status: 'open'; draft: string }; }",
-      "type State = 'a' | 'b';",
-      'interface Props { state: Flow.State; className?: string; onClose?: () => void; }',
-    ),
-  },
-  {
     name: 'flatStageWithNullables: imported unresolved qualified Api.DialogState (*State suffix) must pass with 0 errors',
     code: lines(
       "import type * as Api from './api';",
@@ -182,14 +172,10 @@ const flatStageEdgeInvalid = [
     errors: [{ messageId: 'flatStageWithNullables' }],
   },
   {
-    name: 'flatStageWithNullables: inner scalar alias FetchState genuinely shadowing outer object-union alias inside helper() must report flatStageWithNullables',
+    name: 'flatStageWithNullables: fields typed by a nullable alias, type MaybeString = string | null, must report flatStageWithNullables',
     code: lines(
-      "type FetchState = { status: 'idle' } | { status: 'ready'; data: string };",
-      'function helper() {',
-      "  type FetchState = 'idle' | 'ready';",
-      '  interface Bad { state: FetchState; data?: string; error?: string; }',
-      '  return null as unknown as Bad;',
-      '}',
+      'type MaybeString = string | null;',
+      "interface Bad { stage: 'idle' | 'done'; data: MaybeString; error: MaybeString; }",
     ),
     errors: [{ messageId: 'flatStageWithNullables' }],
   },
@@ -230,24 +216,6 @@ const flatStageEdgeInvalid = [
     code: lines(
       'interface Bad { state: LaterStage; data?: string; error?: string; }',
       "type LaterStage = 'idle' | 'ready';",
-    ),
-    errors: [{ messageId: 'flatStageWithNullables' }],
-  },
-  {
-    name: 'flatStageWithNullables: qualified Flow.Tag resolves namespace scalar union (NOT outer type Tag = string) and must report flatStageWithNullables',
-    code: lines(
-      "namespace Flow { export type Tag = 'idle' | 'ready'; }",
-      'type Tag = string;',
-      'interface Bad { status: Flow.Tag; data?: string; error?: string; }',
-    ),
-    errors: [{ messageId: 'flatStageWithNullables' }],
-  },
-  {
-    name: 'flatStageWithNullables: nested qualified Outer.Inner.Tag resolves nested namespace scalar union over outer type Tag = string and must report flatStageWithNullables',
-    code: lines(
-      "namespace Outer { export namespace Inner { export type Tag = 'a' | 'b'; } }",
-      'type Tag = string;',
-      'interface Bad { status: Outer.Inner.Tag; a?: number; b?: number; }',
     ),
     errors: [{ messageId: 'flatStageWithNullables' }],
   },
@@ -335,6 +303,54 @@ const mixedHooksEdgeInvalid = [
       '}',
     ),
     errors: [{ messageId: 'mixedLifecycleHooks' }],
+  },
+  {
+    name: 'mixedLifecycleHooks: useState(false) + useState<ErrorValue>(initialError) with type ErrorValue = string | null must report mixedLifecycleHooks',
+    code: lines(
+      'type ErrorValue = string | null;',
+      'function Loader({ initialError }: { initialError: ErrorValue }) {',
+      '  const [loading, setLoading] = useState(false);',
+      '  const [error, setError] = useState<ErrorValue>(initialError);',
+      '  return [loading, setLoading, error, setError];',
+      '}',
+    ),
+    errors: [{ messageId: 'mixedLifecycleHooks' }],
+  },
+  {
+    name: 'mixedLifecycleHooks: useState<Flag>(false) with type Flag = boolean + nullable useState must report mixedLifecycleHooks',
+    code: lines(
+      'type Flag = boolean;',
+      'function Loader({ initial }: { initial: Flag }) {',
+      '  const [loading, setLoading] = useState<Flag>(initial);',
+      '  const [error, setError] = useState<string | null>(null);',
+      '  return [loading, setLoading, error, setError];',
+      '}',
+    ),
+    errors: [{ messageId: 'mixedLifecycleHooks' }],
+  },
+  {
+    name: "flatStageWithNullables: status: 'idle' | RequestStatus with a local union RequestStatus + 2 optional fields must report flatStageWithNullables",
+    code: lines(
+      "type RequestStatus = 'loading' | 'success' | 'failed';",
+      'interface Loader {',
+      "  status: 'idle' | RequestStatus;",
+      '  data?: string;',
+      '  error?: string;',
+      '}',
+    ),
+    errors: [{ messageId: 'flatStageWithNullables' }],
+  },
+  {
+    name: "flatStageWithNullables: status: 'idle' | RequestStatus with a local enum RequestStatus + 2 optional fields must report flatStageWithNullables",
+    code: lines(
+      'enum RequestStatus { Loading, Failed }',
+      'interface Loader {',
+      "  status: 'idle' | RequestStatus;",
+      '  data?: string;',
+      '  error?: string;',
+      '}',
+    ),
+    errors: [{ messageId: 'flatStageWithNullables' }],
   },
   {
     name: 'mixedLifecycleHooks: boolean useState at component top level + nullable useState inside nested unconditional block in same function must report mixedLifecycleHooks',

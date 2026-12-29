@@ -28,77 +28,45 @@ function unwrapType(type) {
   return current;
 }
 
-const isBooleanTypeNode = (type, scope, typesByScope = new Map()) => foldType(type, scope, typesByScope, BOOLEANNESS) === true;
-const isNullableTypeNode = (type, scope, typesByScope = new Map()) => foldType(type, scope, typesByScope, NULLABILITY) === true;
-
-function isStringLiteralType(type) {
-  const unwrapped = unwrapType(type);
-  return unwrapped?.type === 'TSLiteralType' && unwrapped.literal?.type === 'Literal' && typeof unwrapped.literal.value === 'string';
-}
-
-function qualifiedNames(typeName) {
-  if (typeName?.type === 'Identifier') return [typeName.name];
-  if (typeName?.type === 'TSQualifiedName') {
-    const left = qualifiedNames(typeName.left);
-    return left && typeName.right?.type === 'Identifier' ? [...left, typeName.right.name] : null;
-  }
-  return null;
-}
-
-const tableEntry = (table, name, scope) =>
-  table?.enums.has(name) ? { kind: 'enum' } : table?.interfaces.has(name) ? { kind: 'interface' } : table?.aliases.has(name) ? { kind: 'alias', target: table.aliases.get(name), scope } : undefined;
-
-function* scopeChain(scope) {
-  for (let cur = scope; cur; cur = enclosingNode(cur, SCOPES)) yield cur;
-}
-
-function findNamespaceBlocks(segments, scope, typesByScope) {
-  let bodies = [...scopeChain(scope)].map((cur) => typesByScope.get(cur)?.namespaces.get(segments[0])).find(Boolean);
-  if (!bodies) return null;
-  for (const seg of segments.slice(1, -1)) {
-    bodies = bodies.flatMap((body) =>
-      body.type === 'TSModuleBlock'
-        ? (typesByScope.get(body)?.namespaces.get(seg) ?? [])
-        : body.type === 'TSModuleDeclaration' && body.id?.name === seg && body.body ? [body.body] : [],
-    );
-  }
-  return bodies.filter((body) => body.type === 'TSModuleBlock');
-}
-
-const isTypeParameterOf = (node, name) => node.typeParameters?.type === 'TSTypeParameterDeclaration' && node.typeParameters.params.some((p) => (p.name?.name ?? p.name) === name);
-
-function resolveReference(ref, scope, typesByScope) {
-  const segments = qualifiedNames(ref.typeName) ?? [];
-  const name = segments.at(-1);
-  for (let cur = ref.parent; segments.length === 1 && cur; cur = cur.parent) if (isTypeParameterOf(cur, name)) return { kind: 'typeParameter' };
-  const blocks = segments.length === 1 ? scopeChain(scope) : segments.length > 1 ? findNamespaceBlocks(segments, scope, typesByScope) : [];
-  if (blocks === null) return { kind: 'unresolved', name };
-  for (const block of blocks) {
-    const entry = tableEntry(typesByScope.get(block), name, block);
-    if (entry) return entry;
-  }
-  return { kind: segments.length === 1 ? 'unresolved' : 'unknown', name };
-}
-
-function foldType(type, scope, typesByScope, fold, seen = new Set()) {
+// What a type name declared in this file stands for: an alias's type, or the enum or interface itself. Only one
+// step is followed and scopes are ignored: the first type with a name counts for the whole file.
+function resolveType(type, types) {
   const t = unwrapType(type);
-  if (t?.type === 'TSUnionType') return fold.union(t.types.map((member) => foldType(member, scope, typesByScope, fold, seen)));
-  if (t?.type !== 'TSTypeReference') return fold.leaf(t);
-  const ref = resolveReference(t, scope, typesByScope);
-  if (ref.kind !== 'alias' || seen.has(ref.target)) return fold[ref.kind] ?? fold.unknown;
-  return foldType(ref.target, ref.scope, typesByScope, fold, new Set(seen).add(ref.target));
+  return (t?.type === 'TSTypeReference' && t.typeName.type === 'Identifier' && types?.get(t.typeName.name)) || t;
 }
 
-const LITERAL_COUNT = { leaf: (t) => (isStringLiteralType(t) ? 1 : null), union: (counts) => (counts.includes(null) ? null : counts.reduce((a, b) => a + b, 0)), enum: 2, unknown: null };
-const BOOLEANNESS = { leaf: (t) => (t?.type === 'TSBooleanKeyword' ? true : NULLISH.has(t?.type) ? null : false), union: (each) => each.includes(true) && !each.includes(false), unknown: false };
-const NULLABILITY = { leaf: (t) => NULLISH.has(t?.type), union: (each) => (each.includes(true) ? true : each.includes(undefined) ? undefined : false), enum: false, interface: false, unknown: undefined };
-const nullableType = (type, scope, typesByScope) => foldType(type, scope, typesByScope, NULLABILITY);
+function unionMembers(type, types) {
+  const t = resolveType(type, types);
+  return t?.type === 'TSUnionType' ? t.types.map(unwrapType) : [t];
+}
 
-function isStageTypeNode(type, scope, typesByScope) {
-  const t = unwrapType(type);
-  const ref = t?.type === 'TSTypeReference' ? resolveReference(t, scope, typesByScope) : undefined;
-  if (ref?.kind === 'unresolved') return UNRESOLVED_STAGE_TYPE.test(ref.name);
-  return (foldType(t, scope, typesByScope, LITERAL_COUNT) ?? 0) >= 2;
+const isStringLiteralType = (t) => t?.type === 'TSLiteralType' && t.literal?.type === 'Literal' && typeof t.literal.value === 'string';
+
+function isBooleanTypeNode(type, types) {
+  const members = unionMembers(type, types).filter((t) => !NULLISH.has(t?.type));
+  return members.length > 0 && members.every((t) => t?.type === 'TSBooleanKeyword');
+}
+
+// Undefined when a member is declared in another file, so it can't be told.
+function nullableType(type, types) {
+  const members = unionMembers(type, types);
+  if (members.some((t) => NULLISH.has(t?.type))) return true;
+  return members.some((t) => t?.type === 'TSTypeReference') ? undefined : false;
+}
+const isNullableTypeNode = (type, types) => nullableType(type, types) === true;
+
+// A string literal, or a local enum or union of string literals by name.
+function isStageMember(type, types) {
+  const t = resolveType(type, types);
+  return t?.type === 'TSEnumDeclaration' || unionMembers(t).every(isStringLiteralType);
+}
+
+function isStageTypeNode(type, types) {
+  const t = resolveType(type, types);
+  if (t?.type === 'TSEnumDeclaration') return true;
+  if (t?.type === 'TSTypeReference') return UNRESOLVED_STAGE_TYPE.test((t.typeName.right ?? t.typeName).name);
+  const members = unionMembers(t);
+  return members.length >= 2 && members.every((member) => isStageMember(member, types));
 }
 
 const isBooleanType = (annotation) => isBooleanTypeNode(annotation?.typeAnnotation);
@@ -109,7 +77,7 @@ const isPropertySignature = (member) => member.type === 'TSPropertySignature';
 const isClassProperty = (member) => member.type === 'PropertyDefinition' || member.type === 'TSAbstractPropertyDefinition';
 const isBooleanSignature = (member) => isPropertySignature(member) && isBooleanType(member.typeAnnotation);
 const isBooleanClassProperty = (member) => isClassProperty(member) && (member.typeAnnotation ? isBooleanType(member.typeAnnotation) : isBooleanLiteral(member.value));
-const isNullableOrOptionalMember = (member, scope, typesByScope) => member.optional === true || (member.typeAnnotation ? isNullableTypeNode(member.typeAnnotation.typeAnnotation, scope, typesByScope) : isClassProperty(member) && isNullishInit(member.value));
+const isNullableOrOptionalMember = (member, types) => member.optional === true || (member.typeAnnotation ? isNullableTypeNode(member.typeAnnotation.typeAnnotation, types) : isClassProperty(member) && isNullishInit(member.value));
 const isBooleanDeclarator = (declarator) => declarator.id.type === 'Identifier' && (isBooleanType(declarator.id.typeAnnotation) || isBooleanLiteral(declarator.init));
 const BOOLEAN_HOOKS = new Set(['useState', 'useRef']);
 const hookName = (callee) => (callee.type === 'Identifier' ? callee.name : callee.type === 'MemberExpression' && !callee.computed && callee.object.type === 'Identifier' && callee.object.name === 'React' ? callee.property.name : undefined);
@@ -118,19 +86,18 @@ const returnsBoolean = (node) => isSyncFunction(node) && (node.returnType ? isBo
 const returnsNullable = (node) =>
   isSyncFunction(node) && (node.returnType ? isNullableTypeNode(node.returnType.typeAnnotation) : node.body?.type !== 'BlockStatement' ? isNullishInit(node.body) : node.body.body.some((stmt) => stmt.type === 'ReturnStatement' && isNullishInit(stmt.argument)));
 
-function isBooleanHookCall(init, scope, typesByScope) {
+function isBooleanHookCall(init, types) {
   if (init?.type !== 'CallExpression' || !BOOLEAN_HOOKS.has(hookName(init.callee))) return false;
   const typeArgument = (init.typeArguments ?? init.typeParameters)?.params[0];
-  if (typeArgument) return isBooleanTypeNode(typeArgument, scope, typesByScope);
+  if (typeArgument) return isBooleanTypeNode(typeArgument, types);
   const [initial] = init.arguments;
   return isBooleanLiteral(initial) || (hookName(init.callee) === 'useState' && returnsBoolean(initial));
 }
 
-function isNullableUseStateCall(init, scope, typesByScope) {
+function isNullableUseStateCall(init, types) {
   if (init?.type !== 'CallExpression' || hookName(init.callee) !== 'useState') return false;
-  if (isBooleanHookCall(init, scope, typesByScope)) return false;
   const typeArgument = (init.typeArguments ?? init.typeParameters)?.params[0];
-  const declared = typeArgument ? nullableType(typeArgument, scope, typesByScope) : undefined;
+  const declared = typeArgument ? nullableType(typeArgument, types) : undefined;
   if (declared !== undefined) return declared;
   const [initial] = init.arguments;
   return isNullishInit(initial) || returnsNullable(initial);
@@ -148,12 +115,12 @@ function booleanHookFlagName(declarator) {
   return hookBindingName(declarator, hookName(declarator.init.callee) === 'useState');
 }
 
-function lifecycleHookEntry(declarator, scope, typesByScope) {
+function lifecycleHookEntry(declarator, types) {
   if (declarator.init?.type !== 'CallExpression' || hookName(declarator.init.callee) !== 'useState') return undefined;
   const name = hookBindingName(declarator, true);
   if (name === undefined) return undefined;
-  if (isBooleanHookCall(declarator.init, scope, typesByScope)) return { name, kind: 'boolean' };
-  if (isNullableUseStateCall(declarator.init, scope, typesByScope)) return { name, kind: 'nullable' };
+  if (isBooleanHookCall(declarator.init, types)) return { name, kind: 'boolean' };
+  if (isNullableUseStateCall(declarator.init, types)) return { name, kind: 'nullable' };
   return undefined;
 }
 
@@ -162,7 +129,7 @@ function flagName(declarator, kind) {
   return booleanHookFlagName(declarator);
 }
 
-const SCOPES = new Set(['Program', 'BlockStatement', 'StaticBlock', 'SwitchStatement', 'ForStatement', 'ForInStatement', 'ForOfStatement', 'TSModuleBlock']);
+const SCOPES = new Set(['Program', 'BlockStatement', 'StaticBlock', 'SwitchStatement', 'ForStatement', 'ForInStatement', 'ForOfStatement']);
 const FUNCTION_SCOPES = new Set(['Program', 'FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
 
 function enclosingNode(node, types) {
@@ -201,23 +168,19 @@ export default {
     const reportFlags = (node, names) => {
       if (names.length >= 2) context.report({ node, messageId: 'looseFlags', data: { names: names.join(', ') } });
     };
-    const typesByScope = new Map();
-    const scopeTable = (node) => {
-      const scope = enclosingNode(node, SCOPES);
-      let table = typesByScope.get(scope);
-      if (!table) typesByScope.set(scope, (table = { aliases: new Map(), enums: new Set(), interfaces: new Set(), namespaces: new Map() }));
-      return table;
+    const types = new Map();
+    const declareType = (name, type) => {
+      if (!types.has(name)) types.set(name, type);
     };
     const flatStageCandidates = [];
     const checkFlatStage = ({ node, members, isProperty }) => {
       const properties = members.filter(isProperty);
-      const scope = enclosingNode(node, SCOPES);
       const stageMember = properties.find(
-        (member) => STAGE_KEY.test(keyName(member.key, sourceCode)) && isStageTypeNode(member.typeAnnotation?.typeAnnotation, scope, typesByScope),
+        (member) => STAGE_KEY.test(keyName(member.key, sourceCode)) && isStageTypeNode(member.typeAnnotation?.typeAnnotation, types),
       );
       if (!stageMember) return;
       const nullableNames = properties
-        .filter((member) => member !== stageMember && isNullableOrOptionalMember(member, scope, typesByScope))
+        .filter((member) => member !== stageMember && isNullableOrOptionalMember(member, types))
         .map((member) => keyName(member.key, sourceCode));
       if (nullableNames.length >= 2) {
         context.report({ node, messageId: 'flatStageWithNullables', data: { stage: keyName(stageMember.key, sourceCode), fields: nullableNames.join(', ') } });
@@ -231,17 +194,10 @@ export default {
     const flagsByScope = new Map();
     const lifecycleByFunction = new Map();
     return {
-      TSTypeAliasDeclaration: (node) => scopeTable(node).aliases.set(node.id.name, node.typeAnnotation),
-      TSEnumDeclaration: (node) => scopeTable(node).enums.add(node.id.name),
-      TSModuleDeclaration(node) {
-        if (node.id?.type !== 'Identifier' || !node.body) return;
-        const { namespaces } = scopeTable(node);
-        const bodies = namespaces.get(node.id.name) ?? [];
-        bodies.push(node.body);
-        namespaces.set(node.id.name, bodies);
-      },
+      TSTypeAliasDeclaration: (node) => declareType(node.id.name, unwrapType(node.typeAnnotation)),
+      TSEnumDeclaration: (node) => declareType(node.id.name, node),
       TSInterfaceDeclaration(node) {
-        scopeTable(node).interfaces.add(node.id.name);
+        declareType(node.id.name, node);
         checkMembers(node, node.body.body, isBooleanSignature, isPropertySignature);
       },
       TSTypeLiteral: (node) => checkMembers(node, node.members, isBooleanSignature, isPropertySignature),
@@ -256,7 +212,7 @@ export default {
         for (const declarator of node.declarations) {
           const name = flagName(declarator, node.kind);
           if (name !== undefined) flags.push({ name, declaration: node });
-          hooks.push({ declarator, declaration: node, scope });
+          hooks.push({ declarator, declaration: node });
         }
         flagsByScope.set(scope, flags);
         lifecycleByFunction.set(fnScope, hooks);
@@ -272,7 +228,7 @@ export default {
         }
         for (const [fnScope, declared] of lifecycleByFunction.entries()) {
           if (reportedLooseScopes.has(fnScope) || (fnScope?.body && reportedLooseScopes.has(fnScope.body))) continue;
-          const hooks = declared.map(({ declarator, declaration, scope }) => ({ ...lifecycleHookEntry(declarator, scope, typesByScope), declaration })).filter(({ kind }) => kind);
+          const hooks = declared.map(({ declarator, declaration }) => ({ ...lifecycleHookEntry(declarator, types), declaration })).filter(({ kind }) => kind);
           const boolCount = hooks.filter(({ kind }) => kind === 'boolean').length;
           const nullCount = hooks.filter(({ kind }) => kind === 'nullable').length;
           if ((boolCount >= 1 && nullCount >= 1) || (checkMultipleNullableStates && nullCount >= 2)) {
