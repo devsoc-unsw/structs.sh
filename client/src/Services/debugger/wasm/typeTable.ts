@@ -70,7 +70,28 @@ export const createTypeTable = (debugTypes: (DebugType | VariableLengthArray)[])
     return types.length - 1;
   };
 
-  return { types, sizedType };
+  const pointerHolders = new Map<number, boolean>();
+
+  /**
+   * Whether a value of a type has a pointer anywhere in it. This never goes
+   * round a recursive struct, as one can only contain itself through a pointer.
+   */
+  const holdsPointer = (index: number): boolean => {
+    const known = pointerHolders.get(index);
+    if (known !== undefined) return known;
+    const type = types[index];
+    const holds =
+      type.kind === 'pointer' ||
+      (type.kind === 'array' && holdsPointer(type.of)) ||
+      (type.kind === 'struct' && type.fields.some((field) => holdsPointer(field.type))) ||
+      ((type.kind === 'typedef' || type.kind === 'qualified') &&
+        type.to !== null &&
+        holdsPointer(type.to));
+    pointerHolders.set(index, holds);
+    return holds;
+  };
+
+  return { types, sizedType, holdsPointer };
 };
 
 export type TypeTable = ReturnType<typeof createTypeTable>;

@@ -48,6 +48,8 @@ pub(crate) enum Location {
     /// At the address in this wasm local, as a struct passed by value or a
     /// variable-length array is.
     Local(u32),
+    /// At this address in memory, as a function's `static` variable is.
+    Address(u64),
 }
 
 pub(crate) struct Function {

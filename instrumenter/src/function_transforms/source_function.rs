@@ -103,7 +103,7 @@ fn local_calls(
         .iter()
         .filter_map(|variable| match variable.location {
             Location::Local(index) => Some(index),
-            Location::Frame(_) => None,
+            Location::Frame(_) | Location::Address(_) => None,
         })
         .collect();
     distinct

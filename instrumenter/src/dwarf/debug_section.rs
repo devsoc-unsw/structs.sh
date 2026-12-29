@@ -24,6 +24,7 @@ pub(crate) fn debug_section_json(function_names: &[String], info: &DebugInfo) ->
             let location = match variable.location {
                 Location::Frame(offset) => format!("\"offset\":{offset}"),
                 Location::Local(index) => format!("\"local\":{index}"),
+                Location::Address(address) => format!("\"address\":{address}"),
             };
             let _ = write!(
                 out,

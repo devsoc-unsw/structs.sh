@@ -13,18 +13,25 @@ export type CallFrame = {
 };
 
 /** A variable at a step, with its type's index in the TypeTable. */
-export type LocatedVariable = { name: string; type: number; address: number };
+export type LocatedVariable = {
+  name: string;
+  type: number;
+  address: number;
+  /** How readHeap takes it. One that holds no pointer can't lead to the heap. */
+  heapWalk: 'ordinary' | 'static' | 'skip';
+};
 
 /** null if the address is in a wasm local that wasn't reported. */
-const variableAddress = (variable: DebugVariable, frame: CallFrame): number | null =>
-  'offset' in variable
-    ? frame.frameBase + variable.offset
-    : (frame.locals.get(variable.local) ?? null);
+const variableAddress = (variable: DebugVariable, frame: CallFrame): number | null => {
+  if ('offset' in variable) return frame.frameBase + variable.offset;
+  if ('local' in variable) return frame.locals.get(variable.local) ?? null;
+  return variable.address;
+};
 
-/** The variables in scope at the statement a call is at, innermost scope first. */
+/** The variables in scope at the statement a call is at, in the debug section's order. */
 export const locateVariables = (
   debug: DebugSection,
-  { sizedType }: TypeTable,
+  { sizedType, holdsPointer }: TypeTable,
   frame: CallFrame,
   memory: DataView
 ): LocatedVariable[] => {
@@ -38,7 +45,9 @@ export const locateVariables = (
   return (debug.statements[frame.statement]?.variables ?? []).flatMap((variable) => {
     const address = variableAddress(variable, frame);
     if (address === null) return [];
-    return [{ name: variable.name, type: sizedType(variable.type, readLength), address }];
+    const type = sizedType(variable.type, readLength);
+    const kind = 'address' in variable ? 'static' : 'ordinary';
+    return [{ name: variable.name, type, address, heapWalk: holdsPointer(type) ? kind : 'skip' }];
   });
 };
 

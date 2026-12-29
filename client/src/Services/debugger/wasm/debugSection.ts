@@ -33,13 +33,15 @@ export type VariableLengthArray = {
 };
 
 /**
- * A variable, and where it lives: at an offset from the call's frame base, or
- * at the address in wasm local `local` as the statement starts, as a struct
- * passed by value or a variable-length array does.
+ * A variable, and where it lives: at an offset from the call's frame base, at
+ * the address in wasm local `local` as the statement starts, as a struct passed
+ * by value or a variable-length array does, or always at `address`, as a
+ * function's `static` variable does.
  */
 export type DebugVariable = { name: string; type: number } & (
   | { offset: number }
   | { local: number }
+  | { address: number }
 );
 
 export type DebugSection = {
@@ -48,7 +50,7 @@ export type DebugSection = {
   /** Each statement `structs.line` reports: its line and the variables in scope. */
   statements: {
     line: number;
-    /** Innermost scope first. */
+    /** Innermost scope first, and `static` variables last. */
     variables: DebugVariable[];
   }[];
   types: (DebugType | VariableLengthArray)[];

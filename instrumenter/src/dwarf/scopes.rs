@@ -3,7 +3,7 @@ use std::ops::Range;
 use gimli::{AttributeValue, EndianSlice, Expression, LittleEndian, UnitOffset};
 
 use super::types::{Type, has_unusable_length};
-use super::{Entry, FrameBase, Function, Location, UnitReader, Variable};
+use super::{Entry, FrameBase, Function, LEFT_OUT, Location, UnitReader, Variable};
 
 pub(super) struct Scope {
     ranges: Vec<Range<u64>>,
@@ -26,6 +26,9 @@ struct Declared {
 /// variable list in this order, the order recorded in
 /// `client/src/Services/debugger/wasm/fixtures/gdb-variables.json`
 /// (`i,xs,n,total` inside `sum`'s loop).
+///
+/// `static` variables come last. The debug info doesn't say which block each is
+/// declared in, so any other variable in scope with the same name wins.
 pub(super) fn visible(types: &[Type], scopes: &[Scope], address: u64) -> Vec<Variable> {
     let mut open: Vec<&Scope> = scopes
         .iter()
@@ -51,7 +54,28 @@ pub(super) fn visible(types: &[Type], scopes: &[Scope], address: u64) -> Vec<Var
         listed.extend(usable.into_iter().cloned());
         left_out.extend(unusable.iter().map(|variable| variable.name.as_str()));
     }
+    listed.sort_by_key(is_static);
     listed
+}
+
+fn is_static(variable: &Variable) -> bool {
+    matches!(variable.location, Location::Address(_))
+}
+
+/// Removes the `static` variables the linker left out, and those that share a
+/// name, as nothing says which of them a statement would mean.
+fn remove_unclear_statics(variables: &mut Vec<Declared>) {
+    let names: Vec<String> = variables
+        .iter()
+        .filter(|declared| is_static(&declared.variable))
+        .map(|declared| declared.variable.name.clone())
+        .collect();
+    variables.retain(|Declared { variable, .. }| match variable.location {
+        Location::Address(address) => {
+            address != LEFT_OUT && names.iter().filter(|name| **name == variable.name).count() == 1
+        }
+        Location::Frame(_) | Location::Local(_) => true,
+    });
 }
 
 impl<'a> UnitReader<'a, '_> {
@@ -85,6 +109,8 @@ impl<'a> UnitReader<'a, '_> {
             lengths: Vec::new(),
         }];
         self.scope(node, 0, &mut scopes)?;
+        // clang puts every static variable here, whichever block it's declared in.
+        remove_unclear_statics(&mut scopes[0].variables);
         Ok(Some((function, scopes)))
     }
 
@@ -210,6 +236,7 @@ impl<'a> UnitReader<'a, '_> {
         let location = match operations.next()? {
             Some(gimli::Operation::FrameOffset { offset }) => Location::Frame(offset),
             Some(gimli::Operation::WasmLocal { index }) => Location::Local(index),
+            Some(gimli::Operation::Address { address }) => Location::Address(address),
             _ => return Ok(None),
         };
         // Such as `StackValue`, which makes the local the value, not its address.

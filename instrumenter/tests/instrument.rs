@@ -9,7 +9,7 @@ use wasmparser::{Parser, Payload, Validator};
 
 /// Programs from e2e/programs, and the C files in fixtures/, compiled as the
 /// browser compiles them (see fixtures/README.md).
-const FIXTURES: [(&str, &[u8]); 6] = [
+const FIXTURES: [(&str, &[u8]); 7] = [
     ("hello", include_bytes!("fixtures/hello.wasm")),
     ("functions", include_bytes!("fixtures/functions.wasm")),
     ("linked_list", include_bytes!("fixtures/linked_list.wasm")),
@@ -22,6 +22,7 @@ const FIXTURES: [(&str, &[u8]); 6] = [
         "variable_length",
         include_bytes!("fixtures/variable_length.wasm"),
     ),
+    ("static_local", include_bytes!("fixtures/static_local.wasm")),
 ];
 
 /// Calls the instrumenter adds, which every instrumented program imports.
@@ -245,6 +246,21 @@ fn a_variable_length_array_says_where_its_length_is_stored() {
     assert!(
         !debug.contains(r#"{"name":"__vla_expr0""#),
         "variable_length.wasm structs.debug: no statement should list __vla_expr0, which isn't in the program; got {debug}"
+    );
+}
+
+#[test]
+fn a_static_variable_lives_at_a_fixed_address() {
+    // fixtures/static_local.c: next's total comes after its parameter, by.
+    let debug = debug_section(FIXTURES[6].1);
+    let statement = statement_on_line(&debug, 4);
+    let variables: Option<Vec<&str>> = statement.map(|s| s.split(r#"{"name":"#).skip(1).collect());
+
+    assert!(
+        matches!(variables.as_deref(), Some([by, total])
+            if by.starts_with(r#""by","type":0,"offset":"#)
+                && total.starts_with(r#""total","type":0,"address":"#)),
+        "static_local.wasm structs.debug: the statement on line 4, in next, should list by at an offset from the frame, then total at an address; got {statement:?} in {debug}"
     );
 }
 

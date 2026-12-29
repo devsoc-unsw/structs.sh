@@ -345,4 +345,28 @@ describe('recordRun: the heap', () => {
     },
     CLANG_TIMEOUT
   );
+
+  it(
+    'follows a pointer that a typedef or const hides',
+    async () => {
+      const source = [
+        '#include <stdlib.h>', // 1
+        'struct node { int value; struct node *next; };', // 2
+        'typedef struct node *list;', // 3
+        'typedef struct { int length; const list first; } queue;', // 4
+        'int main(void) {', // 5
+        '    const queue waiting = {1, calloc(1, sizeof(struct node))};', // 6
+        '    return waiting.length - 1;', // 7
+        '}', // 8
+      ].join('\n');
+
+      const recording = await record('typedefs.c', source);
+
+      expect(
+        heapAt(recording, 7),
+        'typedefs.c line 7: the node, through a const typedef in a const typedef struct'
+      ).toEqual(['struct node {"value":0,"next":"0x0"}']);
+    },
+    CLANG_TIMEOUT
+  );
 });

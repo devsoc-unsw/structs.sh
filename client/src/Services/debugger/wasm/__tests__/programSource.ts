@@ -44,11 +44,12 @@ const writeFunction = (
   const name = `f${index}`;
   const parameters = signature.parameters.map((type, i) => ({ type, name: `p${i}` }));
   const leave = { returning: returning(signature.returns), label: 'out' };
-  const scope = parameters.reduce<Scope>(
+  const withParameters = parameters.reduce<Scope>(
     (known, { type, name: parameter }) =>
       type === 'struct' ? declareStruct(known, parameter) : declareNumber(known, parameter, type),
     { ...GLOBALS, locals: {}, blocks: [[]], callable, inLoop: false, leave }
   );
+  const scope = declareNumber(withParameters, 'kept', 'long long');
   const types = parameters.map(({ type }) => cType(type)).join(', ') || 'void';
   const declared =
     parameters.map(({ type, name: parameter }) => `${cType(type)} ${parameter}`).join(', ') ||
@@ -58,6 +59,7 @@ const writeFunction = (
   const writer = createWriter(name, looksInside);
   const result = write(signature.result, scope);
   const body = [
+    'static long long kept = 7;',
     '{',
     ...writer.block(signature.body, scope),
     '}',
