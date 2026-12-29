@@ -7,15 +7,11 @@ import { defaultSpeed } from '../common/constants';
 import AnimationProducer, { DrawingBounds, StepTrace } from '../common/AnimationProducer';
 import TimelineTrack from './TimelineTrack';
 import { parseOperationArgs, validateOperationArgs } from './operationArgs';
-import { distinctStepTimes, previousStepTime } from './stepTimes';
+import { distinctStepTimes, lineAt, previousStepTime, type TimelineSegment } from './stepTimes';
+import { nextStepTime } from './stepTimes';
 
 interface TimeEvent extends Event {
   detail?: number;
-}
-
-interface TimelineSegment {
-  start: number;
-  line: number | null;
 }
 
 export type PlaybackStage = 'paused' | 'playing' | 'complete';
@@ -163,7 +159,14 @@ class VisualiserController {
     this.currentTimeline.time(previousStepTime(this.timestamps, this.currentTime));
   }
 
+  /** Plays to the next step's end. Pressed again before then, that step ends at once first. */
   public stepForwards(): void {
+    if (this.mode === 'stepping') {
+      // Paused first, so the jump to the end of the step under way skips its pause there.
+      this.pause();
+      this.currentTimeline.time(nextStepTime(this.stepTimes, this.currentTime) ?? this.duration);
+      if (this.playback === 'complete') return;
+    }
     this.mode = 'stepping';
     this.currentTimeline.play();
   }
@@ -288,12 +291,7 @@ class VisualiserController {
   }
 
   public get currentLine(): number | null {
-    const now = this.currentTimeline.time();
-    let line: number | null = null;
-    this.segments.forEach((segment) => {
-      if (segment.start <= now && segment.line !== null) line = segment.line;
-    });
-    return line;
+    return lineAt(this.segments, this.currentTimeline.time());
   }
 }
 

@@ -154,6 +154,25 @@ test.describe('playback', () => {
         ).toBeLessThanOrEqual(3);
       });
 
+      test('two quick clicks on Next step move two steps', async ({ page, visualiser }) => {
+        const playback = new StagePlayback(page);
+        await visualiser.runToEnd(op.command, ...op.args);
+        // At 0.25× a step lasts long enough that the second click comes while the first step plays.
+        await visualiser.transport.setSpeed(0.25);
+        await visualiser.transport.rewind();
+        const ctx = `${op.name} at 0.25×, Back to the start, then Next step clicked twice in quick succession`;
+        await playback.expectState({ button: 'Play', step: `Step 0 of ${op.steps}` }, `${op.name}, Back to the start: paused at step 0`);
+        await visualiser.transport.stepForward();
+        await visualiser.transport.stepForward();
+        await playback.expectState(
+          { button: 'Play', step: `Step 2 of ${op.steps}` },
+          `${ctx}: the second click should finish the step under way at once and play the next, so playback stops two steps on, paused (Play offered). "Step 1" means the second click did nothing (B53)`,
+          20_000,
+        );
+        await playback.expectProgressStays(`${ctx}, stopped at Step 2 of ${op.steps}`);
+        await playback.expectState({ button: 'Play', step: `Step 2 of ${op.steps}` }, `${ctx}: it should stay at step 2`);
+      });
+
       test('clicking the timeline jumps to that point', async ({ page, visualiser }) => {
         const playback = new StagePlayback(page);
         const view = new VisualiserStageView(page);

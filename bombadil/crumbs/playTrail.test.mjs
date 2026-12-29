@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { deepFreeze } from './crumbsTestKit.mjs';
 
+const { playbackTransition } = await import('./playbackWatch.ts');
 const { LOST, movedOf, trailTransition } = await import('./playTrail.ts');
 
 const at = (ms, slider, speed = 1) => ({ at: ms, frame: ms, slider, speed, before: { at: ms - 16, frame: ms - 16 } });
@@ -90,5 +91,46 @@ describe('movedOf', () => {
     assert.equal(moved({ action: { type: 'toggle' }, was: 'paused' }), 'on');
     assert.equal(moved({ watch: landing('Replay') }), 'starting');
     assert.equal(moved({ watch: { status: 'playing', place: null } }), 'starting');
+  });
+});
+
+describe('Next step with one stage pressed again while the first is under way', () => {
+  const nextLanding = { status: 'landing', landing: { as: 'paused', step: { min: 5, max: 5 }, slider: { min: 30, max: 100 }, exact: true, action: 'Next step' } };
+  const moved = (more) => movedOf(deepFreeze({ action: { type: 'next' }, ran: false, cleared: false, stages: 'one', ...more }));
+  it('jumps over the rest of the step under way, which is not playing', () => {
+    assert.equal(
+      moved({ was: 'landing', watch: nextLanding }),
+      'jumped',
+      'Next with one stage taken while an earlier Next step was landing finishes that step at once (B53), so the place may have jumped: expected "jumped"',
+    );
+  });
+  it('the first Next, from paused or while playing, still only plays', () => {
+    assert.equal(moved({ was: 'paused', watch: nextLanding }), 'on', 'Next with one stage from paused plays to the next step: expected "on"');
+    assert.equal(moved({ was: 'playing', watch: nextLanding }), 'on', 'Next with one stage while playing plays to the next step: expected "on"');
+    assert.equal(moved({ action: null, was: 'landing', watch: nextLanding }), 'on', 'no action while a Next lands: it plays on, expected "on"');
+  });
+  it('until it has landed, as the toolbar may show the jump late', () => {
+    const quickLanding = { ...nextLanding, landing: { ...nextLanding.landing, quick: true } };
+    assert.equal(moved({ action: null, was: 'landing', watch: quickLanding }), 'jumped', 'no action while a quick Next lands: the toolbar may still show the place before the jump, expected "jumped"');
+  });
+  it('also when the first Next was playing the last step, as the second ends the run at once', () => {
+    const next = { type: 'acted', action: { type: 'next' }, stages: 'one' };
+    const start = { status: 'paused', place: { step: 11, of: 12, slider: 85 }, exact: true };
+    const watch = [next, next].reduce((state, event) => playbackTransition(state, event), deepFreeze(start));
+    assert.equal(moved({ action: null, was: 'landing', watch }), 'jumped', 'Next twice from step 11 of 12, no action since: the toolbar may still show the place before the jump to the end, expected "jumped"');
+  });
+  it('so the slider\'s leap across the jump is not passed as playing', () => {
+    const second = moved({ was: 'landing', watch: nextLanding });
+    const answers = feed(
+      [at(0, 30), { watch: 'paused' }],
+      [at(30, 30), { watch: 'landing' }],
+      [at(60, 31), { watch: 'landing' }],
+      [at(90, 40), { watch: 'landing', moved: second }],
+      [at(120, 41), { watch: 'landing' }],
+      [at(150, 42), { watch: 'landing' }],
+    );
+    const across = answers.slice(3).filter(({ passed }) => passed !== null && passed.from.slider < 40);
+    assert.deepEqual(across, [], `Next again at slider 31 jumped to 40 (movedOf gave "${second}"): no place passed may start before the jump, as that leap is no evidence of the run's pace`);
+    assert.deepEqual(answers[5].passed?.from, at(120, 41), `after the jump the trail goes on from a place seen after it; got ${JSON.stringify(answers[5].passed)}`);
   });
 });

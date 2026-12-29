@@ -1,11 +1,11 @@
 // The playback toolbar of /crumbs as the player uses it (3a.5), as a pure
 // reducer for playExtractor.ts. The watch is idle (no run on the stages),
 // paused (exact when at the very start of its step), playing (the last place
-// seen), complete (at the end) or landing: an action was taken and the
-// toolbar does not show yet where it must land. From paused or complete an
-// action's landing is tight; from playing, or from a landing, the place may
-// have moved on since it was seen, so it is open above. playbackDifference
-// compares the watch with the toolbar. Unit tested in Node.
+// seen), complete (at the end) or landing: an action was taken and the toolbar
+// does not show yet where it must land. From paused or complete an action's
+// landing is tight; from playing, or from a landing, the place may have moved
+// on since it was seen, so it is open above, but for Next step after Next step.
+// playbackDifference compares the watch with the toolbar. Unit tested in Node.
 import { stepOf } from './runChecks.ts';
 
 /** The toolbar's buttons, in order. */
@@ -29,9 +29,10 @@ export type Range = { min: number; max: number };
  * step) lands it too, as playback may get there before the toolbar is seen.
  * `startOf`: the place it was taken from, when the start of that step is not
  * past it. `mayStay`: the place it was taken from, when it may land there too:
- * seen there, it may have landed or not have moved yet.
+ * seen there, it may have landed or not have moved yet. `of`: the run's steps, when known.
+ * `quick`: Next step pressed before the one before it landed, which jumps to that one's end.
  */
-export type Landing = { as: 'paused' | 'playing' | 'complete'; step: Range; slider: Range; exact: boolean; action: string; orEnd?: boolean; startOf?: { step: number; slider: number }; mayStay?: Place };
+export type Landing = { as: 'paused' | 'playing' | 'complete'; step: Range; slider: Range; exact: boolean; action: string; orEnd?: boolean; startOf?: { step: number; slider: number }; mayStay?: Place; of?: number; quick?: boolean };
 export type PlaybackWatch =
   | { status: 'idle' }
   /** exact: at the very start of its step (reached by Next, Previous or Back to the start). */
@@ -125,11 +126,19 @@ function toggled(from: From): Landing {
 /** Next step: exactly one step on from a still place (the end when that is the last); at least one while moving. Nothing at the end. */
 function nextOf(from: From): Landing | null {
   const action = NAMES.next;
-  if (from.kind === 'moving') return { as: 'paused', step: range(from.step + 1, NO_TOP), slider: range(from.slider, 100), exact: true, action, orEnd: true };
+  if (from.kind === 'moving') return { as: 'paused', step: range(from.step + 1, NO_TOP), slider: range(from.slider, 100), exact: true, action, orEnd: true, ...(from.of === null ? {} : { of: from.of }) };
   if (from.end) return null;
   const { step, of, slider } = from.place;
   if (step + 1 >= of) return { as: 'complete', step: range(of, of), slider: range(100, 100), exact: false, action };
-  return { as: 'paused', step: range(step + 1, step + 1), slider: range(slider, 100), exact: true, action };
+  return { as: 'paused', step: range(step + 1, step + 1), slider: range(slider, 100), exact: true, action, of };
+}
+
+/** Next step again before the last one landed: one step past where that one lands (the end, if reached first); once that is the end, still there, but at once. */
+function nextAgain(landing: Landing): Landing | null {
+  const { as, step: { min, max }, of } = landing;
+  if (as === 'complete') return landing.quick === true ? null : { ...landing, quick: true };
+  if (of !== undefined && min + 1 >= of) return { as: 'complete', step: range(of, of), slider: range(100, 100), exact: false, action: NAMES.next, quick: true };
+  return { ...landing, step: range(min + 1, max >= NO_TOP ? NO_TOP : max + 1), quick: true };
 }
 
 /**
@@ -190,9 +199,9 @@ export const leftInPlace = (landing: Landing, place: Place): boolean =>
 /** What a landing becomes once the toolbar shows a place within it with the right label; null until then. */
 function landed(landing: Landing, seen: SeenPlayback): PlaybackWatch | null {
   const place = placeOf(seen);
-  if (place === null || !within(place.step, landing.step) || !within(place.slider, landing.slider)) return null;
-  if (landing.startOf?.step === place.step && tenths(place.slider) > tenths(landing.startOf.slider)) return null;
+  if (place === null || !within(place.slider, landing.slider)) return null;
   if (landing.orEnd === true && atEnd(seen, place)) return { status: 'complete', place };
+  if (!within(place.step, landing.step) || (landing.startOf?.step === place.step && tenths(place.slider) > tenths(landing.startOf.slider))) return null;
   switch (landing.as) {
     case 'paused':
       if (seen.label !== 'Play') return null;
@@ -230,6 +239,10 @@ export function playbackTransition(state: PlaybackWatch, event: PlaybackEvent): 
     case 'loaded':
       return state.status === 'playing' && state.place === null ? state : { status: 'playing', place: null };
     case 'acted': {
+      if (event.action.type === 'next' && state.status === 'landing' && state.landing.action === NAMES.next) {
+        const again = nextAgain(state.landing);
+        return again === null ? state : { status: 'landing', landing: again };
+      }
       const from = fromOf(state);
       const landing = from === null ? null : landingOf(from, event.action, event.stages);
       return landing === null ? state : { status: 'landing', landing };

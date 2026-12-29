@@ -2,10 +2,12 @@
 // for playExtractor.ts, also across the toolbar's actions. Play, Pause, a new
 // speed and Previous step never move the place on, and Next step with one
 // stage only plays: so it can only have moved on by playing, at the run's pace
-// (speedRates.ts). Run and Replay play from 0. A move of ours to another place
-// loses the trail until the toolbar shows it, and so does a run that is gone.
-// While playing or landing, a place counts from when it was first seen: a page
-// that stalls shows an old place for a while. Unit tested in Node.
+// (speedRates.ts). Not so Next step while an action lands: during a Next step
+// it first jumps to that one's end (B53). Run and Replay play from 0. A move
+// of ours to another place loses the trail until the toolbar shows it, and so
+// does a run that is gone. While playing or landing, a place counts from when
+// it was first seen: a page that stalls shows an old place for a while. Unit
+// tested in Node.
 import { NAMES, type PlaybackAction, type PlaybackWatch, type Stages } from './playbackWatch.ts';
 import type { Sample } from './speedRates.ts';
 
@@ -31,13 +33,13 @@ export type MovedBy = { action: PlaybackAction | null; was: PlaybackWatch['statu
 
 export function movedOf({ action, was, ran, cleared, watch, stages }: MovedBy): Moved {
   if (ran || (action?.type === 'toggle' && was === 'complete')) return 'started';
-  const onlyPlays = action === null || action.type === 'toggle' || action.type === 'back' || (action.type === 'next' && stages === 'one');
+  const onlyPlays = action === null || action.type === 'toggle' || action.type === 'back' || (action.type === 'next' && stages === 'one' && was !== 'landing');
   if (cleared || !onlyPlays) return 'jumped';
   if (watch.status === 'playing' && watch.place === null) return 'starting';
   if (watch.status !== 'landing') return 'on';
   const { action: by } = watch.landing;
   if (by === 'Replay') return 'starting';
-  return by === NAMES.play || by === 'Pause' || by === NAMES.back || (by === NAMES.next && stages === 'one') ? 'on' : 'jumped';
+  return by === NAMES.play || by === 'Pause' || by === NAMES.back || (by === NAMES.next && stages === 'one' && watch.landing.quick !== true) ? 'on' : 'jumped';
 }
 
 export function trailTransition(trail: Trail, input: TrailInput): { trail: Trail; passed: Passed | null } {

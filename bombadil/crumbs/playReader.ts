@@ -20,7 +20,7 @@ import { CRUMBS_PATH } from './crumbsPage.ts';
 import { keyRunWords, playbackActionOf, toolbarClickOf, type Before, type ToolbarClick } from './playEvents.ts';
 import { pairWord, useWords, type Phase } from './playMoves.ts';
 import { NO_SPOTS, readChoice, readToolbar, toolbarSpots, type ToolbarSpots } from './playPage.ts';
-import { IDLE, leftInPlace, playbackDifference, playbackTransition, type Landing, type PlaybackEvent, type PlaybackWatch, type SeenPlayback, type Stages } from './playbackWatch.ts';
+import { IDLE, NAMES, leftInPlace, playbackDifference, playbackTransition, type Landing, type PlaybackEvent, type PlaybackWatch, type SeenPlayback, type Stages } from './playbackWatch.ts';
 import { settleTransition, NOT_SETTLING, type Settling } from './placeSettle.ts';
 import { toolbarUsable } from './playReach.ts';
 import { LOST, movedOf, trailTransition, type Trail } from './playTrail.ts';
@@ -152,6 +152,8 @@ export function createPlayReader(keys: PlayKeyHooks | null = null): (state: Stat
     }
     const action = click === null ? null : playbackActionOf(click);
     const statusWas = playback.status;
+    // Next step while one before it lands: it jumps to that one's end first.
+    const quick = action?.type === 'next' && playback.status === 'landing' && playback.landing.action === NAMES.next;
     if (click !== null && (click.kind === 'button' || click.kind === 'slide')) {
       const from = playback.status === 'landing' ? 'landing' : playback.status;
       did.push(action === null || stages === null ? `dead:${click.kind === 'button' ? click.name : 'slider'}` : `tb:${click.kind === 'button' ? click.name : click.how}:${from}`);
@@ -159,6 +161,7 @@ export function createPlayReader(keys: PlayKeyHooks | null = null): (state: Stat
     if (action !== null && stages !== null && playback.status !== 'idle') {
       if (action.type === 'end') pending.push({ type: 'skipped' });
       if (lastActed === 'next' && (action.type === 'next' || action.type === 'back')) did.push(pairWord(action.type === 'next' ? 'nextTwice' : 'backAfterNext', stages));
+      if (quick && stages === 'one') did.push('one:nextQuick');
       if (tryStatus === 'ready' || tryStatus === 'over') did.push(`replay:${tryStatus}`);
       const control = click?.kind === 'button' ? click.name : click?.kind === 'slide' ? click.how : null;
       if (control !== null && playback.status !== 'landing') did.push(...useWords(control, playback.status, stages, phaseOf(tryStatus), playback.status !== 'paused' || playback.exact));

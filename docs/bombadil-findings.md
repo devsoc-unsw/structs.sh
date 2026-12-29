@@ -325,11 +325,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `previousStepTime` (`client/src/visualiser-src/controller/stepTimes.ts`) takes the latest step time more than 25ms before now. Bubble's last step lasts no more than 25ms, so at the end the start of the last step is too close to count, and the one before it is taken.
   - **Temporary gate:** `skipsLastStep` (`bombadil/crumbs/playActions.ts`): the generator never presses Previous step from the end on the bubble crumb. `playbackWatch.ts` stays strict (one step back). Remove that gate when fixing B52.
 
-- **B53. Next step twice in quick succession with one stage moves on only one step.** (Minor.)
+- **B53. Next step twice in quick succession with one stage moves on only one step.** (Fixed.)
   - **Found by:** `3a.5` probes on `/crumbs` (quicksort, bubble, AVL and the forced order). With two stages (insertion, upset), the same two clicks move on two steps.
   - **Repro:** pause a run, then click Next step twice within the step's time (at 1×, 120ms to about 1s). The run plays to the end of the step under way and stops there, one step on.
   - **Root cause:** `stepForwards` (`client/src/visualiser-src/controller/VisualiserController.ts`) only sets the mode to `stepping` and plays; the pause comes from the callback at the end of the step under way, so a second click while stepping changes nothing. `dualSession.ts` instead jumps to the next step time at once.
-  - **Temporary gate:** none: the generator waits for Next step to land before its next act, and `playbackWatch.ts` takes a Next step pressed while moving as `s+1 or later`, so it checks neither one nor two steps. Pin two steps when fixing B53.
+  - **Fix:** Next step while a step from Next step is under way ends that step at once, at its time in `stepTimes` (`nextStepTime`), without its pause there, then plays the next step and pauses at its end; at the last step it goes to the end. So n quick clicks move on n steps, as with two stages. Tabs showing the same run step from where the step now under way was played from, or go to the end when that press ended the run, so they stop at the same step. In Bombadil, the second click of Next twice with one stage comes while the first is under way (`one:nextQuick` in the trace), `playbackWatch.ts` wants it one step past where the first lands (nothing more once that is the end), and the jump is no evidence of the run's pace (`playTrail.ts`).
 
 - **B54. Dragging the slider's thumb past the right end stops short of the end.** (Minor.)
   - **Found by:** `3a.5`; in a 60s `crumbs-playback` run, the way to end a try by a drag past the slider's right end left the try running (paused at 99.5%; bubble at step 66 of 69).

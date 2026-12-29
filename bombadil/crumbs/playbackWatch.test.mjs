@@ -317,19 +317,58 @@ describe('playbackTransition: an action while landing', () => {
 
 describe('playbackTransition: one action after another, before the first has landed', () => {
   const NEXT_NEXT = [P5, acted('next'), acted('next')];
+  const NEXT_NEXT_TWO = [P5, acted('next', 'two'), acted('next', 'two')];
+  const NEXT_THRICE = [P5, acted('next'), acted('next'), acted('next')];
+  const MID_NEXT_NEXT = [P5MID, acted('next'), acted('next')];
+  const P10 = paused(10, 90, true);
   const LANDS_AFTER = [
     ['Next twice in a row lands one step past the first Next', NEXT_NEXT, seen('Play', 7, 50), paused(7, 50, true)],
-    ['Next twice in a row may land further on', NEXT_NEXT, seen('Play', 9, 70), paused(9, 70, true)],
-    ['Next twice in a row with two stages', [P5, acted('next', 'two'), acted('next', 'two')], seen('Play', 7, 50), paused(7, 50, true)],
+    ['Next twice in a row with two stages', NEXT_NEXT_TWO, seen('Play', 7, 50), paused(7, 50, true)],
+    ['Next three times in a row lands three steps on', NEXT_THRICE, seen('Play', 8, 60), paused(8, 60, true)],
+    ['Next twice from the middle of a step lands two steps on', MID_NEXT_NEXT, seen('Play', 7, 50), paused(7, 50, true)],
+    ['Next twice into the last step is complete', [P10, acted('next'), acted('next')], seen('Replay', OF, 100), C],
+    ['Next twice into the last step with two stages is complete', [P10, acted('next', 'two'), acted('next', 'two')], seen('Replay', OF, 100), C],
+    ['Next three times past the end is complete', [P10, acted('next'), acted('next'), acted('next')], seen('Replay', OF, 100), C],
+    ['Next twice into the last of 58 steps is complete', [paused(56, 97, true, 58), acted('next'), acted('next')], seen('Replay', 58, 100, 58), complete(58)],
+    ['Next twice while playing into the last step is complete', [PL11, acted('next'), acted('next')], seen('Replay', OF, 100), C],
+    ['Next three times while playing one step earlier is complete', [playing(place(10, 90)), acted('next'), acted('next'), acted('next')], seen('Replay', OF, 100), C],
+    ['Play, then Next twice, near the end is complete', [P11, acted('toggle'), acted('next'), acted('next')], seen('Replay', OF, 100), C],
+    ['Next twice while playing lands two steps on or further, as playback may have moved on', [PL5, acted('next'), acted('next')], seen('Play', 8, 60), paused(8, 60, true)],
     ['Previous right after Next goes back to where it was', [P5, acted('next'), acted('back')], seen('Play', 5, 40), paused(5, 40, true)],
     ['Next right after Pause pauses at the next step', [PL5, acted('toggle'), acted('next')], seen('Play', 6, 45), paused(6, 45, true)],
+    ['Next right after Play may land further on, as Play may have moved on', [P5, acted('toggle'), acted('next')], seen('Play', 9, 70), paused(9, 70, true)],
     ['Back to the start right after Next', [P5, acted('next'), acted('start')], seen('Play', 0, 0), P0],
   ];
   for (const [why, [start, ...actions], shown, expected] of LANDS_AFTER) {
     it(why, () => after(start, [...actions, shown], expected, why));
   }
-  it('Next twice in a row has not landed while nothing moved', () => {
-    same(run(...NEXT_NEXT), seen('Play', 5, 40), 'neither Next has moved the toolbar');
+  /** [why, the actions, what the toolbar shows that is not where the last Next lands] */
+  const WAITS_AFTER = [
+    ['Next twice in a row has not landed while nothing moved', NEXT_NEXT, seen('Play', 5, 40)],
+    ['Next twice in a row has not landed where the first Next lands', NEXT_NEXT, seen('Play', 6, 45)],
+    ['Next twice in a row has not landed while the second step plays', NEXT_NEXT, seen('Pause', 6, 46)],
+    ['Next twice in a row must not land three steps on', NEXT_NEXT, seen('Play', 8, 60)],
+    ['Next twice in a row must not land further on', NEXT_NEXT, seen('Play', 9, 70)],
+    ['Next twice with two stages must not land three steps on', NEXT_NEXT_TWO, seen('Play', 8, 60)],
+    ['Next three times in a row must not land four steps on', NEXT_THRICE, seen('Play', 9, 70)],
+    ['Next three times in a row has not landed two steps on', NEXT_THRICE, seen('Play', 7, 50)],
+    ['Next twice from the middle of a step must not land three steps on', MID_NEXT_NEXT, seen('Play', 8, 60)],
+    ['Next twice while playing has not landed one step on', [PL5, acted('next'), acted('next')], seen('Play', 6, 45)],
+    ['Next twice into the last step has not landed before the end', [P10, acted('next'), acted('next')], seen('Play', 11, 95)],
+  ];
+  for (const [why, [start, ...actions], shown] of WAITS_AFTER) {
+    it(why, () => same(run(start, ...actions), shown, `${why}: ${show(shown.seen)} is not where the last of ${actions.length} Next steps from ${show(start)} lands`));
+  }
+  it('Next after a Next that lands on the end still lands only there, now as a jump', () => {
+    for (const stages of ['one', 'two']) {
+      const next = acted('next', stages);
+      const twice = run(P11, next, next);
+      const why = `with ${stages} stage(s), the first Next from step 11 of ${OF} lands on the end, so there is no step for the second`;
+      after(P11, [next, next, seen('Replay', OF, 100)], C, why);
+      same(twice, seen('Play', 11, 95), `${why}: the place before has not landed it`);
+      assert.equal(twice.landing.quick, true, `${why}, but it ends the last step at once: the landing should say so (quick), for the speed check; got ${show(twice)}`);
+      same(twice, next, `${why}, nor for a third`);
+    }
   });
 });
 

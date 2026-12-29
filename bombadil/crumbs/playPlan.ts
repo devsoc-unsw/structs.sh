@@ -147,6 +147,9 @@ export function actsOf(move: Move, at: { speed: string; firstPause: boolean; hol
   }
 }
 
+/** Whether the act due is Next step: while a Next step with one stage is under way, that is Next twice's second, which does not wait for it. */
+export const nextDue = (acts: readonly Act[]): boolean => acts.slice(0, 1).some((act) => act.type === 'button' && act.name === 'next');
+
 /** The acts that end a try; near the end it first goes to at least 1× (`speedUp`), so the last steps take little time. */
 export function endingActs(ending: Ending, speedUp: string | null): Act[] {
   const faster: Act[] = speedUp === null ? [] : [{ type: 'menu' }, { type: 'choose', speed: speedUp }];

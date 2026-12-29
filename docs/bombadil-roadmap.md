@@ -966,7 +966,9 @@ cookies and `Server-Timing` included.
       Previous one step back with one stage and 1 to 3 with two, Back to the
       start at 0, Skip to the end complete, a slider click or drag at its
       place); from playing or another landing it is open above, as the place
-      may have moved on since it was seen. Play from paused never lands
+      may have moved on since it was seen, but Next while a Next step still
+      lands goes exactly one step past where that one lands, or nowhere once
+      that is the end (B53). Play from paused never lands
       earlier; Replay is first seen in the run's first 40%. Sliders are
       compared in tenths.
     - `placeMemory.ts` (pure) keeps the first view (step caption, drawings and
@@ -983,7 +985,9 @@ cookies and `Server-Timing` included.
       pace; what a sample shows may date from any moment since the page was
       looked at before, as a page may stall. `playTrail.ts` (pure) follows the
       place across Play, Pause, a new speed, Previous, and Next with one stage,
-      which move it on only by playing, and from 0 across Run and Replay: it
+      which move it on only by playing (not Next while an action lands: during
+      a Next step it first jumps to that step's end, which is no evidence of
+      the pace), and from 0 across Run and Replay: it
       may have moved on only as far as the run's own pace allows.
       `speedChoice.ts` (pure) follows the Speed menu with all eleven speeds.
     - `playExtractor.ts` (with `playPage.ts` and `playEvents.ts`) reads the
@@ -1016,13 +1020,15 @@ cookies and `Server-Timing` included.
       The run's first Pause is held 1.2s and its first replay rests 2s, so what
       moves by itself is seen. Where Previous seemed to stay in place, which is
       right just after a step's start, it is pressed again and must then go a
-      step back. It touches no toolbar control while playing less than 1.5s
-      from the end (from the measured pace), as the try may end between the
-      state it chose from and its click, and Next with one stage is not used
-      below 0.75×. It only waits while a check is open, a control is blocked or
-      a place is settling, and then a little longer than the property it waits
-      on allows, so a toolbar that never lands fails rather than being moved on
-      from.
+      step back. With one stage, Next twice clicks the second time while the
+      first Next is still under way (`one:nextQuick` in the trace), and the two
+      must move on two steps (B53). It touches no toolbar control while playing
+      less than 1.5s from the end (from the measured pace), as the try may end
+      between the state it chose from and its click, and Next with one stage is
+      not used below 0.75×. It only waits while a check is open, a control is
+      blocked or a place is settling (but for that second Next), and then a
+      little longer than the property it waits on allows, so a toolbar that
+      never lands fails rather than being moved on from.
     - Properties (`playProperties.ts`): every one of 3a.3 but `runMovesOn` (a
       paused try stands still) and `fastRunEnds`; there `controlsReachable`
       also needs the five buttons, the slider's rail and, with its list closed,
