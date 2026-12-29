@@ -8,19 +8,21 @@
 // generator can leave the view alone until it has really been compared.
 // After a pan it waits until the view has kept still for 300ms. Registered
 // after drawingCell, whose subject it reads (drawingSubject). Module state
-// resets on reload, as the page's does.
+// resets on reload, as the page's does. Locked and at rest, it also lists
+// the parts of the drawing outside the svg (B50).
 import { extract, type Action, type State } from '@antithesishq/bombadil/browser';
 import { textSelectedIn } from '../shared/textSelection.ts';
 import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
 import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from './configProgress.ts';
 import { drawingSubject } from './drawingExtractor.ts';
-import { readTrees } from './drawingGraph.ts';
+import { readTrees, type DrawnGraph } from './drawingGraph.ts';
 import { readDrawnGraph } from './drawingPage.ts';
 import { clickLabel, CUSTOM_ACTIONS, customActionOf } from './editorExtractor.ts';
-import { controlsDifference, lockButton, percentLabel, readView, VIEW_LABELS, viewSvg, type ReadView } from './viewPage.ts';
+import { homeOf, observeHome, REST_MS, type Home, type HomeSample, type NamedNode } from './viewHome.ts';
+import { controlsDifference, lockButton, percentLabel, readView, unseenParts, VIEW_LABELS, viewSvg, type ReadView } from './viewPage.ts';
 import {
-  centredBox, identicalBox, MAX_SCALE, MIN_SCALE, NO_VIEW, observeHome, REST_MS, viewDifference, viewTransition,
-  type Box, type HomeSample, type Point, type SeenView, type ViewEvent, type ViewWatch,
+  identicalBox, MAX_SCALE, MIN_SCALE, NO_VIEW, viewDifference, viewTransition,
+  type Box, type Point, type SeenView, type ViewEvent, type ViewWatch,
 } from './viewWatch.ts';
 
 type Rect = { left: number; top: number; right: number; bottom: number };
@@ -28,11 +30,13 @@ type Rect = { left: number; top: number; right: number; bottom: number };
 export type ViewModel = {
   watch: ViewWatch;
   seen: SeenView | null;
-  /** The view locking must reach: the drawing's centre, or null while the drawing is not at rest. */
-  home: Box | null;
+  /** The view locking must reach: the whole drawing, or null while the drawing is not at rest. */
+  home: Home | null;
   /** The drawing's subject and the view's version; null while there is no view. */
   subject: string | null;
   difference: string | null;
+  /** Parts of the drawing outside the svg while locked, at rest, matching and above 25%; else empty. */
+  cutOff: string[];
   /** What differs between the lock icon, the button's label and the cursor, or null. */
   controls: string | null;
   viewport: { width: number; height: number };
@@ -56,6 +60,10 @@ const MAX_WAIT_MS = 6000;
 const MARGIN = 12;
 const MAX_DRAG_STARTS = 12;
 const GRID = 5;
+/** A pointer's label is drawn this far below its node. */
+const LABEL_BELOW = 90;
+/** Places closer than this are the same, as in drawingGraph.ts, so a settled drawing's names are never left out. */
+const NEAR = 2;
 /** Whether a drag at this scale shows if a pan minds the scale: nearer 100% it moves almost as far either way. */
 export const isFarZoom = (scale: number): boolean => scale >= 140 || scale <= 50;
 
@@ -81,6 +89,16 @@ const inside = (rect: Rect, p: Point, slack: number): boolean =>
 /** Whether a pointer at p lands on the svg, not on the button or label. */
 const onSvg = (places: Places, p: Point): boolean => inside(places.svg, p, 1) && !places.covered.some((rect) => inside(rect, p, 0));
 
+/** Each node's place and the names of the labels drawn under it. */
+function namedNodes(graph: DrawnGraph): NamedNode[] {
+  const under = (node: Point, label: Point): boolean => Math.abs(label.x - node.x) <= NEAR && Math.abs(label.y - node.y - LABEL_BELOW) <= NEAR;
+  return graph.nodes.map(({ x, y }) => ({
+    x,
+    y,
+    names: graph.labels.filter((label) => under({ x, y }, label)).flatMap((label) => label.names),
+  }));
+}
+
 /** Moves the watch on; true when it changed. */
 function apply(event: ViewEvent): boolean {
   const next = viewTransition(watch, event);
@@ -90,11 +108,11 @@ function apply(event: ViewEvent): boolean {
 }
 
 /** The events the last action makes, with words for the trace. */
-function actionEvents(action: Action | null, places: Places, home: Box | null): { events: ViewEvent[]; words: string[] } {
+function actionEvents(action: Action | null, places: Places, home: Home | null): { events: ViewEvent[]; words: string[] } {
   const label = clickLabel(action);
   if (label === VIEW_LABELS.locked || label === VIEW_LABELS.unlocked) {
     if (watch.status === 'locked') {
-      return { events: [{ type: 'unlocked', box: home }], words: ['unlocked'] };
+      return { events: [{ type: 'unlocked', home }], words: ['unlocked'] };
     }
     const afterPan = watch.status === 'panning' || (watch.status === 'unlocked' && watch.panned);
     return { events: [{ type: 'locked' }], words: afterPan ? ['locked', 'lockedAfterPan'] : ['locked'] };
@@ -147,10 +165,10 @@ function nextModel(state: State): ViewModel {
   const view = readView(doc);
   const svg = viewSvg(doc);
   const graph = readDrawnGraph(doc);
-  const home = view && readTrees(graph).status === 'settled' ? centredBox(graph.nodes, view.pane) : null;
+  const home = view && readTrees(graph).status === 'settled' ? homeOf(namedNodes(graph), view.pane) : null;
   const drawn = drawingSubject();
   homeSample = observeHome(drawn === lastDrawn ? homeSample : { status: 'moving' }, home, now);
-  const stableHome = homeSample.status === 'stable' ? homeSample.box : null;
+  const stableHome = homeSample.status === 'stable' ? homeSample.home : null;
   const did: string[] = [];
   const bump = (changed: boolean) => {
     if (changed) version += 1;
@@ -158,7 +176,7 @@ function nextModel(state: State): ViewModel {
   bump(apply(view ? { type: 'seen' } : { type: 'gone' }));
   // During a glide the last frame may still show the previous step's centre.
   // Use the settled nodes for the target, never the observed viewBox.
-  if (watch.status === 'unlocking' && stableHome) apply({ type: 'unlocked', box: stableHome });
+  if (watch.status === 'unlocking' && stableHome) apply({ type: 'unlocked', home: stableHome });
   if (view && before) {
     const { pane } = before;
     if (view.pane.width !== pane.width || view.pane.height !== pane.height) {
@@ -191,6 +209,9 @@ function nextModel(state: State): ViewModel {
   const words = checkWords('view', open, check);
   did.push(...words);
   const matchedAfter = open.status === 'open' && words.includes('viewSettled') ? now - open.since : null;
+  // Below 25% a drawing may be too big to fit, which the client allows.
+  const atHome = watch.status === 'locked' && difference === null && stableHome !== null && stableHome.scale > MIN_SCALE;
+  const cutOff = svg && atHome ? unseenParts(svg) : [];
   const svgRect = svg && rectOf(svg);
   const button = svg && lockButton(svg);
   const label = svg && percentLabel(svg);
@@ -203,6 +224,7 @@ function nextModel(state: State): ViewModel {
     home,
     subject,
     difference,
+    cutOff,
     controls: view && controlsDifference(view),
     viewport: { width: state.window.innerWidth, height: state.window.innerHeight },
     svg: svgRect,

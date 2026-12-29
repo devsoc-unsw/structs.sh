@@ -2,8 +2,8 @@
 // lock button (its icon and label) and the percent label below, and the
 // svg's cursor. The svg is there also with nothing drawn, so it is found as
 // the visualiser box's svg that is not inside a button or another svg, not
-// by drawingSvg.
-import { CONFIG_SELECTORS, textOf } from './configPage.ts';
+// by drawingSvg. Also which parts of the drawing lie outside the svg.
+import { CONFIG_SELECTORS, seenGroups, textOf } from './configPage.ts';
 import type { Box, SeenView } from './viewWatch.ts';
 
 /** What the page shows of the view, with what controlsDifference compares. */
@@ -67,4 +67,38 @@ export function controlsDifference(view: ReadView): string | null {
     view.cursor === VIEW_CURSORS[status] ? null : `cursor "${view.cursor}"`,
   ].filter((part): part is string => part !== null);
   return wrong.length === 0 ? null : `${status} icon with ${wrong.join(' and ')}`;
+}
+
+/** How far a part may stick out of the svg, in px, before it counts as cut off. */
+const CUT_SLACK = 1;
+
+/**
+ * The seen nodes' circles and values, and the names under them, that stick
+ * out of the svg by more than 1px, each in a few words. Measured on the page,
+ * so it does not depend on how big the client thinks they are.
+ */
+export function unseenParts(svg: SVGSVGElement): string[] {
+  const pane = svg.getBoundingClientRect();
+  const out = (el: Element): boolean => {
+    const rect = el.getBoundingClientRect();
+    return (
+      rect.left < pane.left - CUT_SLACK ||
+      rect.top < pane.top - CUT_SLACK ||
+      rect.right > pane.right + CUT_SLACK ||
+      rect.bottom > pane.bottom + CUT_SLACK
+    );
+  };
+  return seenGroups(svg).flatMap((g) => {
+    const circle = g.querySelector(':scope > circle');
+    const texts = Array.from(g.querySelectorAll(':scope > text')).filter((text) => textOf(text) !== '');
+    if (circle) {
+      const value = textOf(texts[0]);
+      return [
+        ...(out(circle) ? [`node ${value} circle`] : []),
+        ...texts.filter(out).map(() => `node ${value} value`),
+      ];
+    }
+    if (!g.querySelector(':scope > line')) return [];
+    return texts.filter(out).map((text) => `name ${textOf(text)}`);
+  });
 }

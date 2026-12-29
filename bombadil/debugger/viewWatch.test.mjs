@@ -1,14 +1,15 @@
 // viewWatch.ts: what the drawing's view should show (2c.5). The page starts
-// locked at 100%, centred on the drawing; unlocked, a wheel notch zooms by
-// x1.045 (held to 25..400) around the centre and a drag moves the view against
-// all of it, at the units per px of the pane it was made in. Locking always
-// centres on the drawing. The watch records a settled pan until the next step
+// locked at the drawing's home (B50: the whole drawing, at most 100%; see
+// viewHome.test.mjs); unlocked, it starts at that home's box and scale, a wheel
+// notch zooms by x1.045 (held to 25..400) around the centre and a drag moves the
+// view against all of it, at the units per px of the pane it was made in.
+// Locking always returns to the home. The watch records a settled pan until the next step
 // for action coverage. The numbers are the ones measured at 1280x800 (pane 489x350).
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { deepFreeze, expectCall, expectProblem, expectSameFirst, load, show } from './configTestKit.mjs';
 
-const { NO_VIEW, MIN_SCALE, MAX_SCALE, viewTransition, centredBox, observeHome, zoomedScale, viewDifference } = await load('./viewWatch.ts');
+const { NO_VIEW, MIN_SCALE, MAX_SCALE, viewTransition, zoomedScale, viewDifference } = await load('./viewWatch.ts');
 
 // Boxes, states, events ---------------------------------------------------------
 const box = (x, y, width, height) => ({ x, y, width, height });
@@ -36,7 +37,8 @@ const GONE = { type: 'gone' };
 const SEEN = { type: 'seen' };
 const STEPPED = { type: 'stepped' };
 const LOCKED = { type: 'locked' };
-const unlockedAt = (shown = START) => ({ type: 'unlocked', box: shown });
+/** Unlocked at the home `shown` at `scale`, or with no home while the drawing moves (null). */
+const unlockedAt = (shown = START, scale = 100) => ({ type: 'unlocked', home: shown && { box: shown, scale } });
 const zoomed = (notches) => ({ type: 'zoomed', notches });
 const paneResized = (width, height) => ({ type: 'resized', pane: { width, height } });
 const panned = (x, y, pane = PANE) => ({ type: 'panned', by: { x, y }, pane });
@@ -144,6 +146,9 @@ describe('viewTransition: one event at a time', () => {
   it('unlocked starts at the current box at 100% with no pan recorded', () => {
     next(locked(), unlockedAt(START), unlocked(START), 'the view stays where it is at 100%');
     next(locked(), unlockedAt(DRAGGED), unlocked(DRAGGED), 'the watch records the box supplied by the unlock event');
+    const zoomedOut = box(-417.1, -637, 1274, 1274);
+    next(locked(), unlockedAt(zoomedOut, 78.5), unlocked(zoomedOut, 78.5), 'a home zoomed out to 78.5% unlocks at its box and 78.5%');
+    next(UNLOCKING, unlockedAt(zoomedOut, 56.2), unlocked(zoomedOut, 56.2), 'a pending unlock completes at the settled home\'s scale');
     for (const state of [NO_VIEW, unlocked(), panning()]) same(state, unlockedAt(PLAIN), 'there is no unlock to start or complete');
   });
   it('locked discards the unlocked box, scale and pan history', () => {
@@ -269,51 +274,12 @@ describe('viewTransition: zooming the box', () => {
   });
 });
 
-describe('centredBox', () => {
-  const centred = (nodes, pane, expected, why) => closeCall('centredBox', centredBox, [nodes, pane], expected, why);
-  it('centres on the mean of the nodes, (0, 0) with none', () => {
-    centred([], PANE, box(-500, -500, 1000, 1000), 'nothing is drawn, so the centre is (0, 0)');
-    centred([{ x: 200, y: 100 }], PANE, box(-300, -400, 1000, 1000), 'one node is its own mean');
-    centred([{ x: 200, y: 100 }, { x: 400, y: 100 }, { x: 400, y: 550 }], PANE, box(1000 / 3 - 500, -250, 1000, 1000), 'the mean is (333.3, 250), the measured start');
-    centred([{ x: -300, y: 40 }, { x: 100, y: -80 }], PANE, box(-600, -520, 1000, 1000), 'negative places too: the mean is (-100, -20)');
-  });
-  it('is twice the pane, but at least 1000 on each side', () => {
-    const at = (width, height, size, why) => centred([], { width, height }, box(-size[0] / 2, -size[1] / 2, ...size), why);
-    at(489, 350, [1000, 1000], 'the measured pane is below 500 both ways');
-    at(500, 500, [1000, 1000], 'exactly 500 is twice 500');
-    at(499, 501, [1000, 1002], 'width below 500 uses 500; height above uses itself');
-    at(700, 350, [1400, 1000], 'a wide pane');
-    at(799, 600, [1598, 1200], 'the pane at 1900x1300, measured after a reload (B49)');
-  });
-});
-
-describe('observeHome', () => {
-  const moving = { status: 'moving' };
-  const measuring = (box, since) => ({ status: 'measuring', box, since });
-  const stable = (box, since) => ({ status: 'stable', box, since });
-  const sample = (state, home, now, expected, why) => expectCall('observeHome', observeHome, [state, home, now], expected, why);
-
-  it('requires 300ms at the same box even when an intermediate drawing has valid nodes', () => {
-    const middle = moved(START, 30, 0);
-    const first = sample(moving, middle, 100, measuring(middle, 100), 'a valid drawing can still be in motion');
-    const changed = sample(first, START, 399, measuring(START, 399), 'a new centre restarts the interval at 299ms');
-    const early = sample(changed, { ...START }, 400, measuring(START, 399), 'only the old centre has had 300ms');
-    const waiting = sample(early, { ...START }, 698, measuring(START, 399), 'the current centre has held for 299ms');
-    const settled = sample(waiting, { ...START }, 699, stable(START, 399), '300ms at the same centre preserves the start time');
-    sample(settled, { ...START }, 800, stable(START, 399), 'an unchanged drawing remains stable');
-    sample(settled, middle, 900, measuring(middle, 900), 'a settled drawing can move again');
-  });
-  it('a missing drawing clears the box and its start time at any stage', () => {
-    for (const state of [moving, measuring(START, 100), stable(START, 100)]) {
-      sample(state, null, 500, moving, 'a missing drawing breaks the interval');
-    }
-  });
-});
-
 describe('viewDifference', () => {
   const seenAs = (shown, percent = 100, isLocked = true) => ({ box: shown, percent, locked: isLocked });
-  const matches = (watch, seen, home, why) => expectCall('viewDifference', viewDifference, [watch, seen, home], null, why);
-  const differs = (watch, seen, home, why, parts = []) => expectProblem('viewDifference', viewDifference, [watch, seen, home], parts, why);
+  /** `home` is a Home, a box at 100%, or null. */
+  const asHome = (home) => (home === null || 'box' in home ? home : { box: home, scale: 100 });
+  const matches = (watch, seen, home, why) => expectCall('viewDifference', viewDifference, [watch, seen, asHome(home)], null, why);
+  const differs = (watch, seen, home, why, parts = []) => expectProblem('viewDifference', viewDifference, [watch, seen, asHome(home)], parts, why);
   /** Each of x, y, width and height moved by `by` in turn. */
   const eachSide = (shown, by) => [moved(shown, by, 0), moved(shown, 0, by), moved(shown, 0, 0, by), moved(shown, 0, 0, 0, by)];
 
@@ -332,6 +298,15 @@ describe('viewDifference', () => {
     differs(locked(), seenAs(PLAIN, 100, false), PLAIN, 'the button says unlocked');
     differs(locked(), seenAs(PLAIN, 125), PLAIN, 'a locked view is at 100%', ['125', '100']);
     differs(locked(), seenAs(PLAIN, null), PLAIN, 'the percent label is missing');
+  });
+  it('locked at a home below 100%: the percent is Math.round of its scale (B50)', () => {
+    const home = { box: box(-417.1, -637, 1274, 1274), scale: (100 * 489000 / 350) / 1780 };
+    matches(locked(), seenAs(home.box, 78), home, 'nine nodes at 1280x800 are home at 78.49%, shown as 78%');
+    matches(locked(), seenAs(moved(home.box, 1.5, -1.5)), { ...home, scale: 100 }, 'the box within 1.5 at 100%');
+    differs(locked(), seenAs(home.box, 100), home, 'B50: the locked view stayed at 100%', ['100', '78']);
+    differs(locked(), seenAs(home.box, 79), home, 'Math.round(78.49) is 78', ['79', '78']);
+    differs(locked(), seenAs(box(-166.7, -250, 1000, 1000), 78), home, 'the box of 100% with the label of 78%');
+    matches(locked(), seenAs(box(0, 0, 4000, 4000), 25), { box: box(0, 0, 4000, 4000), scale: 25 }, 'the floor of 25%');
   });
   it('locking after a pan checks the full home box immediately, even without a step (B43)', () => {
     const drag = [SEEN, unlockedAt(), panned(60, 40)];
@@ -352,7 +327,8 @@ describe('viewDifference', () => {
     const pending = next(locked(), unlockedAt(null), UNLOCKING, 'moving nodes have no reliable centre');
     same(pending, paneResized(700, 350), 'resizing gives the pane size but no settled centre');
     same(pending, STEPPED, 'stepping can move the nodes again');
-    const home = centredBox(deepFreeze([{ x: 200, y: 100 }]), deepFreeze({ width: 700, height: 350 }));
+    // One node at (200, 100) in a 700x350 pane is home at 100%, 1400x1000 round it.
+    const home = box(-500, -400, 1400, 1000);
     const watch = next(pending, unlockedAt(home), unlocked(box(-500, -400, 1400, 1000)),
       'at 100% the resized pane is centred on the settled node at (200, 100)');
     matches(watch, seenAs(home, 100, false), null, 'the unlocked view keeps its centre when the nodes move again');
@@ -446,7 +422,8 @@ describe('a longer story: load, unlock, zoom, pan, step, lock', () => {
     const go = (event, expected, why) => (watch = closeCall('viewTransition', viewTransition, [watch, event], expected, why));
     const ok = (seen, home, why) => expectCall('viewDifference', viewDifference, [watch, seen, home], null, why);
     const bad = (seen, home, why) => expectProblem('viewDifference', viewDifference, [watch, seen, home], [], why);
-    const home = centredBox([{ x: 200, y: 100 }, { x: 400, y: 100 }, { x: 400, y: 550 }], { width: 489, height: 350 });
+    // The measured nodes at (200, 100), (400, 100) and (400, 550) fit, so home is their mean at 100%.
+    const home = { box: box(1000 / 3 - 500, -250, 1000, 1000), scale: 100 };
 
     go(SEEN, locked(), 'the page loaded');
     ok({ box: START, percent: 100, locked: true }, home, 'locked at the drawing\'s centre');
@@ -495,6 +472,9 @@ describe('inputs are never changed', () => {
         assert.doesNotThrow(() => viewTransition(deepFreeze(state), deepFreeze(event)), `viewTransition(${show(state)}, ${show(event)}) should only read its frozen inputs`);
       }
     }
-    assert.doesNotThrow(() => centredBox(deepFreeze([{ x: 1, y: 2 }]), deepFreeze({ width: 1, height: 2 })), 'centredBox should only read its frozen inputs');
+    for (const watch of Object.values(STATES)) {
+      assert.doesNotThrow(() => viewDifference(deepFreeze(watch), deepFreeze({ box: PLAIN, percent: 78, locked: true }), deepFreeze({ box: PLAIN, scale: 78.5 })),
+        `viewDifference(${show(watch)}, ...) should only read its frozen watch, view and home`);
+    }
   });
 });

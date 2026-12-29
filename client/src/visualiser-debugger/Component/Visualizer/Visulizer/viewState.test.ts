@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { transition, viewSize, type Size, type ViewState } from './viewState';
+import { MAX_SCALE, MIN_SCALE, transition, viewSize, type Size, type ViewState } from './viewState';
 
 const locked = Object.freeze({ status: 'locked' } as const);
 const center = Object.freeze({ x: 300, y: 250 });
-const toggle = Object.freeze({ type: 'toggle', center } as const);
+const home = Object.freeze({ center, scale: 100 });
+const toggle = Object.freeze({ type: 'toggle', home } as const);
 /** A 500x400 pane shows 1000x1000 units at 100%, so its height limits it to 2.5 units per px. */
 const PANE = Object.freeze({ width: 500, height: 400 });
 const panBy = (x: number, y: number, pane: Size = PANE) =>
@@ -27,14 +28,54 @@ describe('debugger drawing view', () => {
     });
   });
 
-  it('takes a snapshot of the drawing centre when unlocked', () => {
-    const drawing = { x: 100, y: 200 };
-    const manual = transition(locked, { type: 'toggle', center: drawing });
-    drawing.x = 500;
-    expect(manual, 'moving the drawing after unlock should leave the view in place').toEqual({
+  it('takes a snapshot of the home view, centre and scale, when unlocked', () => {
+    const drawing = { center: { x: 100, y: 200 }, scale: 78.5 };
+    const manual = transition(locked, { type: 'toggle', home: drawing });
+    drawing.center.x = 500;
+    drawing.scale = 40;
+    expect(
+      manual,
+      'unlocking at home (100, 200) at 78.5%, then moving the drawing, should leave the view at (100, 200) at 78.5%'
+    ).toEqual({
       status: 'unlocked',
       center: { x: 100, y: 200 },
-      scale: 100,
+      scale: 78.5,
+    });
+  });
+
+  it('unlocks at the home scale whatever it is, and locks whatever home is given', () => {
+    [25, 56.17977528, 100].forEach((scale) => {
+      const atHome = Object.freeze({ center: Object.freeze({ x: -70, y: 820 }), scale });
+      expect(
+        transition(locked, Object.freeze({ type: 'toggle', home: atHome } as const)),
+        `unlocking at home (-70, 820) at ${scale}% should give that centre and scale`
+      ).toEqual({ status: 'unlocked', center: { x: -70, y: 820 }, scale });
+    });
+    const other = Object.freeze({
+      type: 'toggle',
+      home: Object.freeze({ center: Object.freeze({ x: 9, y: 9 }), scale: 30 }),
+    } as const);
+    expect(
+      transition(unlockedAt(150), other),
+      'locking an unlocked view at 150% should give locked, ignoring the home (9, 9) at 30% in the event'
+    ).toStrictEqual(locked);
+  });
+
+  it('zooms out from a home scale below 100% and is held to MIN_SCALE and MAX_SCALE', () => {
+    expect(MIN_SCALE, 'MIN_SCALE should be 25, the lowest manual zoom').toBe(25);
+    expect(MAX_SCALE, 'MAX_SCALE should be 400, the highest manual zoom').toBe(400);
+    let state = transition(locked, { type: 'toggle', home: { center, scale: 30 } });
+    for (let i = 0; i < 10; i += 1) state = transition(state, { type: 'zoom', direction: 'out' });
+    expect(state, 'ten notches out from an unlocked home at 30% should stop at 25%').toEqual({
+      status: 'unlocked',
+      center,
+      scale: 25,
+    });
+    state = transition(state, { type: 'zoom', direction: 'in' });
+    expect(state, 'one notch in from 25% should give 26.125%').toEqual({
+      status: 'unlocked',
+      center,
+      scale: 25 * 1.045,
     });
   });
 

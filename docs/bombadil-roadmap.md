@@ -664,7 +664,9 @@ both before fuzzing deeper debugger workflows.
       between 390×844 and 390×720 on phones. When the pane changes size,
       the view must keep its centre and zoom and use the new dimensions.
       Playwright checks for passive listener errors in Chromium (B44).
-      B50 is not checked.
+      Locked, the view must show the whole drawing at 100% or less (B50):
+      `wholeDrawingSeen` fails if a node, value or name is outside the svg
+      once the drawing and the view are at rest, locked above 25%.
     - Run it as a tenth entry in the `bombadil-debugger` matrix.
 
 **Done when** `/debugger` passes sustained Bombadil runs across valid C, syntax

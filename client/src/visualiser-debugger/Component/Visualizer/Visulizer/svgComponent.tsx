@@ -1,15 +1,15 @@
 import { PanInfo, motion } from 'framer-motion';
-import React, { useCallback, useEffect, useRef, useState, useReducer } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useReducer } from 'react';
 import Tooltip from '@mui/material/Tooltip';
 import IconButton from '@mui/material/IconButton';
 import LockIcon from '@mui/icons-material/Lock';
 import LockOpenIcon from '@mui/icons-material/LockOpen';
-import { Coord } from '../../../Types/geometryType';
 import { useTheme } from '../../../Contexts/ThemeContexts';
 import { transition, viewSize } from './viewState';
+import { homeView, type DrawnNode } from './homeView';
 
 interface SvgComponentProps {
-  centerCoord: Coord;
+  nodes: readonly DrawnNode[];
   children: React.ReactNode;
 }
 
@@ -28,11 +28,9 @@ const ScaleBar = ({ scalePercentage }: { scalePercentage: number }) => (
   </div>
 );
 
-const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: centerCoordProp }) => {
+const SvgComponent: React.FC<SvgComponentProps> = ({ children, nodes }) => {
   const [view, dispatch] = useReducer(transition, { status: 'locked' });
   const isLocked = view.status === 'locked';
-  const centerCoord = isLocked ? centerCoordProp : view.center;
-  const scalePercentage = isLocked ? 100 : view.scale;
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   const { darkMode } = useTheme();
@@ -53,6 +51,9 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
     return () => observer.disconnect();
   }, [measurePane]);
 
+  // Locked, the view shows the whole drawing; unlocking keeps what it shows.
+  const home = useMemo(() => homeView(nodes, pane), [nodes, pane]);
+  const { center: centerCoord, scale: scalePercentage } = isLocked ? home : view;
   const { width, height } = viewSize(pane, scalePercentage);
   const viewBox = [centerCoord.x - width / 2, centerCoord.y - height / 2, width, height].join(' ');
 
@@ -122,7 +123,7 @@ const SvgComponent: React.FC<SvgComponentProps> = ({ children, centerCoord: cent
           <Tooltip title={isLocked ? 'Unlock Visualizer View' : 'Lock Visualizer View'}>
             <IconButton
               style={{ color: darkMode ? 'white' : 'black' }}
-              onClick={() => dispatch({ type: 'toggle', center: centerCoordProp })}
+              onClick={() => dispatch({ type: 'toggle', home })}
             >
               {isLocked ? <LockIcon /> : <LockOpenIcon />}
             </IconButton>

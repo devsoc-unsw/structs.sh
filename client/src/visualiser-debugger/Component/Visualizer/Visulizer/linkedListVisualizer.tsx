@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, type JSX } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback, type JSX } from 'react';
 import { AnimatePresence, useAnimation } from 'framer-motion';
 import LinkedNode from '../Entities/DrawableEntities/drawableNode';
 import Edge from '../Entities/DrawableEntities/drawableEdge';
@@ -9,7 +9,23 @@ import Pointer from '../Entities/DrawableEntities/drawablePointer';
 import { isAttachableEntity } from '../Entities/CoreEntity/attachableEntity';
 import { EntityType } from '../Entities/BaseEntity/baseEntity';
 import SvgComponent from './svgComponent';
-import { Coord } from '../../../Types/geometryType';
+import type { DrawnNode } from './homeView';
+import type { FrontendState } from '../../../Types/frontendType';
+
+/** Each node's centre and the names of the pointers drawn under it, for the locked view. */
+function drawnNodes(graph: FrontendState | undefined): DrawnNode[] {
+  if (graph === undefined) return [];
+  const pointers = Object.values(graph.cacheEntity).flatMap((entity) =>
+    entity.type === EntityType.POINTER ? [entity] : []
+  );
+  return graph.nodes.map((node) => ({
+    x: node.x,
+    y: node.y,
+    names: pointers
+      .filter((pointer) => pointer.attachedUid === node.uid)
+      .flatMap((pointer) => pointer.label.split(', ')),
+  }));
+}
 
 // TODO: Expand different component for different data structure, implementing common interface
 const LinkedList: VisualizerComponent = ({ graphState }: VisualizerState) => {
@@ -18,12 +34,6 @@ const LinkedList: VisualizerComponent = ({ graphState }: VisualizerState) => {
   const [drawable, setDrawable] = useState<{
     [key: string]: JSX.Element;
   }>({});
-
-  // TODO: Why is it this number? I know i prob tested
-  const [centerCoord, setCenterCoord] = useState<Coord>({
-    x: 800,
-    y: 400,
-  });
 
   // Replace by store
   const [pos] = useState<{ [uid: string]: MotionCoord }>({});
@@ -111,16 +121,6 @@ const LinkedList: VisualizerComponent = ({ graphState }: VisualizerState) => {
     });
 
     setDrawable({ ...renderDrawable });
-
-    // Find the center position from the node
-    // Initial extreme values for the boundary
-    const nodeSize = Object.values(graphState.nodes).length;
-    const center = Object.values(graphState.nodes).reduce(
-      (acc, node) => ({ x: acc.x + node.x / nodeSize, y: acc.y + node.y / nodeSize }),
-      { x: 0, y: 0 }
-    );
-
-    setCenterCoord(center);
   }, [graphState, pos]);
 
   useEffect(() => {
@@ -128,8 +128,10 @@ const LinkedList: VisualizerComponent = ({ graphState }: VisualizerState) => {
     controls.start('visible');
   }, [graphState, controls, renderNodes]);
 
+  const nodes = useMemo(() => drawnNodes(graphState), [graphState]);
+
   return (
-    <SvgComponent centerCoord={centerCoord}>
+    <SvgComponent nodes={nodes}>
       <AnimatePresence>{Object.values(drawable)} </AnimatePresence>
     </SvgComponent>
   );

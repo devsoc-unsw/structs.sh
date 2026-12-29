@@ -1,11 +1,18 @@
 import type { Coord } from '../../../Types/geometryType';
 
-export type ViewState = { status: 'locked' } | { status: 'unlocked'; center: Coord; scale: number };
+export type View = { center: Coord; scale: number };
+
+export type ViewState = { status: 'locked' } | ({ status: 'unlocked' } & View);
 
 export type Size = { width: number; height: number };
 
+/** The zoom limits, in percent. */
+export const MIN_SCALE = 25;
+export const MAX_SCALE = 400;
+
 type ViewEvent =
-  | { type: 'toggle'; center: Coord }
+  // `home` is what the locked view shows; unlocking keeps it.
+  | { type: 'toggle'; home: View }
   | { type: 'pan'; delta: Coord; pane: Size }
   | { type: 'zoom'; direction: 'in' | 'out' };
 
@@ -22,7 +29,7 @@ export function transition(state: ViewState, event: ViewEvent): ViewState {
   switch (event.type) {
     case 'toggle':
       return state.status === 'locked'
-        ? { status: 'unlocked', center: { ...event.center }, scale: 100 }
+        ? { status: 'unlocked', center: { ...event.home.center }, scale: event.home.scale }
         : { status: 'locked' };
     case 'pan': {
       if (state.status === 'locked') return state;
@@ -44,8 +51,8 @@ export function transition(state: ViewState, event: ViewEvent): ViewState {
       if (state.status === 'locked') return state;
       const scale =
         event.direction === 'in'
-          ? Math.min(400, state.scale * ZOOM_FACTOR)
-          : Math.max(25, state.scale / ZOOM_FACTOR);
+          ? Math.min(MAX_SCALE, state.scale * ZOOM_FACTOR)
+          : Math.max(MIN_SCALE, state.scale / ZOOM_FACTOR);
       return scale === state.scale ? state : { ...state, scale };
     }
     default:
