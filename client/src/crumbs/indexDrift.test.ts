@@ -114,7 +114,11 @@ const afterTries = (scores: TryScore[]): PlayState =>
         runId: i + 1,
         focusSkip: false,
       });
-      const scoring = playReducer(running, { type: 'animation-completed', runId: i + 1 });
+      const scoring = playReducer(running, {
+        type: 'animation-completed',
+        runId: i + 1,
+        skipFocused: false,
+      });
       return playReducer(scoring, { type: 'scored', score });
     },
     { stage: 'ready', scores: [] }

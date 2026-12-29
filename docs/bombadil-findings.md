@@ -349,11 +349,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** not known. The look after the switch is the one every probe ends with, so the fit at the end of the run (`dispatchFit` when `complete`, `client/src/visualiser/Stage.tsx`) must have measured a slightly larger drawing, and the switch, which fits it again, put it right. B59 looked the same but had another cause: a fit two frames after a new layout, and a theme switch makes no new layout.
   - **Temporary gate:** the `refit` allowance (`refitted`, `bombadil/crumbs/recolour.ts`): at the end of a run, a theme switch may zoom a whole stage by up to 1%, if its corner moves no more than that zoom explains and every shape follows within 0.3px. Remove it when fixing B56.
 
-- **B57. Skip by key leaves nothing focused.** (Minor.)
+- **B57. Skip by key leaves nothing focused.** (Fixed.)
   - **Found by:** `3a.7a`; measured while writing the contract of the keys spec, in Chromium at 1280x800 on the quicksort, AVL and upset crumbs.
   - **Repro:** on `/crumbs`, Tab to Run and press Enter: the focus moves to Skip. Press Enter again. The try ends and Skip is disabled, and nothing is focused any more (`document.activeElement` is the body); the next Tab goes to the "Keyboard controls" summary, or to Share once the game is over. The same happens when Skip is focused and the run ends by itself. A keyboard player has to Tab round the page to reach the slots or Run again.
   - **Root cause:** `Play.tsx` (`client/src/crumbs/Play.tsx`) moves the focus to Skip when Run was focused, but nothing moves it on when Skip becomes `disabled` at the end of the try, so the browser drops it.
-  - **Temporary gate:** none: the focus watch (`bombadil/crumbs/focusWatch.ts`, the `stops` event) expects exactly this: a focused stop that goes away leaves nothing focused, and the next Tab goes to the first stop after it. Change it to where the focus should go (Run, say) when fixing B57.
+  - **Fix:** a try that ends with Skip focused gives the focus to Run, or to Share once the game is over (`returnFocus`, `client/src/crumbs/playMachine.ts`). A held Enter does not press Run again, so it cannot use up the tries. The focus watch (`bombadil/crumbs/focusWatch.ts`, the `stops` event) expects the same.
 
 - **B58. A slider key after Next, Previous or Pause can do nothing.** (Fixed.)
   - **Found by:** `3a.7b`; a 90s run of `crumbs-toolbar-keys` (toolbarMatches: `a slider click has not landed: it shows Play, "Step 1 of 69", the slider at 2.5`), then measured in Chromium at 1280x800 on the quicksort crumb.
@@ -369,11 +369,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Fix:** `Stage.tsx` keeps whether the run is running or finished in one value, and a finished run has no room ahead, whichever fit reads it. `structs-compiler` has the same.
   - **Gate:** none of its own. The `refit` allowance (`refitted`, `bombadil/crumbs/recolour.ts`) stays for B56.
 
-- **B60. Panning a drawing highlights its labels.** (Minor.)
+- **B60. Panning a drawing highlights its labels.** (Fixed.)
   - **Found by:** `3a.7e`; 90s runs of `crumbs-drawing-mouse` on macOS and Linux, then seen on screen in the recorded trace of one, in Chromium at 1280x800 on the quicksort crumb.
   - **Repro:** on `/crumbs`, press the mouse on a drawing and pan it. In about half of the pans the numbers under the bars near the press are left selected, with the browser's highlight on them, until the next click elsewhere. Starting beside the drawing and dragging onto it does the same.
   - **Root cause:** the stage handles the press itself (`Stage.tsx`, `client/src/visualiser/Stage.tsx`) but neither stops the browser's own text selection nor sets `user-select: none`, so the browser selects the labels while the drawing is panned.
-  - **Temporary gate:** none in the properties. The generator (`bombadil/crumbs/mouseActions.ts`) drops a selection before it goes on, since on Linux a press on selected text drags the text (`3a.6`). Drop that step when fixing B60.
+  - **Fix:** nothing in a stage can be selected (`Stage.module.css`), on `/crumbs` and in every visualiser. `panSelectsNothing` (`bombadil/crumbs/mouseProperties.ts`) checks that a pan leaves no text selected. The generator still drops a selection before it goes on, since a drag beside a drawing may select other text of the page.
 
 - **B61. After reloading a crumb scrolled down, going Back opens the landing page part-way down.** (Minor.)
   - **Found by:** `3a.8a`; a 90s run of `crumbs-running` at phone size on Linux (controlsReachable: the landing page came back scrolled down 531px, with "Play today's crumb" above the window), then measured in Chromium at 390x844 with a script of its own.

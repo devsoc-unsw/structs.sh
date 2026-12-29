@@ -2,15 +2,16 @@
 // createRunReader with per-drawing CameraWatch tracking for mouse drags, wheel
 // zooms, plain clicks, dead drags/wheels, stuck data-dragging attributes and
 // natural 5× run completions with a drawing moved. A wheel turn on a drawing
-// must be kept from the page (wheelNote.ts). A plain
-// click during a run earns its word only when that drawing, left alone, is
-// fitted anew at the run's end: a click that stopped it following would show;
-// one before the first run, where it must stand still, earns another.
+// must be kept from the page (wheelNote.ts), and a drag on one must select no
+// text. A plain click during a run earns its word only when that drawing, left
+// alone, is fitted anew at the run's end: a click that stopped it following
+// would show; one before the first run, where it must stand still, earns
+// another.
 import { extract, type State } from '@antithesishq/bombadil/browser';
 import { NO_CHECK, checkEvent, checkTransition, checkWords, type Check } from '../debugger/configProgress.ts';
 import { clickTarget, type ClickTarget } from '../visualiser/clickTarget.ts';
 import { fitDifference, outsideDifference, type Rect } from './cameraFit.ts';
-import { readCameras, type SeenCamera } from './cameraPage.ts';
+import { coveredRects, readCameras, type SeenCamera } from './cameraPage.ts';
 import { cameraDifference, cameraTransition, FOLLOWING, sameView, viewText, viewToLeave, wheelShows, type CameraWatch, type View } from './cameraWatch.ts';
 import { CRUMBS_PATH } from './crumbsPage.ts';
 import { textSelected } from '../shared/textSelection.ts';
@@ -40,6 +41,8 @@ export type MouseModel = Omit<RunModel, 'waitFor'> & {
   wheelLeaked: string | null;
   /** Some text is selected, as a drag may leave it: the generator drops it first (3a.6: Linux drags the text on the next press). */
   selected: boolean;
+  /** A drag on a drawing selected text where none was (B60). */
+  panSelected: boolean;
   away: boolean[];
   resting: boolean;
   refittedAt: number | null;
@@ -52,16 +55,11 @@ const STEP_STATES = 2;
 
 type Before = {
   views: (View | null)[]; stages: Rect[]; covered: Rect[]; caption: string | null;
-  status: string; values: string; tries: number; resting: boolean; scroll: PageScroll;
+  status: string; values: string; tries: number; resting: boolean; scroll: PageScroll; selected: boolean;
 };
 
-const NO_BEFORE: Before = { views: [], stages: [], covered: [], caption: null, status: 'away', values: '', tries: 0, resting: false, scroll: { y: 0, max: 0, height: 800 } };
+const NO_BEFORE: Before = { views: [], stages: [], covered: [], caption: null, status: 'away', values: '', tries: 0, resting: false, scroll: { y: 0, max: 0, height: 800 }, selected: false };
 const isMoved = (watch: CameraWatch | undefined): boolean => watch?.status === 'moved';
-
-const coveredRects = (doc: Document, speedOpen: boolean): Rect[] => {
-  const b = speedOpen ? doc.querySelector('[role="listbox"]')?.getBoundingClientRect() : null;
-  return b ? [{ x: b.left, y: b.top, width: b.width, height: b.height }] : [];
-};
 
 function createMouseReader(): (state: State) => MouseModel {
   const [readRun, readWheel] = [createRunReader(), createWheelNote()];
@@ -283,9 +281,11 @@ function createMouseReader(): (state: State) => MouseModel {
       (pendingResize.status === 'resizing' && refittedAt !== null && now - refittedAt < MATCH_WAIT_MS);
     const stages = seen.map((c) => c.stage);
     const covered = coveredRects(doc, model.clicks.speed?.open === true);
-    before = { views: seen.map((c) => c.view), stages, covered, caption, status: watch.status, values, tries, resting, scroll: model.scroll };
+    const selected = textSelected(win);
+    const panSelected = action?.kind === 'drag' && !before.selected && selected;
+    before = { views: seen.map((c) => c.view), stages, covered, caption, status: watch.status, values, tries, resting, scroll: model.scroll, selected };
     return {
-      ...model, thrownOff, selected: textSelected(win),
+      ...model, thrownOff, selected, panSelected,
       activity: model.activity === null ? null : `${model.activity}:${mouseActs}`,
       cameras, views: seen.map((c) => c.view), stages, covered, viewport,
       drawingTargets: drawingEls.map((el) => clickTarget(doc, win, el)),

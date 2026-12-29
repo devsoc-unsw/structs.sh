@@ -6,12 +6,14 @@
 // stretch; another run also forgets the rates. How a stretch is cut into rates
 // is the module's own business, so the rates are checked by their values and
 // the difference. Samples are made below at steady rates written out by hand;
-// inputs are frozen.
+// inputs are frozen. secondsToEnd says how long the run has left from the pace
+// of the stretch under way, or null when that stretch is too short (under
+// 200ms) or moved too little (under 0.3 of the slider) to give a pace.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { deepFreeze, show } from './crumbsTestKit.mjs';
 
-const { NO_RATES, ratesDifference, ratesTransition } = await import('./speedRates.ts');
+const { NO_RATES, ratesDifference, ratesTransition, secondsToEnd } = await import('./speedRates.ts');
 
 const BROKEN = { type: 'broken' };
 /**
@@ -184,5 +186,46 @@ describe('ratesDifference', () => {
   });
   it('rates 2.5 times apart in different runs are no difference', () => {
     expectNone(feed(stretch('r1', 1, 10, 0, 1000), BROKEN, stretch('r2', 1, 25, 2000, 3000), BROKEN), 'each run agrees with itself');
+  });
+});
+
+describe('secondsToEnd: how long the run has left, from the stretch under way', () => {
+  const look = (at, slider, speed = 1) => ({ type: 'playing', run: 'r1', speed, at, frame: at, slider, before: { at, frame: at } });
+  const toEnd = (state) => secondsToEnd(deepFreeze(state));
+  const expectNull = (state, why) => {
+    const got = toEnd(state);
+    assert.equal(got, null, `secondsToEnd with ${why}: null; got ${show(got)} for stretch ${show(state.stretch)}`);
+  };
+  const expectSeconds = (state, want, why) => {
+    const got = toEnd(state);
+    assert.ok(typeof got === 'number' && Math.abs(got - want) < 1e-6, `secondsToEnd with ${why}: ${want}s; got ${show(got)} for stretch ${show(state.stretch)}`);
+  };
+  it('is null with no stretch under way', () => {
+    expectNull(NO_RATES, 'nothing measured');
+    expectNull(feed(stretch('r1', 1, 10, 0, 1000), BROKEN), 'the stretch broken');
+  });
+  it('is what is left over the pace of the stretch: slider per second, not per unit of speed', () => {
+    expectSeconds(feed(stretch('r1', 1, 10, 0, 1000, 20)), 7, '20 to 30 in 1s: 70 left at 10 a second');
+    expectSeconds(feed(stretch('r1', 2, 5, 0, 1000, 20)), 7, '2× at 5 per unit: still 10 a second');
+    expectSeconds(feed(stretch('r1', 0.25, 4, 0, 2000, 90)), 8, '0.25× at 4 per unit: 90 to 92 in 2s, 8 left at 1 a second');
+    expectSeconds(feed(stretch('r1', 1, 10, 0, 100, 50), stretch('r1', 1, 10, 200, 1000, 52)), 4, 'from its first sample (50 at 0ms) to its last (60 at 1000ms): 40 left at 10 a second');
+  });
+  it('is null when the samples span less than 200ms, and counts 200ms', () => {
+    expectNull(feed(look(0, 20), look(199, 25)), '5 moved in 199ms');
+    expectNull(feed(look(0, 20)), 'a single sample');
+    expectSeconds(feed(look(0, 20), look(200, 25)), 3, '5 moved in 200ms: 25 a second, 75 left');
+  });
+  it('is null when the slider moved less than 0.3, and counts 0.3 though floating point makes it just under', () => {
+    expectNull(feed(look(0, 99.8, 0.25), look(400, 99.9, 0.25)), 'a 0.25× run started at 99.8: 0.1 in 400ms');
+    expectNull(feed(look(0, 40), look(1000, 40.2)), '0.2 in 1s');
+    expectNull(feed(look(0, 40), look(1000, 40)), 'standing still');
+    expectNull(feed(look(0, 40), look(1000, 39)), 'moving back');
+    expectSeconds(feed(look(0, 99.5), look(300, 99.8)), 0.2, '99.5 to 99.8 (0.3, as 99.8 - 99.5 is just under) in 300ms: 1 a second, 0.2 left');
+    expectSeconds(feed(look(0, 10), look(1000, 10.3)), (100 - 10.3) / 0.3, '10 to 10.3 in 1s');
+  });
+  it('is of the stretch under way only, not of the rates already kept', () => {
+    expectSeconds(feed(stretch('r1', 1, 10, 0, 1000), BROKEN, look(2000, 50), look(3000, 55)), 9, 'the new stretch: 5 a second, 45 left');
+    expectNull(feed(stretch('r1', 1, 10, 0, 1000), BROKEN, look(2000, 50)), 'the new stretch has one sample');
+    expectNull(feed(stretch('r1', 1, 10, 0, 1000, 10), look(1100, 30, 2)), 'another speed started a new stretch of one sample');
   });
 });

@@ -7,7 +7,8 @@
 // any key while away or loading, do nothing. Wanted effects are written out by
 // hand from the fixtures' crumbs; the order of words is not pinned. The last
 // part plays a quicksort game by keys through runWatch, focusWatch and stopsOf
-// together. Inputs are frozen.
+// together: Skip pressed by a key sends the focus back to Run, or to Share
+// after the third try (B57). Inputs are frozen.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { START_OF, deepFreeze, show } from './crumbsTestKit.mjs';
@@ -224,13 +225,13 @@ describe('a quicksort game by keys: Run, Skip, the third try and the wrap', () =
       tabTo('skip');
       press(CODE.enter);
       assert.equal(run.tries.length, tryNumber, `try ${tryNumber} ended by Skip`);
-      assert.deepEqual(focus, nowhere('skip'), `try ${tryNumber}: Skip is gone and nothing is focused (B57); got ${show(focus)}`);
+      const back = tryNumber === 3 ? 'share' : 'run';
+      assert.deepEqual(focus, on(back, true), `try ${tryNumber}: Skip is gone and the focus is on ${back} by a key (B57); got ${show(focus)}`);
       press(CODE.tab);
-      assert.deepEqual(focus, on(tryNumber === 3 ? 'share' : 'help', true), `try ${tryNumber}: the next Tab goes past Skip; got ${show(focus)}`);
+      assert.deepEqual(focus, on('help', true), `try ${tryNumber}: the next Tab goes from ${back} to the summary; got ${show(focus)}`);
     }
     assert.equal(run.status, 'over', 'three tries end the game');
     assert.deepEqual(run.tries, [{ kind: 'solved', score: 31, goal: false }, { kind: 'solved', score: 31, goal: false }, { kind: 'solved', score: 31, goal: false }], 'each try runs [6, 1, 8, 3, 2, 7, 4, 5]: 31 comparisons');
-    press(CODE.tab);
     press(CODE.tab);
     assert.deepEqual(focus, WRAPPED, `once over, Share, the summary, then past the last stop; got ${show(focus)}`);
     assert.deepEqual(focusTransition(focus, deepFreeze({ type: 'seen', stop: 'goBack' })), on('goBack', true), 'the page may show Go back at once');

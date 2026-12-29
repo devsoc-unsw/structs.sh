@@ -20,7 +20,7 @@ const completeTry = (state: PlayState, runId: number, arrangement: number[], sco
     runId,
     focusSkip: false,
   });
-  const scoring = playReducer(running, { type: 'animation-completed', runId });
+  const scoring = playReducer(running, { type: 'animation-completed', runId, skipFocused: false });
   return playReducer(scoring, { type: 'scored', score });
 };
 
@@ -43,15 +43,20 @@ describe('playReducer', () => {
       focusSkip: true,
     });
 
-    const scoring = playReducer(first, { type: 'animation-completed', runId: 1 });
+    const scoring = playReducer(first, {
+      type: 'animation-completed',
+      runId: 1,
+      skipFocused: false,
+    });
     expect(
       scoring,
-      'matching animation-completed should enter scoring with the same tagged input and runId'
+      'matching animation-completed (skipFocused false) should enter scoring with the same tagged input and runId, returnFocus false'
     ).toEqual({
       stage: 'scoring',
       scores: [],
       input: { kind: 'arrangement', arrangement: [3, 1, 2] },
       runId: 1,
+      returnFocus: false,
     });
 
     const afterTry1 = playReducer(scoring, { type: 'scored', score: 30 });
@@ -84,11 +89,77 @@ describe('playReducer', () => {
       runId: 2,
       focusSkip: false,
     });
-    const stale = playReducer(running, { type: 'animation-completed', runId: 1 });
-    expect(stale, 'animation-completed with stale runId 1 during runId 2 must stay running').toBe(
-      running
-    );
+    [false, true].forEach((skipFocused) => {
+      const stale = playReducer(running, { type: 'animation-completed', runId: 1, skipFocused });
+      expect(
+        stale,
+        `animation-completed (runId 1, skipFocused ${skipFocused}) during runId 2 must return the same running state object`
+      ).toBe(running);
+    });
   });
+
+  it.each([false, true])(
+    'carries skipFocused %s from animation-completed into scoring as returnFocus, without mutating its inputs',
+    (skipFocused) => {
+      const running = Object.freeze(
+        playReducer(initialPlayState, {
+          type: 'run',
+          input: arrangementInput([2, 1]),
+          runId: 7,
+          focusSkip: true,
+        })
+      );
+      const event = Object.freeze({ type: 'animation-completed' as const, runId: 7, skipFocused });
+      const scoring = playReducer(running, event);
+      expect(
+        scoring,
+        `animation-completed (runId 7, skipFocused ${skipFocused}) on running runId 7: expected scoring with returnFocus ${skipFocused}, got ${JSON.stringify(scoring)}`
+      ).toEqual({
+        stage: 'scoring',
+        scores: [],
+        input: { kind: 'arrangement', arrangement: [2, 1] },
+        runId: 7,
+        returnFocus: skipFocused,
+      });
+
+      const again = playReducer(scoring, { type: 'animation-completed', runId: 7, skipFocused });
+      expect(
+        again,
+        `a second animation-completed (runId 7, skipFocused ${skipFocused}) while scoring must return the same scoring object`
+      ).toBe(scoring);
+
+      const scored = playReducer(scoring, { type: 'scored', score: 12 });
+      expect(
+        scored,
+        `scored 12 from scoring (returnFocus ${skipFocused}): expected ready with scores [12] and nothing else, got ${JSON.stringify(scored)}`
+      ).toEqual({ stage: 'ready', scores: [12] });
+    }
+  );
+
+  it.each([false, true])(
+    'ignores animation-completed (skipFocused %s) outside running and returns the same object',
+    (skipFocused) => {
+      const ended = completeTry(
+        completeTry(completeTry(initialPlayState, 1, [1, 2], 10), 2, [1, 2], 20),
+        3,
+        [1, 2],
+        30
+      );
+      const states: PlayState[] = [
+        initialPlayState,
+        { stage: 'score-failed', scores: [] },
+        { stage: 'synced', scores: [5] },
+        ended,
+      ];
+      states.forEach((state) => {
+        const next = playReducer(state, { type: 'animation-completed', runId: 1, skipFocused });
+        expect(
+          next,
+          `animation-completed (runId 1, skipFocused ${skipFocused}) in stage ${state.stage}: expected the same state object, got ${JSON.stringify(next)}`
+        ).toBe(state);
+      });
+    }
+  );
 
   it('enters score-failed on scoring error without spending a try, and allows retrying', () => {
     const running = playReducer(initialPlayState, {
@@ -97,7 +168,11 @@ describe('playReducer', () => {
       runId: 1,
       focusSkip: false,
     });
-    const scoring = playReducer(running, { type: 'animation-completed', runId: 1 });
+    const scoring = playReducer(running, {
+      type: 'animation-completed',
+      runId: 1,
+      skipFocused: false,
+    });
     const failed = playReducer(scoring, { type: 'score-failed' });
     expect(failed, 'score-failed from scoring should preserve existing scores').toEqual({
       stage: 'score-failed',
@@ -199,7 +274,11 @@ describe('playReducer', () => {
       runId: 1,
       focusSkip: false,
     });
-    const scoring = playReducer(running, { type: 'animation-completed', runId: 1 });
+    const scoring = playReducer(running, {
+      type: 'animation-completed',
+      runId: 1,
+      skipFocused: false,
+    });
     const afterTie = playReducer(scoring, { type: 'scored', score });
 
     expect(afterTie.stage, 'unsolved tie should return to ready with 1 try spent').toBe('ready');

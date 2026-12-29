@@ -55,6 +55,7 @@ export const Play = (props: PlayProps) => {
   const runner = useRef<HTMLDivElement>(null);
   const runButton = useRef<HTMLButtonElement>(null);
   const skipButton = useRef<HTMLButtonElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
   const lastTry = initialTries.at(-1);
   const { stageTheme, draw, start } = useStageRun({
@@ -94,9 +95,25 @@ export const Play = (props: PlayProps) => {
 
   useEffect(() => {
     if (play.stage === 'running' && completedRunId === play.runId) {
-      dispatch({ type: 'animation-completed', runId: play.runId });
+      const skipFocused = document.activeElement === skipButton.current;
+      dispatch({ type: 'animation-completed', runId: play.runId, skipFocused });
     }
   }, [play, completedRunId]);
+
+  // Skip loses the focus once disabled; when scoring ends, Run is enabled
+  // again or Share is shown, so the cleanup hands the focus to it.
+  const returnFocus = play.stage === 'scoring' && play.returnFocus;
+  useEffect(() => {
+    if (!returnFocus) return undefined;
+    const [bar, skip] = [actions.current, skipButton.current];
+    return () => {
+      // The first enabled action is Run, or Share once over; none once unmounted.
+      const next = bar?.isConnected ? bar.querySelector<HTMLButtonElement>('button:enabled') : null;
+      // Chromium drops a disabled button's focus a little later, not at once.
+      const focused = document.activeElement;
+      if (focused === document.body || focused === skip) next?.focus({ preventScroll: true });
+    };
+  }, [returnFocus]);
 
   const run = () => {
     if (unrunnable) return;
@@ -143,12 +160,16 @@ export const Play = (props: PlayProps) => {
             </PlaybackContext>
           </div>
         </div>
-        <div className={styles.actions}>
+        <div ref={actions} className={styles.actions}>
           <button
             ref={runButton}
             type="button"
             className={`${landing.primary} ${styles.action} ${styles.run}`}
             onClick={run}
+            onKeyDown={(event) => {
+              // A held Enter repeats the press; only a fresh one starts a try.
+              if (event.repeat && event.key === 'Enter') event.preventDefault();
+            }}
             disabled={busy || ended || unrunnable}
           >
             Run

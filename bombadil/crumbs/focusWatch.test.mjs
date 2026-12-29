@@ -9,7 +9,10 @@
 // left open by the contract, so it is only checked to be a distinct
 // `drawing:<n>`. The words of a difference are not pinned, only that they name
 // both sides. Inputs are frozen; an event that changes nothing returns the
-// same object.
+// same object. Skip focused when its try ends sends the focus to Run, or to
+// Share once over, as it was brought there (B57); any other focused stop that
+// goes away leaves nothing focused, and so does Skip in the moment between,
+// when neither Run nor Share is there yet.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { deepFreeze, show } from './crumbsTestKit.mjs';
@@ -22,6 +25,8 @@ const { focusDifference, focusTransition, isFocusSeen, stopsOf, tabAcrossEnd } =
 const { same, after } = transitionChecks('focusTransition', focusTransition);
 
 const HEADER = ['goBack', 'home', 'about', 'theme'];
+/** Quicksort for a moment as a run ends by itself: Skip disabled already, Run, the slots and Share not there yet. */
+const BETWEEN_Q = RUNNING_Q.filter((stop) => stop !== 'skip');
 const slots = (free) => free.map((i) => `slot:${i}`);
 const drawings = (n) => Array.from({ length: n }, () => 'drawing');
 /** stopsOf on frozen facts, its drawings checked to be distinct `drawing:<n>` and then named 'drawing'. */
@@ -70,11 +75,13 @@ describe('focusTransition: every status with every event', () => {
   const STATES = {
     away: F_AWAY, nowhereNull: nowhere(null), nowhereSkip: nowhere('skip'), nowhereSlot3: nowhere('slot:3'),
     wrapped: WRAPPED, onRunKey: on('run', true), onRunMouse: on('run', false), onHelp: on('help', true),
+    onSkipKey: on('skip', true), onSkipMouse: on('skip', false),
   };
   const EVENTS = {
     arrived: ARRIVED, left: LEFT, tabReady: tabbed(READY_Q), tabRunning: tabbed(RUNNING_Q), tabOver: tabbed(OVER_Q), tabNone: tabbed([]),
     clicked: clickedOn('slot:2'), sentKey: sent('skip', true), sentMouse: sent('skip', false),
-    stopsReady: stopsNow(READY_Q), stopsRunning: stopsNow(RUNNING_Q), seenGoBack: seenStop('goBack'), seenNull: seenStop(null), seenRun: seenStop('run'),
+    stopsReady: stopsNow(READY_Q), stopsAfter: stopsNow(AFTER_Q), stopsRunning: stopsNow(RUNNING_Q), stopsOver: stopsNow(OVER_Q), stopsBetween: stopsNow(BETWEEN_Q),
+    seenGoBack: seenStop('goBack'), seenNull: seenStop(null), seenRun: seenStop('run'),
   };
   /** The changes; every pair not listed is the same object. */
   const CHANGES = {
@@ -83,15 +90,25 @@ describe('focusTransition: every status with every event', () => {
     nowhereSkip: { tabReady: on('help', true), tabRunning: on('help', true), tabOver: on('share', true) },
     nowhereSlot3: { tabReady: on('slot:5', true), tabRunning: on('drawing:0', true), tabOver: on('drawing:0', true) },
     wrapped: { tabReady: on('goBack', true), tabRunning: on('goBack', true), tabOver: on('goBack', true), seenGoBack: on('goBack', true) },
-    onRunKey: { tabReady: on('help', true), tabRunning: on('skip', true), tabOver: on('share', true), stopsRunning: nowhere('run') },
-    onRunMouse: { tabReady: on('help', true), tabRunning: on('skip', true), tabOver: on('share', true), stopsRunning: nowhere('run') },
+    onRunKey: { tabReady: on('help', true), tabRunning: on('skip', true), tabOver: on('share', true), stopsRunning: nowhere('run'), stopsOver: nowhere('run'), stopsBetween: nowhere('run') },
+    onRunMouse: { tabReady: on('help', true), tabRunning: on('skip', true), tabOver: on('share', true), stopsRunning: nowhere('run'), stopsOver: nowhere('run'), stopsBetween: nowhere('run') },
     onHelp: { tabReady: WRAPPED, tabRunning: WRAPPED, tabOver: WRAPPED },
+    onSkipKey: {
+      tabReady: on('help', true), tabRunning: on('help', true), tabOver: on('share', true),
+      stopsReady: on('run', true), stopsAfter: on('run', true), stopsOver: on('share', true), stopsBetween: nowhere('skip'),
+    },
+    onSkipMouse: {
+      tabReady: on('help', true), tabRunning: on('help', true), tabOver: on('share', true),
+      stopsReady: on('run', false), stopsAfter: on('run', false), stopsOver: on('share', false), stopsBetween: nowhere('skip'),
+    },
   };
   // Off away: left goes away, a click or a send goes on its stop, and an arrival starts again (already so in nowhere from null).
   for (const name of Object.keys(STATES).filter((key) => key !== 'away')) {
     Object.assign(CHANGES[name], { left: F_AWAY, clicked: on('slot:2', false), sentKey: on('skip', true), sentMouse: on('skip', false) });
     if (name !== 'nowhereNull') CHANGES[name].arrived = nowhere(null);
   }
+  delete CHANGES.onSkipKey.sentKey; // already on Skip by a key
+  delete CHANGES.onSkipMouse.sentMouse; // already on Skip by the mouse
   for (const [name, state] of Object.entries(STATES)) {
     it(`in ${name}`, () => {
       for (const [eventName, event] of Object.entries(EVENTS)) {
@@ -136,16 +153,39 @@ describe('focusTransition: Tab walks', () => {
     after(nowhere('toolbar'), [tabbed(['goBack', 'home', 'help'])], on('help', true), 'only the summary is after the toolbar');
     after(nowhere('help'), [tabbed(READY_Q)], WRAPPED, 'nothing comes after the summary');
   });
-  it('Skip gone after a try leaves nothing focused; the next Tab goes to the summary, or to Share once over', () => {
+  it('Skip gone after a try sends the focus to Run; the next Tab goes to the summary', () => {
     let state = after(on('run', true), [sent('skip', true)], on('skip', true), 'Run sends focus to Skip');
     same(state, stopsNow(RUNNING_Q), 'Skip is a stop while running');
-    state = after(state, [stopsNow(AFTER_Q)], nowhere('skip'), 'the try ended: Skip is gone (B57)');
+    state = after(state, [stopsNow(AFTER_Q)], on('run', true), 'the try ended: Skip is gone and the focus is back on Run, with its ring (B57)');
     after(state, [tabbed(AFTER_Q)], on('help', true), 'no Share before the third try');
-    const third = after(on('skip', true), [stopsNow(OVER_Q)], nowhere('skip'), 'the third try ended');
-    const share = after(third, [tabbed(OVER_Q)], on('share', true), 'Share comes after Skip');
+  });
+  it('Skip gone after the third try sends the focus to Share; then the summary, past the last stop and Go back', () => {
+    const share = after(on('skip', true), [stopsNow(OVER_Q)], on('share', true), 'the third try ended: Share in place of Run (B57)');
     const help = after(share, [tabbed(OVER_Q)], on('help', true), 'then the summary');
     const past = after(help, [tabbed(OVER_Q)], WRAPPED, 'then past the last stop');
     after(past, [tabbed(OVER_Q)], on('goBack', true), 'then Go back');
+  });
+  it('Skip gone keeps how the focus got to Skip: a click needs no ring on Run or Share either', () => {
+    after(on('skip', false), [stopsNow(AFTER_Q)], on('run', false), 'Skip clicked, Run back');
+    after(on('skip', true), [stopsNow(AFTER_Q)], on('run', true), 'Skip by a key, Run back by a key');
+    after(on('skip', false), [stopsNow(OVER_Q)], on('share', false), 'Skip clicked on the third try, Share');
+    after(on('skip', true), [stopsNow(OVER_Q)], on('share', true), 'Skip by a key on the third try, Share');
+  });
+  it('Skip gone with Run and Share both listed goes to Run', () => {
+    after(on('skip', true), [stopsNow([...AFTER_Q, 'share'])], on('run', true), 'Run comes first in the rule');
+  });
+  it('Skip gone in the moment between, neither Run nor Share there yet, leaves nothing focused; the next stops do not bring it back', () => {
+    const between = after(on('skip', true), [stopsNow(BETWEEN_Q)], nowhere('skip'), 'no Run or Share to go to');
+    same(between, stopsNow(AFTER_Q), 'nothing is focused, so Run coming back moves nothing');
+    after(between, [tabbed(AFTER_Q)], on('help', true), 'the next Tab goes past Skip');
+  });
+  it('any other focused stop that goes away still leaves nothing focused, Run or Share there or not', () => {
+    after(on('slot:3', true), [stopsNow(OVER_Q)], nowhere('slot:3'), 'the slots go once over');
+    after(on('run', true), [stopsNow(OVER_Q)], nowhere('run'), 'Run goes once over (another tab ended the game)');
+    after(on('run', false), [stopsNow(RUNNING_Q)], nowhere('run'), 'Run goes as a run starts');
+    after(on('share', true), [stopsNow(READY_Q)], nowhere('share'), 'Share goes though Run is there');
+    after(on('slider', true), [stopsNow(READY_Q)], nowhere('slider'), 'the slider goes after a swap though Run is there');
+    after(on('drawing:0', true), [stopsNow([...HEADER, 'toolbar', 'speed', 'run', 'help'])], nowhere('drawing:0'), 'a drawing goes though Run is there');
   });
   it('a slot focused by a key while ready is gone once Run is pressed by the mouse', () => {
     let state = after(on('slot:3', true), [clickedOn('run')], on('run', false), 'a click on Run focuses it');
@@ -176,7 +216,7 @@ describe('focusDifference', () => {
   });
   it('as it should be', () => {
     none(nowhere(null), seenAs(null, false), 'nothing focused, as on arrival');
-    none(nowhere('skip'), seenAs(null, false), 'nothing focused after Skip went');
+    none(nowhere('skip'), seenAs(null, false), 'nothing focused after Skip went in the moment between');
     none(WRAPPED, seenAs(null, false), 'past the last stop nothing is focused');
     none(WRAPPED, seenAs('goBack', true), 'or Go back already');
     none(on('run', true), seenAs('run', true), 'Run with its ring');
@@ -195,9 +235,11 @@ describe('focusDifference', () => {
   });
   it('wrong: nothing is focused where a stop must be', () => {
     differs(on('skip', true), seenAs(null, false), 'Run sent focus to Skip', 'skip');
+    differs(on('run', true), seenAs(null, false), 'Skip went and the focus must be back on Run (B57)', 'run');
+    differs(on('share', false), seenAs(null, false), 'Skip went on the third try and the focus must be on Share (B57)', 'share');
   });
   it('wrong: a stop is focused where nothing must be', () => {
-    differs(nowhere('skip'), seenAs('help', true), 'Skip went and left nothing focused', 'help');
+    differs(nowhere('skip'), seenAs('help', true), 'Skip went in the moment between and left nothing focused', 'help');
     differs(nowhere(null), seenAs('goBack', true), 'nothing is focused on arrival', 'goBack');
   });
   it('wrong: past the last stop something but Go back is focused', () => {
@@ -216,7 +258,8 @@ describe('tabAcrossEnd: a Tab in the state a run ended by itself', () => {
   it('takes either order: the Tab before the end, or after it', () => {
     assert.deepEqual(across(on('theme', true), AFTER_Q, 'drawing:0'), on('drawing:0', true), 'the Tab first: the slots were still disabled');
     assert.deepEqual(across(on('theme', true), AFTER_Q, 'slot:0'), on('slot:0', true), 'the end first: the slots are stops again');
-    assert.deepEqual(across(on('speed', true), AFTER_Q, null), nowhere('skip'), 'the Tab first: on Skip, which then goes away');
+    assert.deepEqual(across(on('speed', true), AFTER_Q, null), on('run', true), 'the Tab first: on Skip, which then goes away and sends the focus to Run, so nothing focused is wrong');
+    assert.deepEqual(across(on('speed', true), OVER_Q, null), on('share', true), 'the Tab first on the third try: on Skip, then on Share');
     assert.deepEqual(across(on('speed', true), AFTER_Q, 'run'), on('run', true), 'the end first: Run is enabled again');
     assert.deepEqual(across(on('speed', true), OVER_Q, 'share'), on('share', true), 'the end of the last try first: Share');
     assert.deepEqual(across(on('skip', true), AFTER_Q, 'help'), on('help', true), 'the same either way');
@@ -229,6 +272,14 @@ describe('tabAcrossEnd: a Tab in the state a run ended by itself', () => {
     for (const stop of ['toolbar', 'goBack', null, 'other']) {
       assert.deepEqual(across(on('theme', true), AFTER_Q, stop), on('drawing:0', true), `${stop} is no place a Tab from the theme may lead to`);
     }
+  });
+  it('a Tab from Speed to Skip just before the end ends on Run, or on Share once over', () => {
+    const run = across(on('speed', true), AFTER_Q, 'run');
+    assert.deepEqual(run, on('run', true), `the page shows Run; got ${show(run)}`);
+    assert.notEqual(focusDifference(run, seen(null)), null, 'nothing focused after it is a difference (B57)');
+    const share = across(on('speed', true), OVER_Q, 'share');
+    assert.deepEqual(share, on('share', true), `the page shows Share; got ${show(share)}`);
+    assert.notEqual(focusDifference(share, seen(null)), null, 'nothing focused after it is a difference (B57)');
   });
   it('goes by where the focus is, not its ring, which may come a moment later', () => {
     const late = tabAcrossEnd(deepFreeze(on('speed', true)), RUNNING_Q, AFTER_Q, seen('run', false));

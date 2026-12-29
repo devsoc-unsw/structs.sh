@@ -38,7 +38,8 @@ export type PlayState =
       runId: number;
       focusSkip: boolean;
     }
-  | { stage: 'scoring'; scores: TryScore[]; input: PlayInput; runId: number }
+  /** returnFocus: Skip was focused as the run ended, so the focus goes back to Run or Share. */
+  | { stage: 'scoring'; scores: TryScore[]; input: PlayInput; runId: number; returnFocus: boolean }
   | { stage: 'score-failed'; scores: TryScore[] }
   | { stage: 'synced'; scores: TryScore[] }
   | { stage: 'ended'; scores: TryScore[]; share: ShareStatus };
@@ -52,7 +53,7 @@ export type PlayEvent =
     }
   /** Another tab's run, played here too; `scores` are the tries before it. */
   | { type: 'follow'; input: PlayInput; runId: number; scores: TryScore[] }
-  | { type: 'animation-completed'; runId: number }
+  | { type: 'animation-completed'; runId: number; skipFocused: boolean }
   | { type: 'scored'; score: TryScore }
   | { type: 'synced'; scores: TryScore[] }
   | { type: 'score-failed' }
@@ -102,6 +103,7 @@ export const playReducer = (state: PlayState, event: PlayEvent): PlayState => {
         scores: state.scores,
         input: state.input,
         runId: state.runId,
+        returnFocus: event.skipFocused,
       };
     case 'scored':
       if (state.stage !== 'scoring') return state;

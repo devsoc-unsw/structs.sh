@@ -1172,8 +1172,9 @@ cookies and `Server-Timing` included.
       on the thumb for the slider, or an inset 3px shadow in a drawing, whose
       frame clips the outline; `focusRing.ts`, pure). A click focuses a slot, Run or Skip; Run,
       by key or mouse, sends it to Skip; an arrow swap sends it with the
-      number; a focused stop that goes away (Skip once its try ended) leaves
-      nothing focused (B57). A Tab in the state a run ended by itself may have
+      number; Skip, once its try ended, sends it to Run or Share (B57); any
+      other focused stop that goes away leaves nothing focused. A Tab in the
+      state a run ended by itself may have
       come before the end, after it, or in the moment between (Skip disabled,
       Run not enabled yet), so any of the three places is right. How many
       drawings there are follows from the crumb, not the page. While the Speed
@@ -1210,7 +1211,7 @@ cookies and `Server-Timing` included.
       brought it there (`focusMatches`); within 1s of each key on the help it
       is open or closed as the keys left it, with its text (`helpMatches`).
       `gameGoesOn` counts a Tab as something happening.
-    - Found on the way: B57 (Skip by key leaves nothing focused).
+    - Found on the way: B57 (Skip by key leaves nothing focused; fixed).
     - Not covered: Shift+Tab (Bombadil's `PressKey` has no modifiers); keys on
       the toolbar, the slider and Speed (3a.7b); a drawing (3a.7c); the header and Share (3a.7d, `crumbs-header-keys`);
       the page scrolling on a key; the phone (3a.8); index drift (3c).
@@ -1510,9 +1511,10 @@ cookies and `Server-Timing` included.
       dropped first. What is owed weighs most.
     - Properties (`mouseProperties.ts`): all 12 of `runPropertiesOf` plus
       `cameraMatches`, `cameraGlides`, `cameraHolds`, `cameraFits`,
-      `dragReleases` (`data-dragging` never stays set after release) and
-      `wheelStaysPut` (a wheel turn on a drawing is kept from the page).
-    - Found on the way: B60 (panning a drawing highlights its labels).
+      `dragReleases` (`data-dragging` never stays set after release),
+      `wheelStaysPut` (a wheel turn on a drawing is kept from the page) and
+      `panSelectsNothing` (a pan leaves no text selected).
+    - Found on the way: B60 (panning a drawing highlights its labels; fixed).
     - Not covered: touch/pinch gestures (phone layout is covered in 3a.8e);
       middle- or right-button drags (Bombadil `MouseDrag` uses the primary
       button); wheel zooms while actively dragging; `linked-list-index-drift`

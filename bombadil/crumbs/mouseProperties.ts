@@ -1,7 +1,7 @@
 // Checkpoint 3a.7e properties for mouse pan and wheel zoom on a drawing on
 // /crumbs: all twelve running properties (3a.3, runRules.ts, including 5×
-// speedMatches and fastRunEnds) plus six mouse-camera properties over
-// mouseCell (mouseExtractor.ts).
+// speedMatches and fastRunEnds) plus six mouse-camera properties and
+// panSelectsNothing over mouseCell (mouseExtractor.ts).
 import { always } from '@antithesishq/bombadil';
 import { mouseCell } from './mouseExtractor.ts';
 import { runPropertiesOf, settlesWithinOf } from './runRules.ts';
@@ -43,3 +43,5 @@ export const cameraFits = settlesWithin(
 export const dragReleases = always(() => model().stuckDragging === null);
 /** A wheel turn on a drawing is kept from the page, which would scroll where it has room. */
 export const wheelStaysPut = always(() => model().wheelLeaked === null);
+/** A drag that starts on a drawing, with no text selected before it, leaves no text of the page selected (B60). */
+export const panSelectsNothing = always(() => !model().panSelected);

@@ -86,6 +86,21 @@ export function ratesTransition(state: Rates, event: RatesEvent): Rates {
   }
 }
 
+/** A pace near the end is told only from a stretch this long and this far: over a tenth or two it is wild (as at 0.25x from 99.8). */
+const PACE_MS = 200;
+const PACE_MOVE = 0.3;
+
+/** About how many seconds are left to the end at the pace of the stretch under way; null with none, or one too short to tell. */
+export function secondsToEnd(rates: Rates): number | null {
+  if (rates.stretch === null) return null;
+  const { from, last } = rates.stretch;
+  const ms = last.at - from.at;
+  const moved = last.slider - from.slider;
+  // 1e-9: 99.8 - 99.5 comes out just under 0.3.
+  if (ms < PACE_MS || moved < PACE_MOVE - 1e-9) return null;
+  return (100 - last.slider) / (moved / (ms / 1000));
+}
+
 /** Null when one rate fits every stretch of the run, else the difference in words. */
 export function ratesDifference(state: Rates): string | null {
   if (state.low <= state.high) return null;

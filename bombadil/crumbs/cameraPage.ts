@@ -15,6 +15,12 @@ import { DRAWINGS } from './keyPage.ts';
 /** What the page shows of one drawing's camera. */
 export type SeenCamera = { view: View | null; stage: Rect; box: Rect | null; glided: boolean };
 
+/** The rects over the drawings that belong to another control: the open Speed list. */
+export const coveredRects = (doc: Document, speedOpen: boolean): Rect[] => {
+  const b = speedOpen ? doc.querySelector('[role="listbox"]')?.getBoundingClientRect() : null;
+  return b ? [{ x: b.left, y: b.top, width: b.width, height: b.height }] : [];
+};
+
 const SHAPES = 'circle, ellipse, line, path, polygon, polyline, rect, text, image';
 const HIDDEN_IN = 'defs, marker, clipPath, mask, pattern, symbol';
 const NUMBER = '(-?[\\d.]+(?:e[-+]?\\d+)?)';

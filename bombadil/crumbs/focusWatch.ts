@@ -7,11 +7,12 @@
 // after `from`), wrapped (a Tab went past the last stop: nothing is focused,
 // or Go back already) or on a stop. A Tab goes to the next stop there is now;
 // a click, Run (to Skip) and an arrow swap (with the number) send it; a
-// focused stop that goes away (Skip once its try ended) leaves nothing
-// focused, a minor client bug (B57) the watch expects. A stop a key brought
-// focus to must show its ring. focusDifference compares the watch with the
-// page; tabAcrossEnd is for a Tab in the state a run ended by itself, which
-// may have come before, during or after the end. Unit tested in Node.
+// focused Skip that goes away as its try ends hands the focus to Run, or to
+// Share once over (B57); any other focused stop that goes away leaves nothing
+// focused. A stop a key brought focus to must show its ring. focusDifference
+// compares the watch with the page; tabAcrossEnd is for a Tab in the state a
+// run ended by itself, which may have come before, during or after the end.
+// Unit tested in Node.
 
 export type Stop = 'goBack' | 'home' | 'about' | 'theme' | `slot:${number}` | `drawing:${number}` | 'toolbar' | 'slider' | 'speed' | 'run' | 'skip' | 'share' | 'help';
 
@@ -51,7 +52,7 @@ export type FocusEvent =
   | { type: 'clicked'; stop: Stop }
   /** Focus moved with a swapped number, or to Skip by Run. */
   | { type: 'sent'; stop: Stop; byKey: boolean }
-  /** The stops now: a focused one that is gone leaves nothing focused. */
+  /** The stops now: a focused Skip that is gone hands the focus to Run or Share; any other leaves nothing focused. */
   | { type: 'stops'; stops: readonly Stop[] }
   /** What the page shows focused now. */
   | { type: 'seen'; stop: Stop | null };
@@ -79,6 +80,12 @@ export function comesAfter(a: Stop, b: Stop): boolean {
 /** The first of `stops` after `place` (null: the first of all), or null when none is. */
 export function firstAfter(stops: readonly Stop[], place: Stop | null): Stop | null {
   return stops.find((stop) => place === null || comesAfter(stop, place)) ?? null;
+}
+
+/** Where the focus goes when its stop is gone from `stops`: from Skip to Run, else Share; otherwise nowhere. */
+function gone(state: { status: 'on'; stop: Stop; byKey: boolean }, stops: readonly Stop[]): FocusWatch {
+  const heir = state.stop !== 'skip' ? undefined : stops.find((stop) => stop === 'run') ?? stops.find((stop) => stop === 'share');
+  return heir === undefined ? { status: 'nowhere', from: state.stop } : { status: 'on', stop: heir, byKey: state.byKey };
 }
 
 /** A Tab with these stops. */
@@ -114,7 +121,7 @@ export function focusTransition(state: FocusWatch, event: FocusEvent): FocusWatc
     case 'sent':
       return onStop(state, event.stop, event.byKey);
     case 'stops':
-      return state.status === 'on' && !event.stops.includes(state.stop) ? { status: 'nowhere', from: state.stop } : state;
+      return state.status === 'on' && !event.stops.includes(state.stop) ? gone(state, event.stops) : state;
     case 'seen':
       return state.status === 'wrapped' && event.stop === 'goBack' ? { status: 'on', stop: 'goBack', byKey: true } : state;
     default:

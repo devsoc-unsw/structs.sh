@@ -107,7 +107,6 @@ export function createFocusReader() {
     const now = Date.now();
     const seen = run.path === CRUMBS_PATH ? readKeys(state.document, state.window) : null;
     const did: string[] = [];
-    const focusBefore = focus;
     const moveTo = (next: FocusWatch): void => {
       if (next !== focus) counts = { ...counts, focus: counts.focus + 1 };
       focus = next;
@@ -137,8 +136,9 @@ export function createFocusReader() {
     }
     arrival = run.arrival;
     if (stops.length > 0) {
+      const onSkip = focus.status === 'on' && focus.stop === 'skip';
       step({ type: 'stops', stops });
-      if (focus.status === 'nowhere' && focus.from === 'skip' && focus !== focusBefore && [...run.did, ...did].includes('endedBySelf')) did.push('skipGone');
+      if (onSkip && !stops.includes('skip') && [...run.did, ...did].includes('endedBySelf')) did.push('skipGone');
     }
     const seenStop = seen?.focus.stop ?? null;
     step({ type: 'seen', stop: seenStop === 'other' ? null : seenStop });

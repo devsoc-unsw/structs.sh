@@ -26,7 +26,7 @@ import { toolbarUsable } from './playReach.ts';
 import { LOST, movedOf, trailTransition, type Trail } from './playTrail.ts';
 import { createRunReader, type KeyHooks, type RunModel } from './runReader.ts';
 import type { RunEvent } from './runWatch.ts';
-import { NO_RATES, ratesDifference, ratesTransition, type Clocks, type Rates, type Sample } from './speedRates.ts';
+import { NO_RATES, ratesDifference, ratesTransition, secondsToEnd, type Clocks, type Rates, type Sample } from './speedRates.ts';
 import { CLOSED, choiceDifference, choiceTransition, type ChoiceEvent, type ChoiceWatch } from './speedChoice.ts';
 import { arrayCrumbOf } from './swapWatch.ts';
 
@@ -239,10 +239,7 @@ export function createPlayReader(keys: PlayKeyHooks | null = null): (state: Stat
       if (Math.max(...measured.speeds) >= 2 * Math.min(...measured.speeds) && measured.speeds.length === 2) did.push('speedsCompared');
     }
 
-    const { stretch } = rates;
-    const stretchMs = stretch === null ? 0 : stretch.last.at - stretch.from.at;
-    const pace = stretch !== null && stretchMs >= 200 ? (stretch.last.slider - stretch.from.slider) / (stretchMs / 1000) : 0;
-    const secondsToEnd = sampling && pace > 0 && sample !== null ? (100 - sample.slider) / pace : null;
+    const secondsLeft = sampling ? secondsToEnd(rates) : null;
 
     // The Speed menu against its watch.
     const seenChoice = onCrumbs ? readChoice(doc, state.window) : null;
@@ -291,7 +288,7 @@ export function createPlayReader(keys: PlayKeyHooks | null = null): (state: Stat
       choice,
       spots,
       slidesKept: settling.slides.run === runKey ? Object.keys(settling.slides.views).map((key) => Number(key) / 10) : [],
-      secondsToEnd,
+      secondsToEnd: secondsLeft,
       backAgain: playback.status === 'paused' && lastLanding !== null && leftInPlace(lastLanding, playback.place),
       waitFor,
     };

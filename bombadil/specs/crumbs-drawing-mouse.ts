@@ -45,4 +45,5 @@ export {
   cameraFits,
   dragReleases,
   wheelStaysPut,
+  panSelectsNothing,
 } from '../crumbs/mouseProperties.ts';
