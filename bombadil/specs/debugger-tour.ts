@@ -44,5 +44,6 @@ export {
   tourAdvances,
   tourEnds,
   tourClosesOnlyWhenEnded,
+  tourStaysClosedWhenEnded,
   tourLeavesPageUsable,
 } from '../debugger/tourProperties.ts';

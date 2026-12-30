@@ -98,14 +98,14 @@ describe('isSameTourStep', () => {
 describe('endsTour', () => {
   const tooltip = (title) => ({ status: 'tooltip', title, buttons: ['back', 'primary', 'close'] });
   const LAST = tooltip('Enjoy Structs.sh!');
-  it('only Skip, or going on from the last step, ends the tour', () => {
+  it('Skip or the X, or going on from the last step, ends the tour', () => {
     for (const [view, label, expected, why] of [
       [tooltip(WELCOME), 'Skip', true, 'Skip ends it from any step'],
       [LAST, 'Last', true, 'the last step is done'],
       [LAST, 'Close', true, 'the X on the last step has no next step to go to'],
       [LAST, 'Back', false, 'Back returns to an earlier step'],
       [tooltip(WELCOME), 'Next (1 of 18)', false, 'there are more steps'],
-      [tooltip(WELCOME), 'Close', false, 'the X only shrinks the tour to a beacon (B6)'],
+      [tooltip(WELCOME), 'Close', true, 'the X ends the tour from any step'],
       [{ status: 'task', title: 'Compiling the Code', task: 'compile' }, 'Compile', false, 'the tour must come back after a task'],
       [{ status: 'beacon' }, 'Open the dialog', false, 'a beacon opens its step'],
       [{ status: 'closed' }, 'Skip', false, 'no tour is open'],
@@ -214,6 +214,33 @@ describe('nextTourModel', () => {
     expectAfter([FIRST, SKIPPED, input(NONE, 50)], { status: 'closed', endedByUser: true }, 'it stays ended');
     expectAfter([FIRST, SKIPPED, input(FIRST.dom, 50, { kind: 'restart' })], { status: 'tooltip', endedByUser: false }, 'a restarted tour has not been ended yet');
     expectAfter([FIRST, input(NONE, 10)], { status: 'closed', endedByUser: false }, 'it vanished on its own');
+  });
+  it('Close or Skip before the last step waits until the tour closes (B6)', () => {
+    const FIRST = input(dom(tip(WELCOME, ['close', 'skip', 'primary']), false, true), 0);
+    const BEACON = dom(null, true);
+    const MENU = dom(tip('The Onboarding Menu', ['close', 'back', 'skip', 'primary']), false, true);
+    for (const label of ['Close', 'Skip']) {
+      for (const [inputs, why] of [
+        [[FIRST, input(BEACON, 10, advancing(label))], 'a beacon for the next step is still the tour'],
+        [[FIRST, input(dom(null, false, true), 10, advancing(label)), input(BEACON, 20)], 'the beacon came after the overlay alone'],
+        [[FIRST, input(MENU, 10, advancing(label))], 'the next step opened instead'],
+      ]) {
+        const { advance } = run(...inputs);
+        assert.equal(advance.status, 'awaiting', `after ${show(inputs)} ${label} should still await a closed tour because ${why}; got ${show(advance)}`);
+      }
+      const closed = [FIRST, input(BEACON, 10, advancing(label)), input(NONE, 20)];
+      const { view, advance, endedByUser } = run(...closed);
+      const actual = { status: view.status, advance, endedByUser };
+      const expected = { status: 'closed', advance: SETTLED, endedByUser: true };
+      assert.deepEqual(actual, expected, `after ${show(closed)} ${label} has closed the tour, so it should be ${show(expected)}; got ${show(actual)}`);
+    }
+    // Close -> closed -> beacon without a restart keeps endedByUser true so tourStaysClosedWhenEnded catches it.
+    const reopened = run(FIRST, input(NONE, 10, advancing('Close')), input(BEACON, 20));
+    assert.deepEqual(
+      { status: reopened.view.status, endedByUser: reopened.endedByUser },
+      { status: 'beacon', endedByUser: true },
+      'a stray beacon after Close -> closed must keep endedByUser true so tourStaysClosedWhenEnded flags it',
+    );
   });
   it('waits for a clicked step to change', () => {
     const FIRST = input(dom(tip(WELCOME, ['primary']), false, true), 0);

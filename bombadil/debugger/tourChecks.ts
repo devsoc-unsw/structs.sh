@@ -73,22 +73,45 @@ export function isSameTourStep(a: TourView, b: TourView): boolean {
 
 const LAST_STEP_TITLE = 'Enjoy Structs.sh!';
 
-/** Whether clicking the button labelled `label` in this view ends the tour: Skip, or anything but Back on the last step. */
+/** Whether clicking the button labelled `label` in this view ends the tour: Skip, the X (Close), or anything but Back on the last step. */
 export function endsTour(view: TourView, label: string): boolean {
   if (view.status !== 'tooltip') return false;
-  return label === 'Skip' || (view.title === LAST_STEP_TITLE && label !== 'Back');
+  return label === 'Skip' || label === 'Close' || (view.title === LAST_STEP_TITLE && label !== 'Back');
 }
 
-/** Whether the tour has moved on from the step last clicked. */
+/** What settles a click: the tour showing another step, or, for a click that ends it, the tour closing. */
+export type AdvanceUntil = 'changed' | 'closed';
+
+/**
+ * Whether the tour has moved on from the step last clicked. What settles an
+ * awaited click comes from whether it ended the tour (`TourModel.endedByUser`).
+ */
 export type TourAdvance = { status: 'settled' } | { status: 'awaiting'; from: TourView };
 
 export const SETTLED: TourAdvance = { status: 'settled' };
 
-/** `clicked` is the view a click should move on, or null. Showing nothing, or the same step again, is not moving on. */
-export function nextAdvance(advance: TourAdvance, clicked: TourView | null, view: TourView): TourAdvance {
+/** Whether `view` settles a click awaiting `until`. Showing nothing, or the same step again, is not moving on. */
+function settles(from: TourView, until: AdvanceUntil, view: TourView): boolean {
+  switch (until) {
+    case 'changed':
+      return view.status !== 'between' && !isSameTourStep(from, view);
+    case 'closed':
+      return view.status === 'closed';
+    default:
+      return until satisfies never;
+  }
+}
+
+/** `clicked` is the view a click should move on, or null; `until` says what settles that click. */
+export function nextAdvance(
+  advance: TourAdvance,
+  clicked: TourView | null,
+  view: TourView,
+  until: AdvanceUntil = 'changed',
+): TourAdvance {
   const next: TourAdvance = clicked === null ? advance : { status: 'awaiting', from: clicked };
   if (next.status === 'settled') return next;
-  return view.status === 'between' || isSameTourStep(next.from, view) ? next : SETTLED;
+  return settles(next.from, until, view) ? SETTLED : next;
 }
 
 /**
@@ -148,10 +171,12 @@ export function nextTourModel(
   const taskGapUntil = input.diagnostics ? 0 : gapAfter(model, input);
   const view = readTour({ ...dom, overlay: dom.overlay || now < taskGapUntil });
   const clicked = click.kind === 'advancing' ? model.view : null;
+  const endedByUser = endedAfter(model, click);
+  // endedByUser stays as the awaited click left it: only Wait follows while awaiting.
   return {
     view,
-    advance: nextAdvance(model.advance, clicked, view),
-    endedByUser: endedAfter(model, click),
+    advance: nextAdvance(model.advance, clicked, view, endedByUser ? 'closed' : 'changed'),
+    endedByUser,
     taskGapUntil,
   };
 }

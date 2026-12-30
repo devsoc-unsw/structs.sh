@@ -229,7 +229,10 @@ export const onboardingStore = create<State>((set) => ({
 
 export const handleJoyrideCallback = ({ action, index, status, type }: EventData) => {
   const { dispatch } = onboardingStore.getState();
-  if (status === STATUS.FINISHED || status === STATUS.SKIPPED) {
+  // Joyride keeps its last action until the next start, so only a step's own
+  // STEP_AFTER may read CLOSE (the X, Escape or the overlay) as ending the tour.
+  const closed = type === EVENTS.STEP_AFTER && action === ACTIONS.CLOSE;
+  if (status === STATUS.FINISHED || status === STATUS.SKIPPED || closed) {
     dispatch({ type: 'end' });
   } else if (type === EVENTS.STEP_AFTER || type === EVENTS.TARGET_NOT_FOUND) {
     dispatch({ type: 'move', from: index, direction: action === ACTIONS.PREV ? -1 : 1 });

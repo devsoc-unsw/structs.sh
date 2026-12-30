@@ -41,11 +41,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** the `compileError` handler in `client/src/Services/debugger/buildDebuggerEvents.ts` calls `updateCurrFocusedTab('2')`, but the inspector in `DevelopmentMode.tsx` only has tabs `0` (Configure) and `1` (Inspect).
   - **Fix:** #248 stopped the handler from choosing a tab, so the one selected stays. Its gate in `editorChecks.ts` and `debuggerExtractor.ts` stayed until #304: now some tab must always be selected, also after a rejected compile.
 
-- **B6. The onboarding tour's X button does not end the tour, except on the last step.** (Minor.)
+- **B6. The onboarding tour's X button does not end the tour, except on the last step.** (Fixed.)
   - **Found by:** `2a.2` probes on `/debugger`.
   - **Repro:** Start the tour and click a tooltip's X (or press Escape, or click the overlay). The tooltip is replaced by a beacon for the *next* step; clicking it shows that step. The only ways out are `Skip` or going on from the last step (`Last` or its X).
   - **Root cause:** `handleJoyrideCallback` (`onboardingStore.ts`) treats every `STEP_AFTER` that is not `prev` as moving on, including a close, and never stops the tour on it.
-  - **Temporary gate:** none needed; `tourAdvances` only asks that the step changes.
+  - **Fix:** `handleJoyrideCallback` now ends the tour on a `STEP_AFTER` with `ACTIONS.CLOSE`, which covers the X, Escape and an overlay click. Other events still carrying joyride's last `close` do not end it, so the tour restarts as before. `tourChecks.ts` counts `Close` as ending the tour and, after any click that ends it, waits for the tour to close rather than for another step. Vitest, Bombadil's unit and live tests and Playwright cover it.
 
 - **B7. Two onboarding task steps go the wrong way.** (Fixed in #248.)
   - **Found by:** `2a.2` probes on `/debugger`.

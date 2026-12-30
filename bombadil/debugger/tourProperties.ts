@@ -35,6 +35,12 @@ export const tourClosesOnlyWhenEnded = always(() => {
   return next(() => !isClosed() || tourCell.current.endedByUser || tourCell.current.diagnostics || isPageReloaded());
 });
 
+/** Once the user ends the tour (Skip, Close, or Last), it stays closed until restarted or reloaded. */
+export const tourStaysClosedWhenEnded = always(() => {
+  if (!tourCell.current.endedByUser || !isClosed()) return true;
+  return next(() => isClosed() || !tourCell.current.endedByUser || isPageReloaded());
+});
+
 /** Within 2s of the tour closing, a click on Compile reaches Compile. */
 export const tourLeavesPageUsable = always(() => {
   if (isClosed()) return true;
