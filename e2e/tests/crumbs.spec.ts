@@ -48,7 +48,7 @@ test.describe('crumbs game', () => {
     await crumbsPage.expectNoBestShown(`${startCtx} before any try`);
   });
 
-  test('tapping two free values swaps them, and fixed values cannot be selected', async ({ crumbsPage }) => {
+  test('tapping two free values swaps them, and fixed values cannot be selected', { tag: '@cross-browser' }, async ({ crumbsPage }) => {
     await crumbsPage.serve(CRUMBS_12.crumb);
     await crumbsPage.open();
 

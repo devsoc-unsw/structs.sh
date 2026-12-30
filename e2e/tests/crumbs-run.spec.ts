@@ -105,7 +105,7 @@ test.describe('crumbs game', () => {
       .toEqual(sorted);
   });
 
-  test('the final count matches the score shown, and both match the hand-worked count', async ({ crumbsPage }) => {
+  test('the final count matches the score shown, and both match the hand-worked count', { tag: '@cross-browser' }, async ({ crumbsPage }) => {
     await crumbsPage.serve(CRUMBS_7.crumb);
     await crumbsPage.open();
 

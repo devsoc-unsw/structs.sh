@@ -1,0 +1,57 @@
+name: Cross-browser E2E
+
+on:
+  schedule:
+    - cron: '17 18 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/cross-browser.yml
+      - e2e/cross-browser.config.ts
+
+permissions:
+  contents: read
+
+jobs:
+  cross-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@22
+          cache: true
+
+      - name: Install Firefox and WebKit
+        run: pnpm exec playwright install --with-deps firefox webkit
+
+      # Keep the paths and key in sync with wasm-cache.yml.
+      - name: Restore wasm
+        id: wasm-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            client/src/Services/debugger/wasm/generated/instrumenter.wasm
+            client/src/Services/crumbs/generated/crumbs.wasm
+          key: wasm-${{ hashFiles('instrumenter/**', 'game-server/**', 'rust-toolchain.toml', 'package.json') }}
+
+      - name: Build wasm
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install
+          pnpm run wasm
+
+      # One Playwright server builds and serves the production client for both browsers.
+      - name: Run cross-browser tests
+        env:
+          E2E_STRICT: '1'
+        run: pnpm exec playwright test -c e2e/cross-browser.config.ts
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-cross-browser
+          path: e2e/playwright-report
+          retention-days: 7

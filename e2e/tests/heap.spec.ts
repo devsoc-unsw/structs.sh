@@ -91,7 +91,7 @@ test.describe('heap', () => {
     const { start, key, inserted, why } = CASES[order];
     const link = heapLink(order, start);
 
-    test(`insert into a ${order}-heap sifts the key up and ends on break`, async ({ visualiser, heap }) => {
+    test(`insert into a ${order}-heap sifts the key up and ends on break`, { tag: '@cross-browser' }, async ({ visualiser, heap }) => {
       const ctx = `/visualiser/heaps/${link}, insert(${key})`;
       await visualiser.open('heaps', link);
       expectHeap(await heap.settled(`/visualiser/heaps/${link}`), start, `/visualiser/heaps/${link}, as opened`);

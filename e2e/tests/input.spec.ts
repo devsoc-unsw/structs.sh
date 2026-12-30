@@ -64,7 +64,7 @@ const followCursor = ({ debuggerPage, page }: { debuggerPage: DebuggerPage; page
 };
 
 test.describe('input', () => {
-  test('lines typed in the console reach the program, and Ctrl+D ends its input', async ({
+  test('lines typed in the console reach the program, and Ctrl+D ends its input', { tag: '@cross-browser' }, async ({
     debuggerPage,
   }) => {
     await debuggerPage.openProgram('sum_input.c');

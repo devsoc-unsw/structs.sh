@@ -35,7 +35,7 @@ test.describe('playback', () => {
         await visualiser.open(op.topic, op.data);
       });
 
-      test('an operation plays to the end by itself', async ({ page, visualiser }) => {
+      test('an operation plays to the end by itself', { tag: '@cross-browser' }, async ({ page, visualiser }) => {
         const playback = new StagePlayback(page);
         await visualiser.run(op.command, ...op.args);
         await expect

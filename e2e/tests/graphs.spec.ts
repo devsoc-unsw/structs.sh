@@ -92,7 +92,7 @@ test.describe('Graph editor', () => {
     await expect.poll(() => graph.drawing(), { message: 'rewind restores isolated vertex 2' }).toEqual(before);
   });
 
-  test('at 20 vertices edges remain editable and deleting a vertex makes room for another', async ({ page }) => {
+  test('at 20 vertices edges remain editable and deleting a vertex makes room for another', { tag: '@cross-browser' }, async ({ page }) => {
     const graph = new GraphPage(page);
     const full = Array.from({ length: 20 }, (_, i) => i + 1);
     await graph.open(full.slice(0, 19), ['1-19']);

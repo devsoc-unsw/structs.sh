@@ -71,7 +71,7 @@ test.describe('hash table', () => {
     ).toEqual({ width: 10, height: 15, belowBucket: 25 });
   });
 
-  test('insert wraps from bucket 10 to bucket 0, with the pointer under each probed bucket and no step status', async ({ visualiser, hashTable }) => {
+  test('insert wraps from bucket 10 to bucket 0, with the pointer under each probed bucket and no step status', { tag: '@cross-browser' }, async ({ visualiser, hashTable }) => {
     const ctx = '/visualiser/hash-tables/10 (10 in bucket 10), insert(21): 21 % 11 = 10 is taken, so it wraps to bucket 0';
     await visualiser.open('hash-tables', [10]);
     await visualiser.runToEnd('insert', 21);

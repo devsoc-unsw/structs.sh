@@ -62,7 +62,7 @@ test.describe('landing page', () => {
     });
   }
 
-  test('the picker opens on Crumbs: its panel shows Structs CRUMBS and plays today’s crumb, then Go back returns', async ({
+  test('the picker opens on Crumbs: its panel shows Structs CRUMBS and plays today’s crumb, then Go back returns', { tag: '@cross-browser' }, async ({
     landingPage,
     crumbsPage,
     page,
@@ -224,7 +224,7 @@ test.describe('landing page', () => {
     });
   }
 
-  test('returns from /crumbs to the previous visualiser page or home on desktop and phone without overflow', async ({
+  test('returns from /crumbs to the previous visualiser page or home on desktop and phone without overflow', { tag: '@cross-browser' }, async ({
     landingPage,
     visualiser,
     crumbsPage,

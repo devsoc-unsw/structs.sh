@@ -117,7 +117,7 @@ Each layer catches a different kind of break:
 | Playwright e2e | A behaviour a user sees changing: each operation, playback, sharing, the debugger's every-step and GDB comparisons, CRUMBS | In CI, with the rewrite's spec (0a to 0g) and its recordings of every visualiser step |
 | Screenshot baselines | A drawing or layout changing: a node in the wrong place, a colour that ignores the theme | Not started |
 | Bombadil | Sequences nobody scripted, such as a second operation mid-run or a theme change during playback | Visualisers, debugger and CRUMBS covered. Runs nightly |
-| Other browsers and staging | Firefox and Safari differences, and a broken deploy | [Chromium checks](move-to-upstream.md#where-things-stand) run on staging. Other browsers and automatic checks after deployment still to come |
+| Other browsers and staging | Browser differences and a broken deploy | [Firefox and WebKit](../e2e/README.md#firefox-and-webkit) run nightly. [Chromium checks](move-to-upstream.md#where-things-stand) run on staging |
 
 Playwright stays the spec for exact behaviour. Bombadil doesn't replace it.
 It explores the app at random and shrinks any failure to a short trace, so it
@@ -134,8 +134,12 @@ Steps:
    states (never mid-animation) for each topic, in both themes, on desktop
    and phone. Run them in Docker so fonts render the same everywhere, with
    one command to update the baselines when a change is meant.
-4. **Firefox and WebKit** for a small set of e2e tests, nightly. Firefox has
-   never been tested.
+4. **Firefox and WebKit** run a [nightly subset](../e2e/README.md#firefox-and-webkit)
+   of the Chromium suite. The graph test edits edges at the vertex limit.
+   Before extending coverage, investigate the Firefox tab crash on Windows
+   in the [step-by-step edge test](../e2e/tests/graphs.spec.ts) and find a
+   portable way to test pasting in the phone keypad test. Playwright's
+   Firefox rejects the `clipboard-read` permission.
 5. **Automate staging checks** after each deploy. Load the landing page, run an
    operation on each visualiser and step through hello world. Check CRUMBS
    stays hidden until launch, then check that today's puzzle loads.

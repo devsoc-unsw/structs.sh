@@ -17,6 +17,28 @@ pnpm run e2e
 
 Set `E2E_BASE_URL` to target an existing server (for example `E2E_BASE_URL=http://localhost:3000 pnpm run e2e`). Run `pnpm run e2e:report` to inspect HTML traces and screenshots.
 
+## Firefox and WebKit
+
+The [cross-browser workflow](../.github/workflows/cross-browser.yml) runs
+at 18:17 UTC each night, on manual dispatch and on PRs that change the
+workflow or its [Playwright config](cross-browser.config.ts). Firefox and
+WebKit share one production build with CRUMBS enabled. The tests exercise
+navigation, all seven visualisers, debugger input and output, and a CRUMBS
+puzzle. The narrow layout check uses a 390×844 viewport in both engines.
+
+After installing dependencies and building wasm as above, run both engines
+from the repo root.
+
+```sh
+pnpm exec playwright install firefox webkit
+pnpm exec playwright test -c e2e/cross-browser.config.ts
+```
+
+Append `--project=firefox` or `--project=webkit` to isolate one engine.
+To extend the nightly suite, add `{ tag: '@cross-browser' }` to an existing
+test. It still runs in the regular Chromium suite. CI runs the tagged tests
+with `E2E_STRICT=1` and uploads the HTML report on failure.
+
 ## Release client
 
 The regular suite includes CRUMBS. To check the release image with the

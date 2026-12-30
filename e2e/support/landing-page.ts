@@ -171,10 +171,10 @@ export class LandingPage {
     if (!(await region.count())) return `(no region named "${PICKER_TITLE}" on the page)`;
     const checked = await this.checkedPickerCards();
     const headings = (await this.ariaNames(region.getByRole('heading'), 'heading')).filter((h) => h !== PICKER_TITLE);
-    const links = await region.getByRole('link').evaluateAll((els) =>
-      els.map((a) => `"${(a.textContent ?? '').replace(/\s+/g, ' ').trim()}" -> ${a.getAttribute('href')}`),
-    );
-    const text = await region.evaluate((section) => {
+    const { links, text } = await region.evaluate((section) => {
+      const links = Array.from(section.querySelectorAll('a[href]'), (a) =>
+        `"${(a.textContent ?? '').replace(/\s+/g, ' ').trim()}" -> ${a.getAttribute('href')}`,
+      );
       const group = section.querySelector('[role="radiogroup"]');
       const title = section.querySelector('h2');
       const parts: string[] = [];
@@ -185,7 +185,7 @@ export class LandingPage {
         const t = (node.textContent ?? '').trim();
         if (t) parts.push(t);
       }
-      return parts.join(' ').replace(/\s+/g, ' ');
+      return { links, text: parts.join(' ').replace(/\s+/g, ' ') };
     });
     return `checked cards ${JSON.stringify(checked)}, headings under the cards ${JSON.stringify(headings)}, ` +
       `text under the cards ${JSON.stringify(text)}, links ${JSON.stringify(links)}`;
