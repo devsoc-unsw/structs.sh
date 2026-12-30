@@ -14,7 +14,6 @@ pub(super) struct Scope {
 }
 
 struct Declared {
-    line: u64,
     /// The addresses it's listed at, or None for the whole scope.
     range: Option<Range<u64>>,
     variable: Variable,
@@ -28,7 +27,7 @@ struct Declared {
 /// (`i,xs,n,total` inside `sum`'s loop).
 ///
 /// `static` variables come last. The debug info doesn't say which block each is
-/// declared in, so any other variable in scope with the same name wins.
+/// declared in, so static_scopes applies the source block bounds afterwards.
 pub(super) fn visible(types: &[Type], scopes: &[Scope], address: u64) -> Vec<Variable> {
     let mut open: Vec<&Scope> = scopes
         .iter()
@@ -134,7 +133,7 @@ impl<'a> UnitReader<'a, '_> {
         scopes: &mut Vec<Scope>,
     ) -> gimli::Result<()> {
         let depth = scopes[index].depth;
-        let mut line = 0;
+
         let mut children = node.children();
         while let Some(child) = children.next()? {
             let entry = child.entry();
@@ -148,9 +147,11 @@ impl<'a> UnitReader<'a, '_> {
                     }
                     // Parameters stay first, in order: old-style C can declare
                     // them in another.
-                    if entry.tag() == gimli::DW_TAG_variable {
-                        line = Self::number(entry, gimli::DW_AT_decl_line)?.unwrap_or(line);
-                    }
+                    let line = if entry.tag() == gimli::DW_TAG_variable {
+                        Self::number(entry, gimli::DW_AT_decl_line)?.unwrap_or(0)
+                    } else {
+                        0
+                    };
                     scopes[index].variables.extend(self.variable(entry, line)?);
                 }
                 gimli::DW_TAG_lexical_block => {
@@ -171,7 +172,7 @@ impl<'a> UnitReader<'a, '_> {
         if !scopes[index].lengths.is_empty() {
             scopes[index]
                 .variables
-                .sort_by_key(|declared| declared.line);
+                .sort_by_key(|declared| declared.variable.line);
         }
         Ok(())
     }
@@ -190,9 +191,9 @@ impl<'a> UnitReader<'a, '_> {
         Ok(locations
             .into_iter()
             .map(|(range, location)| Declared {
-                line,
                 range,
                 variable: Variable {
+                    line,
                     name: name.clone(),
                     ty,
                     location,

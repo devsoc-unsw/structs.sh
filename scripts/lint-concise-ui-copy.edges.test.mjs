@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
+import rule from './lint-concise-ui-copy.mjs';
 
 // Edge cases of the ESLint rule `concise-ui-copy` (scripts/lint-concise-ui-copy.mjs),
 // kept apart from lint-concise-ui-copy.test.mjs so each file stays under the
@@ -12,14 +13,6 @@ import tseslint from 'typescript-eslint';
 RuleTester.describe = describe;
 RuleTester.it = it;
 RuleTester.itOnly = it.only;
-
-let rule;
-let loadError;
-try {
-  rule = (await import('./lint-concise-ui-copy.mjs')).default;
-} catch (error) {
-  loadError = error;
-}
 
 const lines = (...rows) => rows.join('\n');
 
@@ -56,6 +49,18 @@ const valid = [
 ];
 
 const invalid = [
+  ...[
+    ['One. Two. Three.', long],
+    ['Tap or click', narration],
+  ].map(([short, report]) => {
+    const prefix = Array.from('abcd', (c) => `{${c} ? 'x ' : 'one two three '}`).join('');
+    const code = tsx(`<p>${prefix}{e ? '${short}' : 'one two three four five six seven eight nine ten eleven twelve'}</p>`);
+    return {
+      name: `16 longer renderings cannot hide "${short}" in a shorter branch`,
+      code,
+      errors: [report(code, '<p>')],
+    };
+  }),
   (() => {
     const code = tsx('<p className="sr-only" {...props}>Tap or click a tile.</p>');
     return {
@@ -155,18 +160,10 @@ const invalid = [
   })(),
 ];
 
-if (loadError) {
-  describe('concise-ui-copy edges', () => {
-    for (const { name } of [...valid, ...invalid]) {
-      it(name, () => assert.fail(`could not import scripts/lint-concise-ui-copy.mjs, so this case could not run: ${loadError.message}`));
-    }
-  });
-} else {
-  const ruleTester = new RuleTester({
-    languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
-  });
-  ruleTester.run('concise-ui-copy edges', rule, { valid, invalid });
-}
+const ruleTester = new RuleTester({
+  languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
+});
+ruleTester.run('concise-ui-copy edges', rule, { valid, invalid });
 
 describe('concise-ui-copy staticVariants bound', () => {
   it('12 independent ternaries in a <p> give at most 16 renderings (not 4096), and the longest still has 36 words', async () => {

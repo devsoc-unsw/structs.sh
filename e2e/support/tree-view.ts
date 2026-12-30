@@ -206,6 +206,7 @@ function readTreeView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     const headRole = head ? role(head.fill) : '-';
     if (!lineShows) marks.push('arrowhead without a line');
     if (!head) marks.push('no arrowhead');
+    else if (head.orient !== 'auto' && head.orient !== 'auto-start-reverse') marks.push(`arrowhead orient ${head.orient}`);
     const looks: Record<string, string> = { 'plain plain': 'plain', 'accent accent': 'lit' };
     const colour = looks[`${lineRole} ${headRole}`] ?? `${lineRole}/${headRole}`;
     return [{ from: from.name, to: to.name, fromColumn: from.at ? Math.round((from.at.x - 40) / 64) : -1, toColumn: to.at ? Math.round((to.at.x - 40) / 64) : -1, colour, marks }];

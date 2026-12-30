@@ -34,9 +34,9 @@ const asCompiled = async (wasm: Wasm, input: Input) => {
   return { output: createOutputLimit()(output), end: howItEnded(end) };
 };
 
-const asRecorded = async (wasm: Wasm, input: Input) => {
+const asRecorded = async (wasm: Wasm, input: Input, source: string) => {
   const noLimits = { statementLimit: Infinity, timeLimitMs: Infinity, sizeLimit: Infinity };
-  const recording = await recordRun(await instrumentProgram(wasm), { input, ...noLimits });
+  const recording = await recordRun(await instrumentProgram(wasm, source), { input, ...noLimits });
   return { output: outputOf(recording), end: howItEnded(recording.end) };
 };
 
@@ -50,7 +50,7 @@ describe('an instrumented program', () => {
           const compiled = await compileC('main.c', source);
           if (!compiled.ok) throw new Error(`doesn't compile: ${compiled.errors}\n${source}`);
           expect(
-            await asRecorded(compiled.wasm, input),
+            await asRecorded(compiled.wasm, input, source),
             `given ${JSON.stringify(input)}, recorded against as compiled:\n${source}`
           ).toEqual(await asCompiled(compiled.wasm, input));
         }),

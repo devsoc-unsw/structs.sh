@@ -7,8 +7,6 @@
     ".": {
       "entry": [
         "scripts/*.mjs",
-        "e2e/playwright.config.ts",
-        "e2e/support/progress-reporter.ts",
         "bombadil/specs/*.ts"
       ],
       "project": ["scripts/**/*.mjs", "e2e/**/*.ts", "bombadil/**/*.{ts,mjs}"]

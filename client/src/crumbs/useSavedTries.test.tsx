@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@/test/setup';
 import { useRef } from 'react';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ListOperation } from '@/Services/crumbs/crumbs';
 import { parseCrumb, type Crumb } from './crumb';
@@ -88,7 +88,7 @@ const renderSavedTries = (crumb: Crumb, initial: SavedTry[], play: PlayState = R
   const { rerender } = renderHook(
     ({ storedTries, play: state }: { storedTries: SavedTry[]; play: PlayState }) => {
       const savedTries = useRef(storedTries);
-      const { held, releaseHeld } = useHeldTry(crumb, savedTries, () => true);
+      const { held, releaseHeld } = useHeldTry(crumb, savedTries, async () => true);
       return useSavedTries({
         crumb,
         play: state,
@@ -98,7 +98,7 @@ const renderSavedTries = (crumb: Crumb, initial: SavedTry[], play: PlayState = R
         held,
         releaseHeld,
         storedTries,
-        onRecordTries: () => true,
+        onRecordTries: async () => true,
         onTriesShown: () => {},
         onRestoreInput,
       });
@@ -126,6 +126,38 @@ const renderSavedTries = (crumb: Crumb, initial: SavedTry[], play: PlayState = R
 describe('useSavedTries: tries another tab saved, seen from storage (B66)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('clears a failed-save warning only when the same tries reach storage', async () => {
+    const savedTries = { current: QUICKSORT_TRIES.slice(0, 2) };
+    const releaseHeld = vi.fn();
+    const held = async () => ({ score: 31, tries: QUICKSORT_TRIES, saved: false });
+    const dispatch = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ play, storedTries }: { play: PlayState; storedTries: SavedTry[] }) =>
+        useSavedTries({
+          crumb: QUICKSORT_12,
+          play,
+          storedTries,
+          savedTries,
+          held,
+          dispatch,
+          releaseHeld,
+          showEnded: vi.fn(),
+          onTriesShown: vi.fn(),
+          onRecordTries: async () => false,
+          onRestoreInput: vi.fn(),
+        }),
+      { initialProps: { play: SCORING as PlayState, storedTries: savedTries.current } }
+    );
+    await act(async () => {});
+    rerender({ play: READY, storedTries: [...QUICKSORT_TRIES].reverse() });
+    expect(result.current.saveFailed, 'same count, different tries: warning stays').toBe(true);
+    rerender({ play: READY, storedTries: structuredClone(QUICKSORT_TRIES) });
+    expect(result.current.saveFailed, 'another tab saved the same final try: warning clears').toBe(
+      false
+    );
+    expect(dispatch.mock.calls, 'identical save should not replay the try').toHaveLength(1);
   });
 
   it.each([

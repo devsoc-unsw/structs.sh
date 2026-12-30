@@ -83,14 +83,14 @@ export function shownStrength(element: Element): number {
  * to the line's direction and drawn in the drawing's own units (a marker without `markerUnits` grows with the line's
  * width). `fills` is paintShows.
  */
-export function arrowheadOf(line: Element, fills: (style: CSSStyleDeclaration) => boolean): { fill: string; tip: number } | null {
+export function arrowheadOf(line: Element, fills: (style: CSSStyleDeclaration) => boolean): { fill: string; tip: number; orient: string } | null {
   const id = /#([^"')]+)/.exec(getComputedStyle(line).markerEnd)?.[1];
   const marker = id ? document.getElementById(id) : null;
   const triangle = marker?.querySelector('path');
   if (!(marker instanceof SVGMarkerElement) || !triangle || !fills(getComputedStyle(triangle))) return null;
   const box = triangle.getBBox();
   const scale = marker.getAttribute('markerUnits') === 'userSpaceOnUse' ? 1 : parseFloat(getComputedStyle(line).strokeWidth);
-  return { fill: getComputedStyle(triangle).fill, tip: (box.x + box.width - marker.refX.baseVal.value) * scale };
+  return { fill: getComputedStyle(triangle).fill, orient: marker.getAttribute('orient') || '0', tip: (box.x + box.width - marker.refX.baseVal.value) * scale };
 }
 
 /** A box on screen, in CSS pixels. */
