@@ -210,7 +210,7 @@ describe('persistStateDifference', () => {
     });
     assert.equal(persistStateDifference(expEnded, deepFreeze({ ...ended, liveScore: '36' }), 1280), null);
     assert.match(persistStateDifference(expEnded, ended, 1280) ?? '', /comparisons/);
-    // Another tab ended the game: 0 (B66) or the last try, and nothing else.
+    // A `live` listing several counts accepts any one of them, and nothing else.
     const synced = deepFreeze({ ...expEnded, live: [0, 36] });
     for (const [liveScore, right] of [['0', true], ['36', true], ['34', false], ['999', false], ['', false], ['0 (not shown)', false]]) {
       assert.equal(persistStateDifference(synced, deepFreeze({ ...ended, liveScore }), 1280) === null, right, `it shows ${show(liveScore)}`);

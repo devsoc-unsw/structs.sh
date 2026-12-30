@@ -405,11 +405,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** the slider sits below the buttons. Its value label accepts pointer events and extends up to y=774 over the button row. The label can reach the click point after hit testing and move away before the next observation.
   - **Fix:** the label no longer takes pointer events, so a click there presses the button. Bombadil clicks the centre of the buttons again.
 
-- **B66. A game another tab finished can show a score of 0.** (Minor.)
+- **B66. A game another tab finished can show a score of 0.** (Fixed.)
   - **Found by:** the `3c.2` trace, looked at in the inspector: after `syncOtherTabStorage` with three tries, the score card shows `0 / goal 34` beside `Goal reached ⭐` and `Highest 36`.
   - **Repro:** on `/crumbs`, let a tab learn of the finished game from `localStorage` alone (its `storage` event, with no `BroadcastChannel` message). The big score, and the phone's strip, say 0; after a reload they show the last try's score. Two ordinary tabs did not show it in Chromium: the second followed each run over the channel and kept its score.
-  - **Root cause:** `applySynced` (`client/src/crumbs/useSavedTries.ts`) only draws the last try's values, which drops any run, and the big score is the count of the run on the stages. Coming back to a finished game restores that run (`restored`, `client/src/crumbs/Play.tsx`).
-  - **Temporary gate:** once another tab ended the game from storage, `persistWatch.ts` lets the comparisons be 0 or the last try's score (`live`), and nothing else. Drop the 0 when fixing B66.
+  - **Root cause:** `showStored` (`client/src/crumbs/useSavedTries.ts`, formerly `applySynced`) only drew the last try's values, which dropped any run, and the big score is the count of the run on the stages. Coming back to a finished game restores that run (`restored`, `client/src/crumbs/Play.tsx`).
+  - **Fix:** `useSavedTries` shows the finished game's last try ended with `useStageRun`'s `showEnded`, as a reload does, so the stage, score card, phone strip and Replay controls match. Bombadil's `persistWatch.ts` no longer allows 0. Unit tests and desktop and phone Playwright tests cover it.
 
 - **B67. Four or more variable names on one node run into the node below.** (Minor.)
   - **Found by:** Astra's review of #286, from the generated program of seed 30.

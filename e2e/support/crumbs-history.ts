@@ -202,6 +202,20 @@ export class CrumbsHistoryPage {
       .toBeGreaterThan(before);
   }
 
+  /** Counts writes to `crumbs.history` in `localStorage` on this page from now on. */
+  async watchHistoryWrites(): Promise<() => Promise<number>> {
+    await this.page.evaluate((key) => {
+      const win = window as unknown as { __historyWrites?: number };
+      win.__historyWrites = 0;
+      const orig = Storage.prototype.setItem;
+      Storage.prototype.setItem = function setItem(k: string, v: string) {
+        if (this === window.localStorage && k === key) win.__historyWrites = (win.__historyWrites ?? 0) + 1;
+        return orig.call(this, k, v);
+      };
+    }, HISTORY_STORAGE_KEY);
+    return () => this.page.evaluate(() => (window as unknown as { __historyWrites?: number }).__historyWrites ?? 0);
+  }
+
   /** No load-error alert or `Try again` button is left once the crumb shows. */
   async expectNoLoadError(context: string): Promise<void> {
     await expect(this.arrayGroup, `${context}: the Crumb array should be shown`).toBeVisible();

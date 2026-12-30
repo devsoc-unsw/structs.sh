@@ -232,8 +232,7 @@ export function persistWatchTransition(watch: PersistWatch, event: PersistWatchE
           savedTries,
           streakDays: watch.streakDays + 1,
           saveFailed: false,
-          // It shows 0, not the last try's score (B66).
-          live: [0, savedTries[MAX_TRIES - 1].score],
+          live: [savedTries[MAX_TRIES - 1].score],
           moves: watch.moves + 1,
           runs: watch.runs,
         };

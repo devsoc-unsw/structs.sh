@@ -15,6 +15,7 @@ import { Rig, useCompletedRunId, useReadoutValue, useStageSnapshot } from './rig
 import { ScoreCard } from './ScoreCard';
 import { TargetTree } from './TargetTree';
 import { readoutsFor, valuesForInput } from './templates';
+import { useHeldTry } from './useHeldTry';
 import { SavedTriesProps, useSavedTries } from './useSavedTries';
 import { useRunSync } from './useRunSync';
 import { stageRunOf, useStageRun } from './useStageRun';
@@ -40,7 +41,8 @@ type PlayProps = PlayBaseProps &
 
 /** The game itself: the player's input, the stages, the actions, and the score cards. */
 export const Play = (props: PlayProps) => {
-  const { crumb, rig, theme, input, editor, storedTries, streak, onRestoreInput } = props;
+  const { crumb, rig, theme, input, editor, storedTries, streak, onRecordTries, onRestoreInput } =
+    props;
   const completedRunId = useCompletedRunId(rig);
   const [firstStage] = rig.stages;
   const trace = useStageSnapshot(firstStage, (s) => s.trace);
@@ -57,14 +59,15 @@ export const Play = (props: PlayProps) => {
   const skipButton = useRef<HTMLButtonElement>(null);
   const actions = useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
+  const savedTries = useRef(storedTries);
   const lastTry = storedTries.at(-1);
-  const { stageTheme, draw, start } = useStageRun({
+  const { stageTheme, draw, start, showEnded } = useStageRun({
     rig,
     theme,
     restored: lastTry && stageRunOf(crumb, lastTry.input),
   });
 
-  const { saveFailed, hold, follow } = useSavedTries({ ...props, play, dispatch, draw });
+  const { hold, follow, held, releaseHeld } = useHeldTry(crumb, savedTries, onRecordTries);
   const sync = useRunSync({
     crumb,
     rig,
@@ -72,8 +75,18 @@ export const Play = (props: PlayProps) => {
     dispatch,
     start,
     draw,
+    showEnded,
     onRestoreInput,
     follow,
+  });
+  const { saveFailed } = useSavedTries({
+    ...props,
+    play,
+    dispatch,
+    showEnded: sync.showEnded,
+    savedTries,
+    held,
+    releaseHeld,
   });
 
   useEffect(() => {

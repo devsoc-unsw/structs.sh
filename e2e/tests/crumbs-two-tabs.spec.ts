@@ -16,6 +16,7 @@ import {
   stepCount,
   withoutBroadcastChannel,
 } from '../support/crumbs-tabs';
+import { contentDifferences } from '../support/crumbs-stage-view';
 import { WIDE } from '../support/stage-playback';
 import { withTabLifecycle } from '../support/tab-lifecycle';
 import { isLastStep, parseStep } from '../support/transport-controls';
@@ -386,11 +387,16 @@ test.describe('crumbs game in two tabs', () => {
     const doneCtx = `${ctx}, after tab A finished tries 2 and 3`;
     await b.crumbs.expectStatusNumber('Tries left', 0, `${doneCtx}: tab B should end without running a try`);
     expect(await b.crumbs.values(), `${doneCtx}: tab B's frozen editor should show the final saved arrangement`).toEqual([...thirdFromLow.values]);
+    // B66: tab B shows the final try's run ended, as a reload does, not its starting values with Comparisons 0.
+    await b.crumbs.expectStatusNumber('Comparisons', thirdFromLow.count, `${doneCtx}: tab B's Comparisons should show the final try's ${thirdFromLow.count}, not 0 (B66)`);
     await expect
-      .poll(() => b.crumbs.drawnValues(), {
-        message: `${doneCtx}: tab B's stage SVG should redraw the final saved arrangement without playing the run`,
+      .poll(async () => { const { button, progress } = await b.playback(doneCtx); return `${button} at Animation progress ${progress}`; }, { message: `${doneCtx}: tab B should show the final try's run ended: Replay enabled at Animation progress 100 (B66)` })
+      .toBe('Replay at Animation progress 100');
+    await expect
+      .poll(async () => contentDifferences(await a.stage.contents(), await b.stage.contents()), {
+        message: `${doneCtx}: tab B's stages should draw the finished run tab A ended (sorted), not the unsorted ${fmt(thirdFromLow.values)} (each line is a difference, tab A -> tab B) (B66)`,
       })
-      .toEqual([...thirdFromLow.values]);
+      .toEqual([]);
     await b.history.expectArrayFrozen(CRUMBS_12.crumb.values.length, `${doneCtx} (tab B)`);
     await expectRecorded(b, DATE, 3, doneCtx);
   });

@@ -35,7 +35,7 @@ import {
 } from './tabChannel';
 import { scoreRun, tryScoreOf } from './templates';
 import type { HeldTry } from './useHeldTry';
-import { stageRunOf } from './useStageRun';
+import { stageRunOf, type StageRun } from './useStageRun';
 
 /** How long a newly opened tab waits for another tab to hand it the run it plays. */
 const JOIN_WINDOW_MS = 750;
@@ -52,6 +52,8 @@ type RunSyncOptions = {
   start: (run: ReturnType<typeof stageRunOf>) => number | null;
   /** Draws values on the stages, dropping any run. */
   draw: (values: number[]) => void;
+  /** Shows a try ended on the stages, as for the last try another tab finished with. */
+  showEnded: (run: StageRun) => void;
   /** Puts another tab's input in this tab's editor. */
   onRestoreInput: (input: PlayInput) => void;
   /** Shows the given try at the followed run's end, without saving it again. */
@@ -94,6 +96,7 @@ export const useRunSync = ({
   dispatch,
   start,
   draw,
+  showEnded,
   onRestoreInput,
   follow,
 }: RunSyncOptions) => {
@@ -261,5 +264,10 @@ export const useRunSync = ({
     draw(values);
   };
 
-  return { playback, announce, draw: drawAlone };
+  const showEndedAlone = (run: StageRun) => {
+    sync.current = transitionToAlone(sync.current);
+    showEnded(run);
+  };
+
+  return { playback, announce, draw: drawAlone, showEnded: showEndedAlone };
 };

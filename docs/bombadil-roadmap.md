@@ -1775,7 +1775,7 @@ cookies and `Server-Timing` included.
          `unavailable` and `unreachable` notices and recovers to a playable
          crumb via clicking `Try again` with zero uncaught errors.
     - A restored page must really show its slots, its comparisons must be the
-      last try's until the next swap (but see B66), and the generator does not
+      last try's until the next swap (B66 is fixed), and the generator does not
       go on while a check is open or a needed control is blocked. No scenario
       leaves `/crumbs`, so any other page fails `staysOnPage`.
     - Properties: `crumbShown`, `stateMatches`, `storageMatches`,

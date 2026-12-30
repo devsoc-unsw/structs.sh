@@ -182,9 +182,16 @@ describe('expectedPersistView: the comparisons count of the run on the stages', 
     assert.deepEqual(live(run(running, [{ type: 'scored' }])), [34]);
     assert.deepEqual(live(run(loaded([T30, T30], [S30, S30], QUICKSORT_GOAL_ARR), [RUN, { type: 'scored' }])), [34], 'the last try');
   });
-  it('another tab leaves it alone in the middle of a game, and may leave 0 or the last try once that tab ends the game (B66)', () => {
+  it('another tab leaves it alone in the middle of a game, and shows only the last try once that tab ends the game (B66)', () => {
     const sync = (tries, savedTries) => ({ type: 'externalSync', tries, savedTries, values: QUICKSORT_HIGH_ARR });
-    assert.deepEqual(live(run(loaded([T30], [S30], QUICKSORT_START), [sync([T30, T34], [S30, S34])])), [30]);
-    assert.deepEqual(live(run(loaded([], [], QUICKSORT_START), [sync([T30, T34, T36], [S30, S34, S36])])), [0, 36]);
+    assert.deepEqual(live(run(loaded([T30], [S30], QUICKSORT_START), [sync([T30, T34], [S30, S34])])), [30], 'mid-game sync keeps the last local try');
+    for (const before of [[], [T30], [T30, T34]]) {
+      const saved = [S30, S34].slice(0, before.length);
+      assert.deepEqual(
+        live(run(loaded(before, saved, QUICKSORT_START), [sync([T30, T34, T36], [S30, S34, S36])])),
+        [36],
+        `${before.length} tries, then another tab ends the game at 36: the stage shows the finished last try, 36 and never 0`,
+      );
+    }
   });
 });

@@ -8,7 +8,7 @@ import { drawnArrangement, Rig, useStageSnapshot } from './rig';
 import { valuesForInput } from './templates';
 
 /** What a try runs on the stages: the values they start from and, in `list-ops` mode, the operations. */
-type StageRun = { values: number[]; operations?: ListOperation[] };
+export type StageRun = { values: number[]; operations?: ListOperation[] };
 
 type RestoreState =
   | { status: 'none' }
@@ -29,7 +29,8 @@ type StageRunOptions = {
 };
 
 /**
- * What the stages show and in which theme: `draw` puts values on them, `start` runs a try on them.
+ * What the stages show and in which theme: `draw` puts values on them, `start` runs a try on them,
+ * `showEnded` shows a try already finished, as after a reload.
  * A theme switch redraws them at once; a run they show keeps playing from the same point, with the
  * stage's pan and zoom kept.
  */
@@ -54,11 +55,19 @@ export const useStageRun = ({ rig, theme, restored }: StageRunOptions) => {
     return rig.stages[0].session.getSnapshot().lastRun?.id ?? 0;
   };
 
+  /** Shows `run` ended on the stages, or once they are first drawn if they aren't yet. */
+  const showEnded = (run: StageRun): void => {
+    if (!attached) {
+      restoreState.current = { status: 'pending', run };
+      return;
+    }
+    restoreState.current = { status: 'restored' };
+    if (start(run) !== null) rig.playback.finish();
+  };
+
   const restore = useEffectEvent(() => {
     const { current } = restoreState;
-    if (current.status !== 'pending') return;
-    restoreState.current = { status: 'restored' };
-    if (start(current.run) !== null) rig.playback.finish();
+    if (current.status === 'pending') showEnded(current.run);
   });
 
   useEffect(() => {
@@ -74,5 +83,5 @@ export const useStageRun = ({ rig, theme, restored }: StageRunOptions) => {
     if (attached && stageTheme !== theme) applyTheme(theme);
   }, [attached, stageTheme, theme]);
 
-  return { stageTheme, draw, start };
+  return { stageTheme, draw, start, showEnded };
 };

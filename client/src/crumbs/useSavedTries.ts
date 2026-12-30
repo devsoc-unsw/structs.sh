@@ -1,9 +1,9 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useState, type RefObject } from 'react';
 import type { Crumb } from './crumb';
 import type { SavedTry } from './history';
 import { MAX_TRIES, PlayEvent, PlayInput, PlayState } from './playMachine';
-import { valuesForInput } from './templates';
-import { HeldTry, useHeldTry } from './useHeldTry';
+import type { HeldTry } from './useHeldTry';
+import { stageRunOf, type StageRun } from './useStageRun';
 
 /** What the page gives `Play` to resume, save, and sync today's tries. */
 export type SavedTriesProps = {
@@ -21,27 +21,32 @@ type SavedTriesOptions = SavedTriesProps & {
   crumb: Crumb;
   play: PlayState;
   dispatch: (event: PlayEvent) => void;
-  /** Draws values on the stages, as for the last try another tab finished the crumb with. */
-  draw: (values: number[]) => void;
+  /** Shows a try ended on the stages, as for the last try another tab finished the crumb with. */
+  showEnded: (run: StageRun) => void;
+  /** The tries this tab already shows as saved, shared with `useHeldTry`. */
+  savedTries: RefObject<SavedTry[]>;
+  held: (runId: number) => Promise<HeldTry>;
+  releaseHeld: (runId: number) => void;
 };
 
 /**
- * Keeps the tries `Play` shows in step with what is saved. `hold` saves a try when Run is
- * pressed; its run's end shows what the save did. Tries another tab saved are shown once no
- * run is playing. `saveFailed` is true while the latest try couldn't be saved.
+ * Keeps the tries `Play` shows in step with what is saved. Tries another tab saved are shown once
+ * no run is playing, and a held try's save result is shown at its run's end. `saveFailed` is true
+ * while the latest try couldn't be saved.
  */
 export const useSavedTries = ({
   crumb,
   play,
   dispatch,
-  draw,
+  showEnded,
+  savedTries,
+  held,
+  releaseHeld,
   storedTries,
-  onRecordTries,
   onTriesShown,
   onRestoreInput,
 }: SavedTriesOptions) => {
   const [saveFailed, setSaveFailed] = useState(false);
-  const savedTries = useRef(storedTries);
   const busy = play.stage === 'running' || play.stage === 'scoring';
 
   const showStored = useEffectEvent((tries: SavedTry[]) => {
@@ -52,13 +57,12 @@ export const useSavedTries = ({
       const finalInput = tries.at(-1)?.input;
       if (finalInput) {
         onRestoreInput(finalInput);
-        draw(valuesForInput(crumb, finalInput));
+        showEnded(stageRunOf(crumb, finalInput));
       }
     }
     dispatch({ type: 'synced', scores: tries.map((saved) => saved.score) });
   });
 
-  const { hold, follow, held, releaseHeld } = useHeldTry(crumb, savedTries, onRecordTries);
   const showHeld = useEffectEvent(({ score, tries, saved }: HeldTry) => {
     setSaveFailed(!saved);
     savedTries.current = tries;
@@ -91,5 +95,5 @@ export const useSavedTries = ({
     };
   }, [play, held, releaseHeld, dispatch]);
 
-  return { saveFailed, hold, follow };
+  return { saveFailed };
 };
