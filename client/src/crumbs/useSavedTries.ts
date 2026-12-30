@@ -10,7 +10,7 @@ export type SavedTriesProps = {
   /** Today's saved tries: resumed on load, and shown once another tab has saved more of them. */
   storedTries: SavedTry[];
   /** Saves every try so far; false when they couldn't be saved. */
-  onRecordTries: (tries: SavedTry[]) => boolean;
+  onRecordTries: (tries: SavedTry[]) => Promise<boolean>;
   /** Called when a try saved at Run is shown at its run's end, so the page catches up. */
   onTriesShown: () => void;
   /** Restores the editor input when another tab's completion freezes this crumb. */
@@ -50,7 +50,12 @@ export const useSavedTries = ({
   const busy = play.stage === 'running' || play.stage === 'scoring';
 
   const showStored = useEffectEvent((tries: SavedTry[]) => {
-    if (tries.length <= savedTries.current.length) return;
+    if (tries.length <= savedTries.current.length) {
+      if (saveFailed && JSON.stringify(tries) === JSON.stringify(savedTries.current)) {
+        setSaveFailed(false);
+      }
+      return;
+    }
     savedTries.current = tries;
     setSaveFailed(false);
     if (tries.length >= MAX_TRIES) {

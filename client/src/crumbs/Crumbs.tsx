@@ -33,7 +33,7 @@ type Progress = {
   storedTries: SavedTry[];
   streak?: number;
   /** Saves tries at Run; the page (streak badge, tries) catches up when `onTriesShown` runs at run end. */
-  onRecordTries: (tries: SavedTry[]) => boolean;
+  onRecordTries: (tries: SavedTry[]) => Promise<boolean>;
   onTriesShown: () => void;
 };
 

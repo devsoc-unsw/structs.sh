@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   HISTORY_STORAGE_KEY,
   HISTORY_VERSION,
@@ -155,13 +155,48 @@ describe('corrupt history, restored-input validation, and saving', () => {
     ).toHaveLength(1);
   });
 
-  it('saves a day without erasing another day saved since', () => {
+  it('keeps both dates when another tab starts a save during the first write', async () => {
+    let tail = Promise.resolve();
+    const locks = {
+      request: (_key: string, write: () => boolean) => {
+        const next = tail.then(write);
+        tail = next.then(() => {});
+        return next;
+      },
+    };
+    vi.stubGlobal('navigator', { locks });
+    try {
+      const { storage } = memoryStorage();
+      const tries = [tryOf(30), tryOf(34), tryOf(31)];
+      const tomorrow = { ...QUICK_12, number: 13, date: '2026-12-22' };
+      let second: Promise<boolean> | undefined;
+      const first = await persistCrumbTries(QUICK_12, tries, {
+        getItem: storage.getItem,
+        setItem(key, value) {
+          second = persistCrumbTries(tomorrow, tries, storage);
+          storage.setItem(key, value);
+        },
+      });
+      expect([first, await second], 'both writes during the day change succeeded').toEqual([
+        true,
+        true,
+      ]);
+      expect(
+        Object.keys(loadHistory(storage).results).sort(),
+        'a second tab saving the 22nd while the 21st is written should preserve both days'
+      ).toEqual(['2026-12-21', '2026-12-22']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('saves a day without erasing another day saved since', async () => {
     const { storage } = memoryStorage();
     const day22 = { ...QUICK_12, number: 13, date: '2026-12-22' };
     const saves = [
-      persistCrumbTries(day22, [tryOf(30), tryOf(34), tryOf(31)], storage),
-      persistCrumbTries(QUICK_12, [tryOf(30)], storage),
-      persistCrumbTries(QUICK_12, [tryOf(30), tryOf(34)], storage),
+      await persistCrumbTries(day22, [tryOf(30), tryOf(34), tryOf(31)], storage),
+      await persistCrumbTries(QUICK_12, [tryOf(30)], storage),
+      await persistCrumbTries(QUICK_12, [tryOf(30), tryOf(34)], storage),
     ];
     const { results } = loadHistory(storage);
     const scores = Object.fromEntries(
@@ -209,9 +244,9 @@ describe('corrupt history, restored-input validation, and saving', () => {
     ).toBe(0);
   });
 
-  it('says a try was not saved, and keeps the saved ones, when setItem throws', () => {
+  it('says a try was not saved, and keeps the saved ones, when setItem throws', async () => {
     const { items, storage } = memoryStorage();
-    persistCrumbTries(QUICK_12, [tryOf(30), tryOf(34)], storage);
+    await persistCrumbTries(QUICK_12, [tryOf(30), tryOf(34)], storage);
     const fullStorage: StorageLike = {
       getItem: (key) => items.get(key) ?? null,
       setItem: () => {
@@ -221,7 +256,7 @@ describe('corrupt history, restored-input validation, and saving', () => {
     const call =
       'persistCrumbTries(QUICK_12, 3 tries, storage whose setItem throws) after 2 tries were saved';
     expect(
-      persistCrumbTries(QUICK_12, [tryOf(30), tryOf(34), tryOf(31)], fullStorage),
+      await persistCrumbTries(QUICK_12, [tryOf(30), tryOf(34), tryOf(31)], fullStorage),
       `${call}: should return false`
     ).toBe(false);
     expect(

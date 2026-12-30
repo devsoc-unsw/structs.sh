@@ -21,16 +21,16 @@ export const useHeldTry = (
   crumb: Crumb,
   /** The tries this tab shows as saved; the held try is saved after them. */
   savedTries: RefObject<SavedTry[]>,
-  onRecordTries: (tries: SavedTry[]) => boolean
+  onRecordTries: (tries: SavedTry[]) => Promise<boolean>
 ) => {
   const slot = useRef<HeldSlot>({ status: 'idle' });
 
   const hold = (runId: number, input: PlayInput): Promise<HeldTry> => {
     const before = savedTries.current;
-    const next = scoreRun(crumb, input).then((evaluation) => {
+    const next = scoreRun(crumb, input).then(async (evaluation) => {
       const score = tryScoreOf(crumb, evaluation);
       const tries = [...before, { input, score }];
-      return { score, tries, saved: onRecordTries(tries) };
+      return { score, tries, saved: await onRecordTries(tries) };
     });
     // Reported when the run ends; until then a failed score must not count as unhandled.
     next.catch(() => {});

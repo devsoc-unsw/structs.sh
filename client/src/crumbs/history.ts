@@ -180,13 +180,22 @@ export function recordCrumbTries(
  * Saves `tries` as the crumb's day in the latest stored history, keeping the other days. False
  * when they couldn't be saved. If two tabs save different tries for a day, the last one wins.
  */
-export const persistCrumbTries = (
+export const persistCrumbTries = async (
   crumb: Crumb,
   tries: SavedTry[],
   storage?: StorageLike | null
-): boolean =>
-  !isIsoDate(crumb.date) ||
-  saveHistory(recordCrumbTries(loadHistory(storage), crumb, tries), storage);
+): Promise<boolean> => {
+  if (!isIsoDate(crumb.date)) return true;
+  const save = () => saveHistory(recordCrumbTries(loadHistory(storage), crumb, tries), storage);
+  try {
+    // All dates share one key. Lock the read as well as the write so another
+    // tab cannot replace a day using a snapshot taken before this save.
+    const locks = globalThis.navigator?.locks;
+    return locks ? await locks.request(HISTORY_STORAGE_KEY, save) : save();
+  } catch {
+    return false;
+  }
+};
 
 const completedDays = (history: CrumbHistory) =>
   new Set(
