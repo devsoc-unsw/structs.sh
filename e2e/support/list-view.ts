@@ -212,6 +212,7 @@ function readListView(svg: SVGSVGElement, roles: Record<string, string>, helpers
     marks.push(...fade(strength(path)));
     if (!shaftShows(path)) marks.push('arrowhead without a shaft');
     if (!head) marks.push('no arrowhead');
+    else if (head.orient !== 'auto' && head.orient !== 'auto-start-reverse') marks.push(`arrowhead orient ${head.orient}`);
     else if (role(head.fill) !== 'plain') marks.push(`arrowhead ${role(head.fill)}`);
     used.add(path);
     return { kind, to: reached?.label ?? null, marks };

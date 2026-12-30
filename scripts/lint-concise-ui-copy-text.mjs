@@ -8,7 +8,7 @@ const INLINE_ELEMENTS = new Set(['a', 'abbr', 'b', 'bdi', 'bdo', 'cite', 'code',
 // Separates text that never reads as one phrase (block children, `${...}`, unknown values).
 // A control character, so ordinary line breaks in JSX text stay plain whitespace.
 const BREAK = '\0';
-// Renderings kept for one node, the longest first, so many ternaries can't multiply.
+// Renderings kept for one node, so many ternaries can't multiply.
 const MAX_VARIANTS = 16;
 const SR_ONLY_TOKEN = /^(?:sr[-_]?only|visually[-_]?hidden)$/i;
 const NARRATION_PATTERNS = [
@@ -85,11 +85,26 @@ const narrationIn = (text) =>
     .map(collapse)
     .flatMap((segment) => NARRATION_PATTERNS.map((pattern) => pattern.exec(segment)?.[0]).filter(Boolean));
 
-// One of `texts` renders. The longest are kept.
+// A shorter alternative may be the only one with too many sentences or
+// narration. Keep an example of each before filling the budget by word count.
 const either = (texts) => {
   const unique = [...new Set(texts)];
   if (unique.length <= MAX_VARIANTS) return unique;
-  return unique.sort((a, b) => wordCount(flatText(b)) - wordCount(flatText(a))).slice(0, MAX_VARIANTS);
+  const ranked = unique.map((text) => {
+    const flat = flatText(text);
+    return { text, words: wordCount(flat), sentences: sentenceCount(flat) };
+  }).sort((a, b) => b.words - a.words);
+  const mostSentences = ranked.reduce((best, row) => row.sentences > best.sentences ? row : best);
+  const kept = new Set([mostSentences.text]);
+  for (const pattern of NARRATION_PATTERNS) {
+    const match = ranked.find(({ text }) => text.split(BREAK).some((part) => pattern.test(collapse(part))));
+    if (match) kept.add(match.text);
+  }
+  for (const { text } of ranked) {
+    if (kept.size >= MAX_VARIANTS) break;
+    kept.add(text);
+  }
+  return [...kept];
 };
 
 // Possible renderings of an expression; `all` also reads non-inline elements.

@@ -56,6 +56,18 @@ const valid = [
 ];
 
 const invalid = [
+  ...[
+    ['One. Two. Three.', long],
+    ['Tap or click', narration],
+  ].map(([short, report]) => {
+    const prefix = Array.from('abcd', (c) => `{${c} ? 'x ' : 'one two three '}`).join('');
+    const code = tsx(`<p>${prefix}{e ? '${short}' : 'one two three four five six seven eight nine ten eleven twelve'}</p>`);
+    return {
+      name: `16 longer renderings cannot hide "${short}" in a shorter branch`,
+      code,
+      errors: [report(code, '<p>')],
+    };
+  }),
   (() => {
     const code = tsx('<p className="sr-only" {...props}>Tap or click a tile.</p>');
     return {
