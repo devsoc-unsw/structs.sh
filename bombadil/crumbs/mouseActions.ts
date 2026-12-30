@@ -178,8 +178,6 @@ function doAct(view: MouseModel, act: Act): ActionTemplate[] | null {
     }
     case 'speed': {
       if (clicks.speed === null || clicks.speed.label === FASTEST) return drop();
-      // Temporary (B63): the 373px Speed list overflows a 390px-tall landscape phone; turn back to portrait first.
-      if (view.phone && view.viewport.height < 420 && !clicks.speed.open) return [{ SetViewport: PHONE_SIZES.portrait }];
       if (clicks.speed.open) {
         step({ type: 'done' });
         return at(clicks.speed.fastest?.target);

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import type { Box } from './page-fit';
 
 const STEP = /^\s*Step (\d+) of (\d+)\s*$/;
 
@@ -39,6 +40,11 @@ export class TransportControls {
 
   get speedPicker(): Locator {
     return this.page.getByRole('combobox', { name: 'Speed' });
+  }
+
+  /** The open Speed menu: the listbox of speeds the Speed picker shows. */
+  get speedMenu(): Locator {
+    return this.page.locator('[role="listbox"][aria-label="Speed"]');
   }
 
   // ---------------------------------------------------------------- reading
@@ -191,6 +197,78 @@ export class TransportControls {
     return parseFloat((await this.speedPicker.textContent()) ?? '');
   }
 
+  /** Scrolls the Speed picker into view (`center`: middle of the window), instantly, then lets two frames draw. */
+  async positionSpeedPicker(place: 'visible' | 'center'): Promise<void> {
+    await this.speedPicker.evaluate((el, block: ScrollLogicalPosition) => el.scrollIntoView({ block, behavior: 'instant' }), place === 'center' ? 'center' : 'nearest');
+    await this.page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+  }
+
+  /** Opens the Speed menu, waits for it to settle, and measures the window, trigger, menu, scrolling, and each option's hit test. */
+  async openSpeedMenuLayout(context: string): Promise<SpeedMenuLayout> {
+    await this.clickWhenReady(this.speedPicker, `${context}: Speed combobox`, 'opening the Speed menu');
+    await expect(this.speedMenu, `${context}: clicking the Speed combobox should open the Speed listbox`).toBeVisible();
+    let last = '';
+    await expect
+      .poll(
+        async () => {
+          const now = await this.speedMenu.evaluate((el) => {
+            const b = el.getBoundingClientRect();
+            return `${b.left},${b.top},${b.right},${b.bottom},${getComputedStyle(el).opacity}`;
+          });
+          const settled = now === last && now.endsWith(',1');
+          last = now;
+          return settled;
+        },
+        { message: `${context}: the Speed listbox should stop moving and be fully opaque after opening (received whether it had)` },
+      )
+      .toBe(true);
+    const { x, y, width, height } = (await this.speedPicker.boundingBox()) ?? { x: NaN, y: NaN, width: NaN, height: NaN };
+    const trigger: Box = { left: x, top: y, right: x + width, bottom: y + height };
+    return this.speedMenu.evaluate((menu, triggerBox) => {
+      const boxOf = (el: Element) => {
+        const b = el.getBoundingClientRect();
+        return { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
+      };
+      const [w, h] = [window.innerWidth, window.innerHeight];
+      const options = [...menu.querySelectorAll('[role="option"]')].map((el) => {
+        const box = boxOf(el);
+        const [cx, cy] = [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
+        const at = `its centre (${Math.round(cx)}, ${Math.round(cy)})`;
+        const label = (el.textContent ?? '').trim();
+        if (cx < 0 || cy < 0 || cx >= w || cy >= h) return { label, box, clickable: false, hit: `${at} is outside the ${w}x${h} window` };
+        const top = document.elementFromPoint(cx, cy);
+        if (top && el.contains(top)) return { label, box, clickable: true, hit: 'the option' };
+        const name = top ? `<${top.tagName.toLowerCase()}${top.getAttribute('aria-label') ? ` aria-label="${top.getAttribute('aria-label')}"` : ''}> "${(top.textContent ?? '').trim().slice(0, 30)}"` : 'nothing';
+        return { label, box, clickable: false, hit: `${name} is on top at ${at}` };
+      });
+      return { viewport: { width: w, height: h }, trigger: triggerBox, menuBox: boxOf(menu), scrolls: menu.scrollHeight > menu.clientHeight + 1, options };
+    }, trigger);
+  }
+
+  /** Checks `${speed}×` in the open Speed menu is tappable (scrolling the list first if `scroll`), taps it, and waits for closure. */
+  async pickOpenSpeed(speed: number, context: string, { scroll = false } = {}): Promise<void> {
+    const label = `${speed}×`;
+    const option = this.speedMenu.getByRole('option', { name: label, exact: true });
+    await expect(option, `${context}: the open Speed listbox should show the option "${label}"`).toBeVisible();
+    if (scroll) await option.scrollIntoViewIfNeeded();
+    const target = await option.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      const [x, y] = [b.left + b.width / 2, b.top + b.height / 2];
+      const inside = x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight;
+      const top = inside ? document.elementFromPoint(x, y) : null;
+      return { x, y, onTop: top !== null && el.contains(top), window: `${window.innerWidth}x${window.innerHeight}` };
+    });
+    expect(
+      target.onTop,
+      `${context}: a tap at the centre (${Math.round(target.x)}, ${Math.round(target.y)}) of Speed option "${label}" should land on it without scrolling, inside the ${target.window} window; received whether it does`,
+    ).toBe(true);
+    await this.page.mouse.click(target.x, target.y);
+    await expect(this.speedMenu, `${context}: picking Speed option "${label}" should close the Speed listbox`).toBeHidden();
+    await expect
+      .poll(() => this.speed(), { message: `${context}: after picking "${label}", the Speed combobox should show ${speed}× (received its speed)` })
+      .toBe(speed);
+  }
+
   // ---------------------------------------------------------------- helpers
 
   private async clickWhenReady(locator: Locator, label: string, action: string): Promise<void> {
@@ -199,3 +277,11 @@ export class TransportControls {
     await locator.click();
   }
 }
+
+export type SpeedMenuLayout = {
+  viewport: { width: number; height: number };
+  trigger: Box;
+  menuBox: Box;
+  scrolls: boolean;
+  options: Array<{ label: string; box: Box; clickable: boolean; hit: string }>;
+};

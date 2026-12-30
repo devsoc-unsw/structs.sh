@@ -1678,8 +1678,8 @@ cookies and `Server-Timing` included.
       behaves as before with zero `SetViewport` actions and zero gutter scrolls.
     - Found on the way: B63 (on a landscape phone at `844x390`, the 373.5px
       Speed menu overflows the 390px-tall window with no scroll container,
-      leaving `1.5×`–`5×` off screen; temporary generator gate turns back to
-      portrait before opening the Speed menu).
+      leaving `1.5×`–`5×` off screen; a temporary generator gate turned back to
+      portrait before opening the Speed menu, removed when B63 was fixed).
     - Not covered: touch/pinch gestures (Bombadil has no touch action);
       `linked-list-index-drift` and saved tries across reloads (3c).
     - Run it as an eighteenth `bombadil-crumbs` matrix entry

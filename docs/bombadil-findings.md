@@ -387,11 +387,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** the variable labels (`drawablePointer.tsx`) can be selected, unlike the nodes' values (`userSelect: 'none'` in `drawableNode.tsx`), and the pan does not stop the browser's own text selection. B60 is the same on `/crumbs`.
   - **Fix:** The diagram prevents text selection. Bombadil checks that no text in the drawing is selected and leaves the next pan to the browser.
 
-- **B63. On a landscape phone (844×390), the Speed menu overflows the window so faster speeds cannot be clicked.** (Minor.)
+- **B63. On a landscape phone (844×390), the Speed menu overflows the window so faster speeds cannot be clicked.** (Fixed.)
   - **Found by:** `3a.8e`; the first 120s run of `crumbs-drawing-mouse` at phone size turned to `844×390` and opened the Speed menu (`speedMatches`: `5× cannot be clicked in the Speed list`).
   - **Repro:** on `/crumbs`, set the viewport to `844×390` (landscape phone), scroll to the playback toolbar and click the `1×` Speed trigger. The 11-item `[role="listbox"]` opens 373.5px tall (extending to `y = 597` in a `390px`-tall window) with no scroll container, leaving `1.5×` through `5×` off the bottom of the screen.
   - **Root cause:** `.speedMenu` (`client/src/visualiser/Transport.module.css`) has no `max-height` (e.g. `var(--available-height)`) or `overflow-y: auto`, and at 373.5px tall plus the 42px trigger and 8px offset it cannot fit inside a 390px-tall viewport on either side.
-  - **Temporary gate:** none in `speedMatches`. In `bombadil/crumbs/mouseActions.ts` (`case 'speed'`), if the window is shorter than 420px (landscape phone), the generator turns back to portrait (`390×844`) before opening the Speed menu. Remove that line when fixing B63.
+  - **Fix:** in windows up to 520px tall the Speed menu lays the speeds out 4 across (3 rows, about 116px), and it is never taller or wider than the room beside the trigger (`--available-height`, `--available-width`), scrolling if it has to. The generator no longer turns to portrait first, so Bombadil opens the Speed menu in landscape. A Playwright regression checks that every speed can be clicked at landscape phone size.
 
 - **B64. The session notification intercepts taps on the phone Files toolbar.** (Fixed in #271.)
   - **Found by:** [the phone debugger-files check of #260](https://github.com/gyoumi/structs.sh/actions/runs/52046027812/job/160926240800). The session started on the same step as Create folder. `dialogShown` expected a folder dialog and found none.
