@@ -48,7 +48,7 @@ describe('VisualiserSession explicit playback sync', () => {
     ).toBe('playing');
 
     const { duration } = session.getSnapshot();
-    const nearEndPercent = ((duration - 0.5) / duration) * 100;
+    const nearEndPercent = ((duration - 1.5) / duration) * 100;
     session.seekToPercent(nearEndPercent);
     expect(
       session.getSnapshot().progress,
@@ -63,6 +63,25 @@ describe('VisualiserSession explicit playback sync', () => {
     expect(session.getSnapshot().playback, 'finish() must leave playback at complete').toBe(
       'complete'
     );
+
+    session.dispose();
+  });
+
+  it('shows 100% once a run is complete, even when it stopped just short of the end', () => {
+    resetCanvases();
+    const sorting = findTopic('sorting-algorithms');
+    if (!sorting) throw new Error('The sorting topic is missing.');
+    const session = new VisualiserSession();
+    session.attach(sorting.title, canvasThemes.light, [8, 1, 6, 3, 2, 7, 4, 5], undefined, true);
+    expect(session.run('quick', []), 'running quick on Sorting should succeed').toBe('');
+
+    const { duration } = session.getSnapshot();
+    session.seekToPercent(((duration - 0.5) / duration) * 100);
+    const { playback, progress } = session.getSnapshot();
+    expect(
+      { playback, progress },
+      `0.5 ms before the end of a ${duration} ms run: the run counts as complete, so the slider must be at its end`
+    ).toEqual({ playback: 'complete', progress: 100 });
 
     session.dispose();
   });

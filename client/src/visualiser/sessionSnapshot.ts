@@ -111,10 +111,11 @@ export const sampleOf = (
   duration: number,
   stepTimes: number[]
 ) => {
-  const { time } = controller;
+  const { time, playback } = controller;
   return {
-    playback: controller.playback,
-    progress: duration > 0 ? Math.min(100, (time / duration) * 100) : 0,
+    playback,
+    // A run is complete from 1 ms before its end, where the slider must not stop short of 100.
+    progress: playback === 'complete' ? 100 : duration > 0 ? (time / duration) * 100 : 0,
     step: stepTimes.filter((t) => t <= time + 1).length,
     line: duration > 0 ? controller.currentLine : null,
     size: controller.data.length,

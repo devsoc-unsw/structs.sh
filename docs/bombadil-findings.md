@@ -434,3 +434,9 @@ and remove any temporary action-generator workaround recorded below.
   - **Repro:** build `1 -> 2 -> 3` with `list` on 1 and a lone node 8, then run `struct node *curr = list->next;`: the list moves from the second row to the first and 8 the other way, though the heap did not change. They swap back once `curr` points at 1.
   - **Root cause:** `linkedListLayout.ts` gives lists their rows in the order the heap lists their nodes, which is the order the recording reaches them in from the variables, innermost and newest first.
   - **Temporary gate:** none: `drawingGraph.ts` does not check which list is in which row.
+
+- **B71. A finished run can leave the slider at 99.9%.** (Fixed, minor.)
+  - **Found by:** the nightly run of 29 December 2026 on `crumbs-toolbar-keys` (toolbarMatches: `Next step has not landed: it shows Replay, "Step 115 of 115", the slider at 99.9`).
+  - **Repro:** it depends on timing: a run on one stage has to stop within 1 ms of its end. The toolbar then says Replay and the last step, but the slider stays just short of its end.
+  - **Root cause:** the controller counts a run as complete from 1 ms before its end, while the slider's progress was worked out from the time alone. Since B58's fix it shows 100 only at exactly 100%. Two stages already showed 100 once complete (`dualSessionState.ts`).
+  - **Fix:** a complete run's progress is 100 (`sampleOf`, `client/src/visualiser/sessionSnapshot.ts`).
