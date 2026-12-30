@@ -1,3 +1,4 @@
+import { staticScopes } from './staticScopes';
 import { compileC } from './clang';
 import { CompileResult } from './compilerTypes';
 
@@ -7,7 +8,7 @@ const INSTRUMENTER_URL = new URL('./generated/instrumenter.wasm', import.meta.ur
 type InstrumenterExports = {
   memory: WebAssembly.Memory;
   alloc: (length: number) => number;
-  instrument: (pointer: number, length: number) => number;
+  instrument: (pointer: number, length: number, wasmLength: number) => number;
   result_ptr: () => number;
   result_len: () => number;
   free_result: () => void;
@@ -41,12 +42,17 @@ export const loadInstrumenter = () => {
 };
 
 export const instrumentProgram = async (
-  wasm: Uint8Array<ArrayBuffer>
+  wasm: Uint8Array<ArrayBuffer>,
+  source = ''
 ): Promise<Uint8Array<ArrayBuffer>> => {
   const instrumenter = await loadInstrumenter();
-  const input = instrumenter.alloc(wasm.length);
-  new Uint8Array(instrumenter.memory.buffer, input, wasm.length).set(wasm);
-  const status = instrumenter.instrument(input, wasm.length);
+  const scopes = staticScopes(source);
+  const length = wasm.length + scopes.length;
+  const input = instrumenter.alloc(length);
+  const bytes = new Uint8Array(instrumenter.memory.buffer, input, length);
+  bytes.set(wasm);
+  bytes.set(scopes, wasm.length);
+  const status = instrumenter.instrument(input, length, wasm.length);
   // Read after the call: the instrumenter's memory may have grown.
   const output = new Uint8Array(
     instrumenter.memory.buffer,
@@ -67,7 +73,7 @@ export const compileAndInstrument = async (
   const compiled = await compileC(fileName, source);
   if (!compiled.ok) return compiled;
   try {
-    return { ok: true, wasm: await instrumentProgram(compiled.wasm) };
+    return { ok: true, wasm: await instrumentProgram(compiled.wasm, source) };
   } catch (error) {
     return { ok: false, errors: error instanceof Error ? error.message : String(error) };
   }

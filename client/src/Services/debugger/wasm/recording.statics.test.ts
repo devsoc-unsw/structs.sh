@@ -176,6 +176,59 @@ describe('recordRun: static variables inside a function', () => {
   );
 
   it(
+    'keeps a block static inside its block, even when another call skips it',
+    async () => {
+      const recording = await record(
+        'block.c',
+        [
+          'int mode = 1;',
+          'int f(int take) {',
+          '    if (take) {',
+          '        static int mode = 9;',
+          '        mode++;',
+          '    }',
+          '    return mode;',
+          '}',
+          'int main(void) { f(1); return f(0); }',
+        ].join('\n')
+      );
+      expect(valuesAt(recording, 5), 'block.c line 5: the block owns mode').toEqual([
+        { take: 1, mode: 9 },
+      ]);
+      expect(
+        valuesAt(recording, 7),
+        'block.c line 7: neither call should show the hidden static for the global'
+      ).toEqual([{ take: 1 }, { take: 0 }]);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
+    'shows an inner static over a struct parameter only inside the block',
+    async () => {
+      const recording = await record(
+        'shadow.c',
+        [
+          'struct pair { int x, y; };',
+          'int f(struct pair p) {',
+          '    p.x++;',
+          '    { static int p = 7;',
+          '      p++;',
+          '    }',
+          '    return p.x;',
+          '}',
+          'int main(void) { return f((struct pair){3, 4}); }',
+        ].join('\n')
+      );
+      expect(
+        [5, 7].map((line) => variablesAt(recording, line).p?.value),
+        'shadow.c: static int p on line 5, then the parameter again on line 7'
+      ).toEqual([7, { x: 4, y: 4 }]);
+    },
+    CLANG_TIMEOUT
+  );
+
+  it(
     'leaves out static variables that share a name, as it can’t tell which one is meant',
     async () => {
       const source = [

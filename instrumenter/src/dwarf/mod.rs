@@ -1,6 +1,7 @@
 mod debug_section;
 mod line_table;
 mod scopes;
+mod static_scopes;
 mod struct_fields;
 mod type_names;
 mod type_reader;
@@ -36,6 +37,7 @@ pub(crate) struct Statement {
 
 #[derive(Clone)]
 pub(crate) struct Variable {
+    pub line: u64,
     pub name: String,
     pub ty: usize,
     pub location: Location,
@@ -69,15 +71,24 @@ pub(crate) enum FrameBase {
 // walrus keeps the DWARF as a `Dwarf<Vec<u8>>`, not the `DwarfSections` gimli
 // now prefers, so the older `Dwarf::borrow` is the way to read it.
 #[allow(deprecated)]
-pub(crate) fn read_debug_info(module: &Module, code_start: u32) -> Result<DebugInfo, String> {
+pub(crate) fn read_debug_info(
+    module: &Module,
+    code_start: u32,
+    scopes: &[u8],
+) -> Result<DebugInfo, String> {
     let dwarf: Dwarf = module
         .debug
         .dwarf
         .borrow(|section| EndianSlice::new(section.as_slice(), LittleEndian));
-    read(&dwarf, code_start).map_err(|error| format!("could not read the debug info: {error}"))
+    read(&dwarf, code_start, &static_scopes::parse(scopes))
+        .map_err(|error| format!("could not read the debug info: {error}"))
 }
 
-fn read(dwarf: &Dwarf, code_start: u32) -> gimli::Result<DebugInfo> {
+fn read(
+    dwarf: &Dwarf,
+    code_start: u32,
+    blocks: &static_scopes::Blocks,
+) -> gimli::Result<DebugInfo> {
     let mut info = DebugInfo::default();
     let mut headers = dwarf.units();
     while let Some(header) = headers.next()? {
@@ -103,16 +114,17 @@ fn read(dwarf: &Dwarf, code_start: u32) -> gimli::Result<DebugInfo> {
             }
         }
 
-        for (address, line) in rows {
+        for (address, line, column) in rows {
             let offset = code_start + address as u32;
             if info.statement_at_offset.contains_key(&offset) {
                 continue;
             }
-            let variables = functions
+            let mut variables = functions
                 .iter()
                 .find(|(function, _)| function.ranges.iter().any(|r| r.contains(&offset)))
                 .map(|(_, scopes)| scopes::visible(reader.types, scopes, address))
                 .unwrap_or_default();
+            static_scopes::apply(blocks, &mut variables, line, column);
             info.statement_at_offset
                 .insert(offset, info.statements.len());
             info.statements.push(Statement { line, variables });
