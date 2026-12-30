@@ -1,7 +1,7 @@
-import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
+import rule from './lint-concise-ui-copy.mjs';
 
 // Tests of the ESLint rule `concise-ui-copy` (scripts/lint-concise-ui-copy.mjs):
 // visible UI copy stays short. A visible <p> holds at most 25 words and at most
@@ -16,16 +16,6 @@ import tseslint from 'typescript-eslint';
 RuleTester.describe = describe;
 RuleTester.it = it;
 RuleTester.itOnly = it.only;
-
-// Load the rule lazily, so a missing module fails each case with a message
-// instead of stopping the whole file.
-let rule;
-let loadError;
-try {
-  rule = (await import('./lint-concise-ui-copy.mjs')).default;
-} catch (error) {
-  loadError = error;
-}
 
 const lines = (...rows) => rows.join('\n');
 // n plain words with no sentence ending: "word word word ...".
@@ -434,30 +424,7 @@ const invalid = [
   })(),
 ];
 
-describe('concise-ui-copy rule object', () => {
-  it('default export is an ESLint rule object with create() and messages longParagraph, stackedParagraphs, uiNarration', () => {
-    if (loadError) assert.fail(`could not import scripts/lint-concise-ui-copy.mjs: ${loadError.message}`);
-    assert.equal(typeof rule, 'object', `scripts/lint-concise-ui-copy.mjs default export should be a rule object, got ${typeof rule}`);
-    assert.equal(typeof rule.create, 'function', `the rule's create should be a function, got ${typeof rule?.create}`);
-    for (const id of ['longParagraph', 'stackedParagraphs', 'uiNarration']) {
-      assert.equal(
-        typeof rule.meta?.messages?.[id],
-        'string',
-        `the rule's meta.messages.${id} should be a string, got ${typeof rule.meta?.messages?.[id]}`,
-      );
-    }
-  });
+const ruleTester = new RuleTester({
+  languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
 });
-
-if (loadError) {
-  describe('concise-ui-copy', () => {
-    for (const { name } of [...valid, ...invalid]) {
-      it(name, () => assert.fail(`could not import scripts/lint-concise-ui-copy.mjs, so this case could not run: ${loadError.message}`));
-    }
-  });
-} else {
-  const ruleTester = new RuleTester({
-    languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
-  });
-  ruleTester.run('concise-ui-copy', rule, { valid, invalid });
-}
+ruleTester.run('concise-ui-copy', rule, { valid, invalid });
