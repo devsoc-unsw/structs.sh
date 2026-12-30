@@ -1,22 +1,11 @@
-import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
+import oneStageValue, { noExhaustiveDepsDisable } from './lint-one-stage-value.mjs';
 
 RuleTester.describe = describe;
 RuleTester.it = it;
 RuleTester.itOnly = it.only;
-
-let oneStageValue;
-let noExhaustiveDepsDisable;
-let loadError;
-try {
-  const mod = await import('./lint-one-stage-value.mjs');
-  oneStageValue = mod.default;
-  noExhaustiveDepsDisable = mod.noExhaustiveDepsDisable;
-} catch (error) {
-  loadError = error;
-}
 
 const lines = (...rows) => rows.join('\n');
 
@@ -341,62 +330,15 @@ const noExhaustiveDepsInvalid = [
   },
 ];
 
-describe('extended lint-one-stage-value exports and metadata', () => {
-  it('oneStageValue defines meta.messages for flatStageWithNullables and mixedLifecycleHooks', () => {
-    if (loadError) assert.fail(`could not import scripts/lint-one-stage-value.mjs: ${loadError.message}`);
-    assert.equal(
-      typeof oneStageValue?.meta?.messages?.flatStageWithNullables,
-      'string',
-      `oneStageValue.meta.messages.flatStageWithNullables should be a message string, got ${typeof oneStageValue?.meta?.messages?.flatStageWithNullables}`,
-    );
-    assert.equal(
-      typeof oneStageValue?.meta?.messages?.mixedLifecycleHooks,
-      'string',
-      `oneStageValue.meta.messages.mixedLifecycleHooks should be a message string, got ${typeof oneStageValue?.meta?.messages?.mixedLifecycleHooks}`,
-    );
-  });
-
-  it('named export noExhaustiveDepsDisable is an ESLint rule object with create() and noExhaustiveDepsDisable message', () => {
-    if (loadError) assert.fail(`could not import scripts/lint-one-stage-value.mjs: ${loadError.message}`);
-    assert.equal(
-      typeof noExhaustiveDepsDisable,
-      'object',
-      `scripts/lint-one-stage-value.mjs named export noExhaustiveDepsDisable should be a rule object, got ${typeof noExhaustiveDepsDisable}`,
-    );
-    assert.equal(
-      typeof noExhaustiveDepsDisable?.create,
-      'function',
-      `noExhaustiveDepsDisable.create should be a function, got ${typeof noExhaustiveDepsDisable?.create}`,
-    );
-    assert.equal(
-      typeof noExhaustiveDepsDisable?.meta?.messages?.noExhaustiveDepsDisable,
-      'string',
-      `noExhaustiveDepsDisable.meta.messages.noExhaustiveDepsDisable should be a message string, got ${typeof noExhaustiveDepsDisable?.meta?.messages?.noExhaustiveDepsDisable}`,
-    );
-  });
-});
-
 const ruleTester = new RuleTester({
   languageOptions: { parser: tseslint.parser },
   linterOptions: { reportUnusedDisableDirectives: 'off' },
 });
 
-if (loadError || !oneStageValue) {
-  describe('one-stage-value (extended)', () => {
-    for (const { name } of [...flatStageValid, ...flatStageInvalid, ...mixedHooksValid, ...mixedHooksInvalid]) {
-      it(name, () =>
-        assert.fail(
-          `could not load default export from scripts/lint-one-stage-value.mjs, so this case could not run: ${loadError?.message ?? 'default export is missing'}`,
-        ),
-      );
-    }
-  });
-} else {
-  ruleTester.run('one-stage-value (extended)', oneStageValue, {
-    valid: [...flatStageValid, ...mixedHooksValid],
-    invalid: [...flatStageInvalid, ...mixedHooksInvalid],
-  });
-}
+ruleTester.run('one-stage-value (extended)', oneStageValue, {
+  valid: [...flatStageValid, ...mixedHooksValid],
+  invalid: [...flatStageInvalid, ...mixedHooksInvalid],
+});
 
 const noopRule = { create: () => ({}) };
 const noExhaustiveDepsRuleTester = new RuleTester({
@@ -408,19 +350,7 @@ const noExhaustiveDepsRuleTester = new RuleTester({
   },
 });
 
-if (loadError || !noExhaustiveDepsDisable) {
-  describe('no-exhaustive-deps-disable', () => {
-    for (const { name } of [...noExhaustiveDepsValid, ...noExhaustiveDepsInvalid]) {
-      it(name, () =>
-        assert.fail(
-          `named export noExhaustiveDepsDisable is missing from scripts/lint-one-stage-value.mjs, so this case could not run: ${loadError?.message ?? 'export is undefined'}`,
-        ),
-      );
-    }
-  });
-} else {
-  noExhaustiveDepsRuleTester.run('no-exhaustive-deps-disable', noExhaustiveDepsDisable, {
-    valid: noExhaustiveDepsValid,
-    invalid: noExhaustiveDepsInvalid,
-  });
-}
+noExhaustiveDepsRuleTester.run('no-exhaustive-deps-disable', noExhaustiveDepsDisable, {
+  valid: noExhaustiveDepsValid,
+  invalid: noExhaustiveDepsInvalid,
+});

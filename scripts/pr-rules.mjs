@@ -1,6 +1,6 @@
 const OTHER_LOCKFILES = new Set(['package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'bun.lock', 'bun.lockb']);
 const IMAGE_FOLDERS = [/^client\/public\//, /^client\/src\//, /^docs\/docs\/images\//];
-const PRODUCT_CODE = /^(client|e2e|instrumenter|game-server)\//;
+export const PRODUCT_CODE = /^(client|e2e|instrumenter|game-server)\//;
 const AGENT_CONFIG = /^(\.claude\/|skills-lock\.json$)/;
 
 const basename = (path) => path.slice(path.lastIndexOf('/') + 1);

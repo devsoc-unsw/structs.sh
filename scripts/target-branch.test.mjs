@@ -170,3 +170,9 @@ describe('prFromView', () => {
     }
   });
 });
+
+it('respects retargeting and explicit overrides ahead of the saved branch parent', () => {
+  const options = { saved: 'origin/old', pr: { repo: remotes.origin, branch: 'new' }, remotes };
+  assert.equal(targetBranch(options), 'origin/new');
+  assert.equal(targetBranch({ ...options, base: 'custom' }), 'custom');
+});

@@ -9,6 +9,7 @@ on:
     branches:
       - dev
       - daily-game
+      - structs-compiler
   workflow_dispatch:
 
 permissions:

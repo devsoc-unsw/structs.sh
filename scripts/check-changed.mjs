@@ -15,7 +15,7 @@ const onPath = (cmd) => spawnSync('sh', ['-c', `command -v ${cmd}`]).status === 
 // pnpm passes a `--` through to the script, so drop it.
 const { values: args } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'),
-  options: { base: { type: 'string' } },
+  options: { base: { type: 'string' }, fast: { type: 'boolean' }, explain: { type: 'boolean' } },
 });
 const target = findTargetBranch(args.base);
 const base = git('merge-base', 'HEAD', target).trim();
@@ -44,6 +44,9 @@ const e2eLintConfig = changed.includes('eslint.config.mjs');
 const knipConfig = changed.includes('knip.jsonc');
 const valeConfig = changed.some((p) => p === '.vale.ini' || p.startsWith('.vale/'));
 
+const clientFiles = lintable(client, 'client/');
+const related = args.fast && !dependencies && !instrumenter.length && !crumbs.length &&
+  clientFiles.length === client.length && clientFiles.every((p) => p.startsWith('src/') && !p.endsWith('.d.ts'));
 const checkClient = client.length > 0 || dependencies;
 const checkE2e = e2e.length > 0 || dependencies || e2eLintConfig;
 const ALL_PROSE = ['docs/docs', 'README.md', 'client/README.md', 'e2e/README.md'];
@@ -65,13 +68,13 @@ if (workflows.length) {
 }
 if (scripts.length) {
   const tests = readdirSync(join(root, 'scripts')).filter((f) => f.endsWith('.test.mjs'));
-  add('script tests', process.execPath, ['--test', ...tests.map((f) => join(root, 'scripts', f))]);
+  add('script tests', process.execPath, ['--test', '--test-reporter=dot', ...tests.map((f) => join(root, 'scripts', f))]);
 }
 
 if (checkClient) {
   add('client: tsc', bin('client', 'tsc'), [], join(root, 'client'));
   const onlySource = !dependencies && client.every((p) => p.startsWith('client/src/') && existsSync(join(root, p)));
-  const files = onlySource ? lintable(client, 'client/') : ['./src/**/*.{tsx,ts}'];
+  const files = onlySource ? clientFiles : ['./src/**/*.{tsx,ts}'];
   if (files.length) add('client: eslint', bin('client', 'eslint'), files, join(root, 'client'));
 }
 if (checkE2e || checkClient) add('e2e: tsc', bin('.', 'tsc'), ['-p', 'e2e']);
@@ -82,7 +85,8 @@ if (checkE2e) {
   add('e2e: known failures', process.execPath, [join(root, 'scripts/check-known-failures.mjs')]);
 }
 if (checkClient || checkE2e || scripts.length || knipConfig) {
-  add('knip', bin('.', 'knip'), ['--no-progress', '--include', 'files,unlisted,unresolved,binaries']);
+  if (args.fast) skipped.push('knip (--fast)');
+  else add('knip', bin('.', 'knip'), ['--no-progress', '--include', 'files,unlisted,unresolved,binaries']);
 }
 const cargo = onPath('cargo');
 if (instrumenter.length) {
@@ -122,7 +126,8 @@ if (checkClient || instrumenter.length || crumbs.length) {
     skipped.push(`client: unit tests (they need the ${missing.join(' and ')} built, and cargo is not installed)`);
   } else {
     if (toBuild.length && !cargo) skipped.push(`${toBuild.join(' and ')}: build (cargo is not installed; the unit tests use the old build)`);
-    add('client: unit tests', bin('client', 'vitest'), ['run'], join(root, 'client'));
+    const tests = related ? ['related', '--run', ...clientFiles] : ['run'];
+    add(related ? 'client: related unit tests' : 'client: unit tests', bin('client', 'vitest'), tests, join(root, 'client'));
   }
 }
 if (prose.length) {
@@ -131,6 +136,19 @@ if (prose.length) {
 }
 
 console.log(`${changed.length} changed files since ${base.slice(0, 8)} (${target})\n`);
+if (args.explain) {
+  const groups = { client, e2e, instrumenter, crumbs, scripts, workflows, cssFiles, codeFiles, prose,
+    config: changed.filter((p) => !p.includes('/') || p.startsWith('.vale/')) };
+  for (const [area, files] of Object.entries(groups)) {
+    if (files.length) console.log(`${area}: ${files.slice(0, 3).join(', ')}${files.length > 3 ? ' and ' + (files.length - 3) + ' more' : ''}`);
+  }
+  for (const { name, cmd, args } of checks) {
+    const command = [cmd, ...args].map((arg) => arg.replace(root, '').replace(/^.*node_modules\/\.bin\//, ''));
+    console.log(`${name}: ${command.slice(0, 5).join(' ')}${command.length > 5 ? ' …' : ''}`);
+  }
+  for (const reason of skipped) console.log(`Would skip: ${reason}`);
+  process.exit(0);
+}
 const failed = [];
 for (const { name, cmd, args, cwd } of checks) {
   if (cmd.includes('node_modules') && !existsSync(cmd)) {

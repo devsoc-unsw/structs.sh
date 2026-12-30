@@ -2,21 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Linter, RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
+import oneStageValue, { noExhaustiveDepsDisable } from './lint-one-stage-value.mjs';
 
 RuleTester.describe = describe;
 RuleTester.it = it;
 RuleTester.itOnly = it.only;
-
-let oneStageValue;
-let noExhaustiveDepsDisable;
-let loadError;
-try {
-  const mod = await import('./lint-one-stage-value.mjs');
-  oneStageValue = mod.default;
-  noExhaustiveDepsDisable = mod.noExhaustiveDepsDisable;
-} catch (error) {
-  loadError = error;
-}
 
 const lines = (...rows) => rows.join('\n');
 
@@ -375,69 +365,43 @@ const ruleTester = new RuleTester({
 });
 
 const guardLinter = new Linter();
-const guardConfig = noExhaustiveDepsDisable
-  ? [
-      {
-        languageOptions: { parser: tseslint.parser },
-        plugins: { structs: { rules: { 'no-exhaustive-deps-disable': noExhaustiveDepsDisable } } },
-        rules: { 'structs/no-exhaustive-deps-disable': 'error' },
-      },
-    ]
-  : [];
+const guardConfig = [
+  {
+    languageOptions: { parser: tseslint.parser },
+    plugins: { structs: { rules: { 'no-exhaustive-deps-disable': noExhaustiveDepsDisable } } },
+    rules: { 'structs/no-exhaustive-deps-disable': 'error' },
+  },
+];
 
-if (loadError || !oneStageValue) {
-  describe('one-stage-value (edge regressions)', () => {
-    for (const { name } of [...flatStageEdgeValid, ...flatStageEdgeInvalid, ...mixedHooksEdgeValid, ...mixedHooksEdgeInvalid]) {
-      it(name, () =>
-        assert.fail(
-          `could not load default export from scripts/lint-one-stage-value.mjs, so this case could not run: ${loadError?.message ?? 'default export is missing'}`,
-        ),
-      );
-    }
-  });
-} else {
-  ruleTester.run('one-stage-value (edge regressions)', oneStageValue, {
-    valid: [...flatStageEdgeValid, ...mixedHooksEdgeValid],
-    invalid: [...flatStageEdgeInvalid, ...mixedHooksEdgeInvalid],
-  });
-}
+ruleTester.run('one-stage-value (edge regressions)', oneStageValue, {
+  valid: [...flatStageEdgeValid, ...mixedHooksEdgeValid],
+  invalid: [...flatStageEdgeInvalid, ...mixedHooksEdgeInvalid],
+});
 
-if (loadError || !noExhaustiveDepsDisable) {
-  describe('no-exhaustive-deps-disable (edge regressions)', () => {
-    for (const { name } of [...noExhaustiveDepsValid, ...noExhaustiveDepsInvalid]) {
-      it(name, () =>
-        assert.fail(
-          `named export noExhaustiveDepsDisable is missing from scripts/lint-one-stage-value.mjs, so this case could not run: ${loadError?.message ?? 'export is undefined'}`,
-        ),
+describe('no-exhaustive-deps-disable (edge regressions)', () => {
+  for (const { name, code } of noExhaustiveDepsValid) {
+    it(name, () => {
+      const messages = guardLinter.verify(code, guardConfig, { allowInlineConfig: false });
+      assert.equal(
+        messages.length,
+        0,
+        `${name}\n  expected 0 messages, got ${messages.length}: ${JSON.stringify(messages)}`,
       );
-    }
-  });
-} else {
-  describe('no-exhaustive-deps-disable (edge regressions)', () => {
-    for (const { name, code } of noExhaustiveDepsValid) {
-      it(name, () => {
-        const messages = guardLinter.verify(code, guardConfig, { allowInlineConfig: false });
-        assert.equal(
-          messages.length,
-          0,
-          `${name}\n  expected 0 messages, got ${messages.length}: ${JSON.stringify(messages)}`,
-        );
-      });
-    }
-    for (const { name, code, errors } of noExhaustiveDepsInvalid) {
-      it(name, () => {
-        const messages = guardLinter.verify(code, guardConfig, { allowInlineConfig: false });
-        assert.equal(
-          messages.length,
-          errors.length,
-          `${name}\n  expected ${errors.length} error(s), got ${messages.length}: ${JSON.stringify(messages)}`,
-        );
-        assert.deepEqual(
-          messages.map((message) => ({ messageId: message.messageId })),
-          errors,
-          `${name}\n  expected messageIds ${JSON.stringify(errors)}, got ${JSON.stringify(messages)}`,
-        );
-      });
-    }
-  });
-}
+    });
+  }
+  for (const { name, code, errors } of noExhaustiveDepsInvalid) {
+    it(name, () => {
+      const messages = guardLinter.verify(code, guardConfig, { allowInlineConfig: false });
+      assert.equal(
+        messages.length,
+        errors.length,
+        `${name}\n  expected ${errors.length} error(s), got ${messages.length}: ${JSON.stringify(messages)}`,
+      );
+      assert.deepEqual(
+        messages.map((message) => ({ messageId: message.messageId })),
+        errors,
+        `${name}\n  expected messageIds ${JSON.stringify(errors)}, got ${JSON.stringify(messages)}`,
+      );
+    });
+  }
+});

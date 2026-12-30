@@ -1,4 +1,5 @@
 name: Pre-Merge Checks
+run-name: ${{ github.event.action == 'edited' && !github.event.changes.base && 'Text edit' || format('Checks {0} {1} {2}', github.event.number, github.event.pull_request.base.sha, github.event.pull_request.head.sha) }}
 
 on:
   pull_request:
@@ -6,7 +7,32 @@ on:
     types: [opened, reopened, synchronize, edited]
 
 jobs:
+  previous:
+    if: github.event.action == 'edited' && !github.event.changes.base
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      reuse: ${{ steps.lookup.outputs.reuse }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check whether this exact PR and base passed
+        id: lookup
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pre-merge.yml/runs?event=pull_request&head_sha=$HEAD_SHA&per_page=100" |
+            node scripts/pre-merge.mjs >> "$GITHUB_OUTPUT"
+
   sanity-client:
+    needs: previous
+    if: >-
+      !cancelled() && needs.previous.outputs.reuse != 'true'
     runs-on: ubuntu-latest
     # A program in a unit test that never stops can't be interrupted, so cap
     # the job instead of waiting for GitHub's six-hour default.
@@ -17,10 +43,17 @@ jobs:
         with:
           runtime: node@22
           cache: true
-      # The client's tests and build load the instrumenter's and the crumbs
-      # .wasm. rustup is on the runner and installs the version in
-      # rust-toolchain.toml.
+      - name: Restore wasm
+        id: wasm-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            client/src/Services/debugger/wasm/generated/instrumenter.wasm
+            client/src/Services/crumbs/generated/crumbs.wasm
+          key: wasm-${{ hashFiles('instrumenter/**', 'game-server/**', 'rust-toolchain.toml', 'package.json') }}
+
       - name: Build wasm
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
         run: |
           rustup toolchain install
           pnpm run wasm
@@ -32,12 +65,22 @@ jobs:
         run: pnpm run lint
       - name: Unit tests
         working-directory: ./client
-        run: pnpm run test
+        run: pnpm exec vitest run --reporter=default --reporter=github-actions --reporter=json --outputFile.json=../vitest.json
+      - name: Keep test timings and failures
+        if: ${{ !cancelled() && hashFiles('vitest.json') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-results
+          path: vitest.json
+          retention-days: 14
       - name: Build
         working-directory: ./client
         run: pnpm run build
 
   sanity-instrumenter:
+    needs: previous
+    if: >-
+      !cancelled() && needs.previous.outputs.reuse != 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -56,6 +99,9 @@ jobs:
         run: cargo test
 
   sanity-crumbs:
+    needs: previous
+    if: >-
+      !cancelled() && needs.previous.outputs.reuse != 'true'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -90,6 +136,9 @@ jobs:
         run: cargo test --workspace
 
   sanity-e2e:
+    needs: previous
+    if: >-
+      !cancelled() && needs.previous.outputs.reuse != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

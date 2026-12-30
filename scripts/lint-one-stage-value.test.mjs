@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
+import rule from './lint-one-stage-value.mjs';
 
 // Tests of the ESLint rule `one-stage-value` (scripts/lint-one-stage-value.mjs):
 // a thing that moves through stages keeps its stage in one value with a named
@@ -16,16 +17,6 @@ RuleTester.itOnly = it.only;
 
 const MESSAGE =
   '{{names}} are separate boolean flags that have to agree. Give the stage one value with a named type (for example a union of string literals).';
-
-// Load the rule lazily, so a missing module fails each case with a message
-// instead of stopping the whole file.
-let rule;
-let loadError;
-try {
-  rule = (await import('./lint-one-stage-value.mjs')).default;
-} catch (error) {
-  loadError = error;
-}
 
 const lines = (...rows) => rows.join('\n');
 const flags = (names, where) => ({ messageId: 'looseFlags', data: { names }, ...where });
@@ -367,7 +358,6 @@ const invalid = [
 
 describe('one-stage-value rule object', () => {
   it('default export is an ESLint rule object with create() and a looseFlags message worded as the spec says', () => {
-    if (loadError) assert.fail(`could not import scripts/lint-one-stage-value.mjs: ${loadError.message}`);
     assert.equal(typeof rule, 'object', `scripts/lint-one-stage-value.mjs default export should be a rule object, got ${typeof rule}`);
     assert.equal(typeof rule.create, 'function', `the rule's create should be a function, got ${typeof rule?.create}`);
     assert.equal(
@@ -378,13 +368,5 @@ describe('one-stage-value rule object', () => {
   });
 });
 
-if (loadError) {
-  describe('one-stage-value', () => {
-    for (const { name } of [...valid, ...invalid]) {
-      it(name, () => assert.fail(`could not import scripts/lint-one-stage-value.mjs, so this case could not run: ${loadError.message}`));
-    }
-  });
-} else {
-  const ruleTester = new RuleTester({ languageOptions: { parser: tseslint.parser } });
-  ruleTester.run('one-stage-value', rule, { valid, invalid });
-}
+const ruleTester = new RuleTester({ languageOptions: { parser: tseslint.parser } });
+ruleTester.run('one-stage-value', rule, { valid, invalid });

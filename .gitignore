@@ -2,6 +2,8 @@
 .DS_Store
 node_modules/
 .tickets/
+/test-results/
+/playwright-report/
 
 # Build output and caches that have no ignore file of their own
 docs/.venv/

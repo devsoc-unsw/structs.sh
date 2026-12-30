@@ -28,9 +28,20 @@ Run the fast checks for what you changed:
 pnpm check:changed
 ```
 
-It compares your branch with the branch it will merge into (its open PR's
-base, or `origin/dev` before there's a PR; pass `--base <branch>` to
-choose) and runs type checks, lint, the client's unit tests, the e2e
+Use `pnpm check:changed --explain` to see the inputs and commands without running
+them. During development, `--fast` omits Knip and asks Vitest for related tests
+when client changes touch only existing TypeScript source files. Dynamic
+imports can escape that selection. Run the default checks before pushing.
+
+Pass `--base <branch>` to choose the comparison branch. Otherwise the checks
+use the open PR's base, then the parent you saved, then `origin/dev`. If you
+branch from another parent, save it once in the new checkout. For example:
+
+```bash
+git config --local "branch.$(git branch --show-current).structsBase" origin/structs-compiler
+```
+
+The command `pnpm check:changed` runs type checks, lint, the client's unit tests, the e2e
 lint rules, knip, and the instrumenter's cargo checks, for
 the areas you touched. It rebuilds the instrumenter or the puzzles
 WebAssembly module first when their sources changed or the build is
@@ -49,6 +60,18 @@ PR that edits them is judged by the rules it started from:
 | Agent config alone | `.claude/` or `skills-lock.json` changes are mixed with other changes |
 
 The PR title must be a [Conventional Commit](https://www.conventionalcommits.org/), because squash merges use it as the commit message.
+
+## Find the current work
+
+- `pnpm roadmap:next` prints the work list. Add a plan name to read its status,
+  for example `pnpm roadmap:next structs-compiler origin/structs-compiler`.
+  For plans without a status section it lists the headings and line numbers.
+- `pnpm findings:open` lists unresolved Bombadil findings. Add an ID such as
+  `B35` to see its reproduction steps, including for a resolved finding.
+- Download the `vitest-results` artifacts from comparable PR runs, then run
+  `pnpm test:audit path/to/first/vitest.json path/to/second/vitest.json`.
+  It lists the top 20 tests by sole failures, failures and total time.
+  Reproduce a defect against the old code before dropping overlapping tests.
 
 ## Contribution models
 

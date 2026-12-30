@@ -1,6 +1,6 @@
 // The branch the local checks compare your work with: the one named with
 // --base, else the base branch of this branch's open PR (on the remote that
-// points at the PR's repo), else origin/dev. CI passes exact commits instead
+// points at the PR's repo), else its saved parent or origin/dev. CI passes exact commits instead
 // and never calls this.
 
 import { execFileSync } from 'node:child_process';
@@ -8,15 +8,16 @@ import { execFileSync } from 'node:child_process';
 /**
  * @param {{
  *   base?: string,
+ *   saved?: string,
  *   pr?: { repo: string, branch: string },
  *   remotes: Record<string, string>,
  * }} options `remotes` maps each git remote's name to its GitHub repo ("owner/name").
  */
-export function targetBranch({ base, pr, remotes }) {
+export function targetBranch({ base, pr, saved, remotes }) {
   if (base) return base;
   // GitHub ignores case in owner and repo names.
   const remote = pr && Object.keys(remotes).find((name) => remotes[name].toLowerCase() === pr.repo.toLowerCase());
-  return remote ? `${remote}/${pr.branch}` : 'origin/dev';
+  return remote ? `${remote}/${pr.branch}` : saved || 'origin/dev';
 }
 
 const run = (cmd, args) =>
@@ -75,6 +76,17 @@ export function openPr(remotes) {
 
 /** The branch to compare with, given --base if it was passed. */
 export function findTargetBranch(base) {
+  if (base) return base;
   const remotes = githubRemotes();
-  return targetBranch({ base, pr: base ? undefined : openPr(remotes), remotes });
+  const pr = Object.keys(remotes).length ? openPr(remotes) : undefined;
+  const branch = run('git', ['branch', '--show-current']);
+  let saved;
+  if (branch) {
+    try {
+      saved = run('git', ['config', '--local', '--get', `branch.${branch}.structsBase`]);
+    } catch (error) {
+      if (error.status !== 1) throw error; // No saved parent.
+    }
+  }
+  return targetBranch({ pr, saved, remotes });
 }

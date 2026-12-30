@@ -3,9 +3,9 @@
 // can run the base branch's copy of this script against an untrusted PR.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { closeSync, lstatSync, openSync, readFileSync, readSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { checkPr } from './pr-rules.mjs';
+import { checkPr, PRODUCT_CODE } from './pr-rules.mjs';
 import { findTargetBranch } from './target-branch.mjs';
 
 // pnpm passes a `--` through to the script, so drop it.
@@ -79,11 +79,21 @@ for (const row of git('diff', '-U0', '--no-color', '--no-ext-diff', '-M', ...ran
     addedLines.push({ path: current, line: lineNo++, text: row.slice(1) });
   }
 }
+// Only debug-tags needs untracked contents. Keep every path for filename rules.
+// Like Git, treat a NUL in the first 8000 bytes as binary. Never follow symlinks.
+const prefix = Buffer.alloc(8000);
 for (const path of untracked) {
-  if (!existsSync(path)) continue;
-  readFileSync(path, 'utf8')
-    .split('\n')
-    .forEach((text, i) => addedLines.push({ path, line: i + 1, text }));
+  if (!PRODUCT_CODE.test(path) || !lstatSync(path, { throwIfNoEntry: false })?.isFile()) continue;
+  const fd = openSync(path, 'r');
+  try {
+    const length = readSync(fd, prefix, 0, prefix.length, 0);
+    if (prefix.subarray(0, length).includes(0)) continue;
+    readFileSync(fd, 'utf8')
+      .split('\n')
+      .forEach((text, i) => addedLines.push({ path, line: i + 1, text }));
+  } finally {
+    closeSync(fd);
+  }
 }
 
 // The head commit's files, not the checkout's: in CI the checkout is the base branch.

@@ -2,14 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
-
-let rule;
-let loadError;
-try {
-  rule = (await import('./lint-one-stage-value.mjs')).default;
-} catch (error) {
-  loadError = error;
-}
+import rule from './lint-one-stage-value.mjs';
 
 const lines = (...rows) => rows.join('\n');
 const insideComponent = (...body) => lines('function View() {', ...body.map((row) => `  ${row}`), '  return null;', '}');
@@ -64,7 +57,6 @@ const numbered = (code) =>
 const show = (reports) => (reports.length === 0 ? '    (none)' : reports.map((r) => `    ${JSON.stringify(r)}`).join('\n'));
 
 function check({ name, code, expected }) {
-  if (loadError) assert.fail(`could not import scripts/lint-one-stage-value.mjs, so this case could not run: ${loadError.message}`);
   const received = lint(code);
   assert.deepEqual(
     received,
