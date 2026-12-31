@@ -80,7 +80,8 @@ describe('recordRun: heap memory reused as another struct', () => {
     // struct node at pool + 8 (line 20), so it's shown, then is dropped on
     // line 23. t points at a struct triple at pool + 4 (line 24), whose c
     // field covers the old node's next; line 27 stores words' address in
-    // t->c, as an int. Nothing reaches words as a struct node.
+    // t->c, as an int. Line 28 drops t so the live pointer can no longer
+    // hide a stale node. Nothing reaches words as a struct node.
     const name = 'pool_reuse.c';
     const TRIPLE_SIZE = 12;
 

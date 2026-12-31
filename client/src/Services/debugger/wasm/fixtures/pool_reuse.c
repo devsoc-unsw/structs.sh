@@ -25,6 +25,7 @@ int main(void) {
     t->a = 5;
     t->b = 6;
     t->c = (int)(intptr_t)words;
+    t = NULL;
     int done = 1;
     return done - 1;
 }
