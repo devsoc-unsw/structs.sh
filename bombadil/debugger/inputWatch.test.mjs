@@ -56,15 +56,16 @@ describe('rule 1: forward at the latest step with nothing new and forward enable
 describe('rule 2: a buffer that is over with Play enabled', () => {
   it('with fewer than 30 steps is waiting when the session has mayWait, broken without', () => {
     table([
-      [ready(SUM, [], -1), 'play', view(SUM_LINES, -1), waiting(SUM, [null, null], -1), '2 steps loaded, then it waits', mayWait()],
-      [ready(SUM, [], -1), 'play', view(SUM_LINES, -1), BROKEN, 'the buffer stopped early with nothing to wait for', mayNotWait()],
-      [buffering(LONG, K(10, 0), -1, 0), 'other', at(12, -1), waiting(LONG, K(12, 0), -1), '12 steps, then the spinner went: observe uses mayWait', mayWait(LONG)],
-      [buffering(LONG, K(10, 0), -1, 0), 'other', at(12, -1), BROKEN, 'long.c cannot wait', mayNotWait(LONG)],
+      [ready(SUM, [], -1), 'play', view(SUM_LINES, 0), waiting(SUM, [4, null], 0), '2 steps loaded, step 0 shown at once (B11), then it waits', mayWait()],
+      [ready(SUM, [], -1), 'play', view(SUM_LINES, 0), BROKEN, 'the buffer stopped early with nothing to wait for', mayNotWait()],
+      [ready(SUM, [], -1), 'play', view(SUM_LINES, -1), BROKEN, '2 steps loaded and waiting, yet no step shown (B11)', mayWait()],
+      [buffering(LONG, K(10, 1), 0, 0), 'other', at(12, 0), waiting(LONG, K(12, 1), 0), '12 steps, then the spinner went: observe uses mayWait', mayWait(LONG)],
+      [buffering(LONG, K(10, 1), 0, 0), 'other', at(12, 0), BROKEN, 'long.c cannot wait', mayNotWait(LONG)],
     ]);
   });
   it('with exactly 30 steps is ready, with or without mayWait', () => {
     for (const sess of [mayWait(LONG), mayNotWait(LONG)]) {
-      table([[ready(LONG, [], -1), 'play', at(30, -1), ready(LONG, K(30, 0), -1), 'a full buffer of 30', sess]]);
+      table([[ready(LONG, [], -1), 'play', at(30, 0), ready(LONG, K(30, 1), 0), 'a full buffer of 30 on a fresh session, step 0 shown (B11)', sess]]);
     }
   });
   it('after Step forward and Play with no new step: waiting with mayWait, broken without', () => {
@@ -139,7 +140,7 @@ describe("rule 4: 'input' and 'inputAndForward'", () => {
     table([
       [ready(SUM, SUM_LINES, 1), 'input', view(SUM_LINES, 1), SAME, 'ready'],
       [fetching(SUM, SUM_LINES, 1), 'input', busy(SUM_LINES), SAME, 'fetching, still nothing'],
-      [buffering(LONG, K(10, 0), -1, 0), 'input', spin(10, -1), SAME, 'a buffer, nothing new'],
+      [buffering(LONG, K(10, 1), 0, 0), 'input', spin(10, 0), SAME, 'a buffer, nothing new'],
       [finished(SUM, SUM_LINES, 1), 'input', ended(SUM_LINES), SAME, 'finished'],
       [stopped(SUM, SUM_LINES, 1), 'input', ended(SUM_LINES), SAME, 'stopped'],
       [ready(SUM, SUM_LINES, 1), 'input', view(SUM_MORE_LINES.slice(0, 3), 2), BROKEN, 'input alone adds no step in ready either'],
@@ -227,6 +228,10 @@ describe("rule 6: 'interrupt' (Ctrl+C)", () => {
       [B, 'interrupt', ended(L(19), 2), BROKEN, 'fewer steps than known'],
       [B, 'interrupt', ended(L(20), 3), BROKEN, 'the index moved'],
       [B, 'interrupt', spin(20, 2), BROKEN, 'still active: the session must show it ended'],
+      [buffering(LONG, [], -1, 0), 'interrupt', ended(L(5), 0), stopped(LONG, K(5, 1), 0), 'a fresh session\'s buffer stopped after 5 loaded: step 0 shown (B11)'],
+      [buffering(LONG, K(3, 1), 0, 0), 'interrupt', ended(L(5), 0), stopped(LONG, K(5, 1), 0), 'the same, step 0 already shown'],
+      [buffering(SUM, [], -1, 0), 'interrupt', ended([]), stopped(SUM, [], -1), 'a fresh session\'s buffer stopped before any step loaded'],
+      [buffering(LONG, [], -1, 0), 'interrupt', ended(L(5), -1), BROKEN, '5 loaded, yet no step shown (B11)'],
     ]);
   });
   it('breaks when the session is still active, a step was added or the index or a line changed', () => {

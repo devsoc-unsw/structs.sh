@@ -217,7 +217,7 @@ function nextModel(state: State): Model {
   const program = compile.status === 'started' ? compile.program.name : null;
   const shown = readShownConfig(doc);
   const drawn = readDrawing(doc);
-  // Before a step is shown the slider says 0 too, with no line and no rows (B11).
+  // No line while no step is shown or another file is open, and then no rows to remember.
   if (watch.status === 'listed' && line !== null && shown.stack !== null) rowsByStep[`${program}:${index}`] = shown.stack.map((row) => row.text);
   // Only the session's own file highlights a line, so while another is open nothing is expected.
   const expected = watch.status === 'listed' && program === 'annotate.c' && line !== null && line >= SETTLED_LINE ? expectedDrawing(watch) : null;

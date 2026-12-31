@@ -77,13 +77,6 @@ describe('Stack Variable lists the variables of the step shown', () => {
       'struct node * list',
     ]);
   });
-
-  test('lists nothing while no step is shown, though steps are loaded', () => {
-    showPanelAt(-1);
-    expect(printed(), `${LOADED}, none shown yet (index -1): variables listed`).toEqual([]);
-    showStep(0);
-    expect(printed(), `${LOADED}, then step 0 shown: variables listed`).toEqual(MAIN_VARIABLES);
-  });
 });
 
 describe('Stack Variable in a session started with Compile', () => {
@@ -96,12 +89,16 @@ describe('Stack Variable in a session started with Compile', () => {
     expect(loaded, 'test setup: steps on the timeline after the debugger sent 4').toBe(4);
   };
 
-  test('lists nothing when Play loaded steps on a fresh session', () => {
-    startWithSteps();
+  test('lists nothing before any step arrives, then lists step 0 once Play loads steps on a fresh session', () => {
+    renderWithFiles({ 'linked_list.c': 'int main(void) {}' }, <InspectorTabs />);
+    openFile('root/linked_list.c');
+    startSession();
+    expect(printed(), 'compiled, no steps sent yet: variables listed').toEqual([]);
+    STEPS.forEach((step) => fire((events) => events.state(step)));
     expect(
       printed(),
-      'compiled, then the debugger sent 4 steps and none was stepped to: variables listed'
-    ).toEqual([]);
+      'compiled, then the debugger sent 4 steps on a fresh session: step 0 is shown and its variables listed'
+    ).toEqual(MAIN_VARIABLES);
   });
 
   test('lists nothing after another Compile', () => {

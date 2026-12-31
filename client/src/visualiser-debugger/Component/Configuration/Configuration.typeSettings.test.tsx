@@ -410,22 +410,33 @@ describe('B32: changing a setting redraws any displayed step, not only the lates
     );
   });
 
-  test('draws no nodes while currentIndex is -1 even after types arrive and settings change', async () => {
+  test('draws no nodes while no step has arrived (currentIndex -1), then shows step 0 with edits made meanwhile', async () => {
     const user = renderDebugger();
-    emitProgram([STEP_EARLY, STEP_SETTLED, STEP_LATER]);
+    emitProgram([]);
+    const index = () => useFrontendStateStore.getState().currentIndex;
 
-    expect(useFrontendStateStore.getState().currentIndex, 'buffered steps: currentIndex').toBe(-1);
-    expect(drawing(), 'currentIndex === -1 after types/steps').toEqual(EMPTY_DRAWING);
+    expect(index(), 'types arrived, 0 steps: currentIndex').toBe(-1);
+    expect(drawing(), 'types arrived, 0 steps (currentIndex -1): drawing').toEqual(EMPTY_DRAWING);
 
     await chooseField(user, 'struct item', 'Node Data', 'double weight');
-    expect(useFrontendStateStore.getState().currentIndex, 'after edit: currentIndex stays -1').toBe(
-      -1
+    expect(index(), '0 steps, Node Data edited: currentIndex stays').toBe(-1);
+    expect(drawing(), '0 steps, Node Data edited (currentIndex -1): drawing').toEqual(
+      EMPTY_DRAWING
     );
-    expect(drawing(), 'after edit while currentIndex === -1').toEqual(EMPTY_DRAWING);
+
+    fire((events) => [STEP_EARLY, STEP_SETTLED, STEP_LATER].forEach((step) => events.state(step)));
+    expect(index(), '3 steps arrived after the edit at -1: currentIndex shows the first step').toBe(
+      0
+    );
+    await waitFor(() =>
+      expect(drawing(), '3 steps arrived: step 0 (only the solo node) is drawn').toEqual(
+        ONLY_NODE_DRAWING
+      )
+    );
 
     showStep(1);
     await waitFor(() =>
-      expect(drawing(), 'after stepping to step 1: reflects edit made at -1').toEqual({
+      expect(drawing(), 'stepped to step 1: reflects the Node Data edit made at -1').toEqual({
         nodes: ['10.5', '20.5', '30.5', '4'],
         edges: NEXT_EDGES,
       })

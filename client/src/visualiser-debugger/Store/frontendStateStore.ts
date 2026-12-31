@@ -57,6 +57,7 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
         };
       }
 
+      // The first step is shown as it arrives, so the slider never claims a step that is not shown.
       return {
         states: [
           ...state.states,
@@ -65,6 +66,7 @@ export const useFrontendStateStore: UseBoundStore<StoreApi<State & Action>> = cr
             frontendState: newState,
           },
         ],
+        currentIndex: state.currentIndex === -1 ? 0 : state.currentIndex,
       };
     });
   },

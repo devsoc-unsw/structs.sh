@@ -170,11 +170,10 @@ function buttonProblem(state: Live, page: StepPage): string | null {
 /** What the page shows that this state rules out, or null. Variables are checked apart. */
 function pageProblem(state: Live, page: StepPage): string | null {
   const latest = latestOf(state);
-  // Before the first step is shown the slider says 0 once there are steps (B11).
-  const unshown = state.index === -1 && latest >= 0 && page.index === 0 && (page.line === null || page.line === 'hidden');
-  if (page.max !== latest || (page.index !== state.index && !unshown)) {
+  if (page.max !== latest || page.index !== state.index) {
     return `expected step ${state.index} of ${latest}, shown step ${page.index} of ${page.max}`;
   }
+  if (state.index === -1 && latest >= 0) return `expected step 0 shown once ${latest + 1} steps are loaded, shown none`;
   if (page.buffering && state.status !== 'buffering') {
     return `expected no buffer (Play's spinner) at step ${state.index} (${state.status}), shown one`;
   }

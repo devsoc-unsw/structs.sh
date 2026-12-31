@@ -48,11 +48,9 @@ describe('observe play from ready (rule 3)', () => {
       [ready(LONG, L(30), 1), 'play', spin(30, 1), buffering(LONG, L(30), 1, 30), '29 ahead: a buffer from 30 starts'],
       [ready(LONG, L(30), 1), 'play', at(60, 1), ready(LONG, K(60, 30), 1), '29 ahead: the buffer completed'],
       [ready(LONG, L(30), 0), 'play', at(30, 0), SAME, '30 ahead: only a "Buffer completed." toast'],
-      [ready(LONG, K(30, 0), -1), 'play', at(30, -1), SAME, '31 ahead at index -1'],
       [ready(LONG, L(30), 0), 'play', spin(30, 0), BROKEN, '30 ahead, yet the spinner shows'],
       [ready(LONG, L(30), 0), 'play', at(31, 0), BROKEN, '30 ahead, yet a step was added'],
       [ready(LONG, L(30), 0), 'play', at(60, 0), BROKEN, '30 ahead, yet a whole buffer was added'],
-      [ready(LONG, K(30, 0), -1), 'play', spin(30, -1), BROKEN, '31 ahead, yet the spinner shows'],
     ]);
   });
 });
@@ -121,12 +119,17 @@ describe('observe the variables in a buffer', () => {
       [fetchingThenPlay(LONG, L(5), 4), 'other', spin(16, 5, X), buffering(LONG, listed(K(16, 6), 5, ['x']), 5, 6), 'the fetched step\'s list, with 10 loaded after it'],
     ]);
   });
-  it('allows only an empty list while no step is shown', () => {
+  it('allows only an empty list before step 0 arrives, then holds step 0\'s list (B11)', () => {
+    const S0 = buffering(LONG, listed(K(10, 1), 0, ['x']), 0, 0);
     table([
-      [ready(LONG, [], -1), 'play', spin(10, -1, { variables: [] }), buffering(LONG, K(10, 0), -1, 0), 'Play on a fresh session lists nothing'],
-      [ready(LONG, [], -1), 'play', at(30, -1, { variables: [] }), ready(LONG, K(30, 0), -1), 'nor once 30 steps are loaded'],
-      [ready(LONG, [], -1), 'play', spin(10, -1, X), BROKEN, 'a loaded step\'s variable is listed (B9)'],
-      [ready(LONG, [], -1), 'play', at(30, -1, { ...X, index: 0 }), BROKEN, 'the slider says 0 (B11), but no step is shown yet'],
+      [ready(LONG, [], -1), 'play', spinning([], -1, { variables: [] }), buffering(LONG, [], -1, 0), 'Play on a fresh session, no step yet: lists nothing'],
+      [ready(LONG, [], -1), 'play', spinning([], -1, X), BROKEN, 'a variable listed before any step arrived (B9)'],
+      [ready(LONG, [], -1), 'play', spin(10, 0, X), S0, 'step 0 arrived and is shown at once: its list is step 0\'s'],
+      [buffering(LONG, [], -1, 0), 'other', spin(10, 0, X), S0, 'step 0 arrived during the buffer'],
+      [S0, 'other', spin(20, 0, X), buffering(LONG, listed(K(20, 1), 0, ['x']), 0, 0), 'step 0 still lists x while 10 more load'],
+      [S0, 'other', at(30, 0, X), ready(LONG, listed(K(30, 1), 0, ['x']), 0), 'the buffer completed on step 0'],
+      [S0, 'other', spin(20, 0, XY), BROKEN, 'step 0 had x, a loaded step\'s list is shown (B9)'],
+      [ready(LONG, [], -1), 'play', spin(10, -1, { variables: [] }), BROKEN, '10 loaded, yet no step shown, even with an empty list'],
     ]);
   });
 });
@@ -135,9 +138,10 @@ describe('observe a program that reads input in a buffer (2b.3 rule 2: the sessi
   it('ends waiting with fewer than 30 added, which breaks a session without mayWait', () => {
     table([
       [ready(SUM, [], -1), 'play', spinning([], -1), buffering(SUM, [], -1, 0), 'just started on a fresh session'],
-      [ready(SUM, [], -1), 'play', spinning(SUM_LINES, -1), buffering(SUM, [null, null], -1, 0), '2 steps, then it waits'],
-      [ready(SUM, [], -1), 'play', view(SUM_LINES, -1), waiting(SUM, [null, null], -1), 'the whole buffer: 2 steps, waiting for input'],
-      [buffering(SUM, [null, null], -1, 0), 'other', view(SUM_LINES, -1), waiting(SUM, [null, null], -1), 'the spinner went at the input'],
+      [ready(SUM, [], -1), 'play', spinning(SUM_LINES, 0), buffering(SUM, [4, null], 0, 0), '2 steps, step 0 shown at once (B11), then it waits'],
+      [ready(SUM, [], -1), 'play', view(SUM_LINES, 0), waiting(SUM, [4, null], 0), 'the whole buffer: 2 steps, step 0 shown, waiting for input'],
+      [buffering(SUM, [4, null], 0, 0), 'other', view(SUM_LINES, 0), waiting(SUM, [4, null], 0), 'the spinner went at the input'],
+      [ready(SUM, [], -1), 'play', view(SUM_LINES, -1), BROKEN, '2 steps loaded and waiting, yet no step shown (B11)'],
       [buffering(SUM, SUM_LINES, 1, 2), 'other', view(SUM_LINES, 1), waiting(SUM, SUM_LINES, 1), 'nothing added: it already waited'],
       [ready(SUM, SUM_LINES, 1), 'play', view(SUM_LINES, 1), waiting(SUM, SUM_LINES, 1), 'a buffer that added nothing'],
       [buffering(COUNTER, known(COUNTER_LINES, 5, 3), 2, 3), 'other', view(COUNTER_LINES.slice(0, 5), 2), BROKEN, 'counter.c reads no input: the buffer stopped early'],
@@ -145,36 +149,39 @@ describe('observe a program that reads input in a buffer (2b.3 rule 2: the sessi
   });
 });
 
-describe('observe Play on a fresh session (rule 2)', () => {
-  it('loads steps without showing any: index -1, shown as -1 or 0, no line', () => {
+describe('observe Play on a fresh session (rule 2, B11)', () => {
+  it('shows step 0 on its line as soon as it arrives, then moves on from it like any step', () => {
     table([
-      [ready(LONG, [], -1), 'play', spinning([], -1), buffering(LONG, [], -1, 0), 'just started: no steps, so forward is at the latest step'],
-      [ready(LONG, [], -1), 'play', spin(10, -1), buffering(LONG, K(10, 0), -1, 0), 'half way'],
-      [ready(LONG, [], -1), 'play', spin(10, -1, { index: 0 }), buffering(LONG, K(10, 0), -1, 0), 'half way, the slider says 0'],
-      [ready(LONG, [], -1), 'play', at(30, -1), ready(LONG, K(30, 0), -1), 'completed: max 29, index -1'],
-      [ready(LONG, [], -1), 'play', at(30, -1, { index: 0 }), ready(LONG, K(30, 0), -1), 'completed, the slider says 0 (B11)'],
-      [ready(HELLO, [], -1), 'play', ended(HELLO_LINES, -1), finished(HELLO, [null, null], -1), 'hello.c ended in the buffer'],
-      [ready(HELLO, [], -1), 'play', { ...ended(HELLO_LINES, -1), index: 0 }, finished(HELLO, [null, null], -1), 'hello.c ended, the slider says 0'],
-    ]);
-  });
-  it('breaks on a line, back enabled or forward disabled at index -1', () => {
-    table([
-      [ready(LONG, [], -1), 'play', at(30, -1, { index: 0, line: 3 }), BROKEN, 'no step is shown yet'],
-      [ready(LONG, [], -1), 'play', at(30, -1, { backDisabled: false }), BROKEN, 'back enabled at index -1'],
-      [ready(LONG, [], -1), 'play', at(30, -1, { forwardDisabled: true }), BROKEN, 'forward disabled at index -1 with steps'],
-      [ready(LONG, [], -1), 'play', at(29, -1), BROKEN, '29 added, Play enabled'],
-      [ready(LONG, [], -1), 'play', at(31, -1), BROKEN, '31 added'],
-      [finished(HELLO, [null, null], -1), 'other', { ...ended(HELLO_LINES, -1), forwardDisabled: true }, BROKEN, 'forward disabled at index -1 with steps after the end'],
-    ]);
-  });
-  it('shows step 0 on forward, and nothing more on Play', () => {
-    table([
-      [ready(LONG, K(30, 0), -1), 'forward', at(30, 0), ready(LONG, K(30, 1), 0), 'step 0 shown for the first time'],
-      [ready(LONG, K(30, 0), -1), 'forward', at(30, 0, { line: null }), BROKEN, 'step 0 shown without a line'],
-      [ready(LONG, K(30, 0), -1), 'stepThenPlay', at(30, 0), ready(LONG, K(30, 1), 0), 'forward to step 0, then 30 ahead: no buffer'],
-      [ready(LONG, K(30, 0), -1), 'back', at(30, -1), SAME, 'back at index -1'],
-      [finished(HELLO, [null, null], -1), 'forward', ended(HELLO_LINES, 0), finished(HELLO, [4, null], 0), 'step 0 after the end'],
+      [ready(LONG, [], -1), 'play', spinning([], -1), buffering(LONG, [], -1, 0), 'just started: no steps, so index -1 and forward at the latest step'],
+      [ready(LONG, [], -1), 'play', spin(10, 0), buffering(LONG, K(10, 1), 0, 0), 'half way: step 0 shown'],
+      [buffering(LONG, [], -1, 0), 'other', spin(10, 0), buffering(LONG, K(10, 1), 0, 0), 'the first steps arrived during the buffer'],
+      [buffering(LONG, K(10, 1), 0, 0), 'other', spin(20, 0), buffering(LONG, K(20, 1), 0, 0), '10 more loaded behind step 0'],
+      [ready(LONG, [], -1), 'play', at(30, 0), ready(LONG, K(30, 1), 0), 'completed: max 29, step 0 shown'],
+      [buffering(LONG, K(10, 1), 0, 0), 'other', at(30, 0), ready(LONG, K(30, 1), 0), 'the spinner went with 30 loaded'],
+      [ready(HELLO, [], -1), 'play', ended(HELLO_LINES, 0), finished(HELLO, [4, null], 0), 'hello.c ended in the buffer'],
+      [ready(LONG, K(30, 1), 0), 'forward', at(30, 1), ready(LONG, K(30, 2), 1), 'forward from step 0 to step 1'],
+      [ready(LONG, K(30, 1), 0), 'stepThenPlay', spin(30, 1), buffering(LONG, K(30, 2), 1, 30), 'forward to step 1, then 29 ahead: a buffer'],
       [finished(HELLO, [4, null], 0), 'forward', ended(HELLO_LINES, 1), finished(HELLO, HELLO_LINES, 1), 'step 1 after the end'],
+    ]);
+  });
+  it('breaks once steps exist but none is shown (index -1, or 0 without a line)', () => {
+    table([
+      [ready(LONG, [], -1), 'play', spin(10, -1), BROKEN, '10 loaded, the index still -1'],
+      [buffering(LONG, [], -1, 0), 'other', spin(10, -1), BROKEN, '10 loaded during the buffer, the index still -1'],
+      [ready(LONG, [], -1), 'play', spin(10, 0, { line: null }), BROKEN, 'the slider says 0 but no line is shown'],
+      [ready(LONG, [], -1), 'play', at(30, -1), BROKEN, 'completed, the index still -1'],
+      [ready(LONG, [], -1), 'play', at(30, 0, { line: null }), BROKEN, 'completed, the slider says 0 but no line is shown'],
+      [ready(HELLO, [], -1), 'play', ended(HELLO_LINES, -1), BROKEN, 'hello.c ended in the buffer, the index still -1'],
+      [ready(HELLO, [], -1), 'play', { ...ended(HELLO_LINES, 0), line: null }, BROKEN, 'hello.c ended, the slider says 0 but no line is shown'],
+    ]);
+  });
+  it('breaks on a wrong line, buttons or count at step 0', () => {
+    table([
+      [ready(LONG, [], -1), 'play', at(30, 0, { line: 21 }), BROKEN, 'line 21 is past long.c\'s 20 lines'],
+      [ready(LONG, [], -1), 'play', at(30, 0, { backDisabled: false }), BROKEN, 'back enabled at step 0'],
+      [ready(LONG, [], -1), 'play', spin(10, 0, { forwardDisabled: true }), BROKEN, 'forward disabled below the latest step in the buffer'],
+      [ready(LONG, [], -1), 'play', at(29, 0), BROKEN, '29 added, Play enabled'],
+      [ready(LONG, [], -1), 'play', at(31, 0), BROKEN, '31 added'],
     ]);
   });
 });
@@ -190,8 +197,6 @@ describe('observe forward and back during a buffer (rule 6)', () => {
       [buffering(LONG, K(20, 5), 4, 5), 'forward', spin(25, 5), buffering(LONG, K(25, 6), 5, 5), 'forward onto a loaded step shows its line'],
       [buffering(LONG, K(20, 5), 4, 5), 'forward', spin(25, 5, { line: null }), BROKEN, 'a loaded step shown without a line'],
       [buffering(LONG, K(20, 5), 4, 5), 'forward', spin(25, 5, { line: 21 }), BROKEN, 'line 21 is past long.c\'s 20 lines'],
-      [buffering(LONG, K(10, 0), -1, 0), 'forward', spin(10, 0), buffering(LONG, K(10, 1), 0, 0), 'forward from index -1'],
-      [buffering(LONG, K(10, 0), -1, 0), 'back', spin(10, -1), SAME, 'back at index -1'],
       [B, 'forward', spin(25, 2), BROKEN, 'forward below the latest step did not move'],
       [B, 'forward', spin(25, 4), BROKEN, 'forward moved by 2'],
       [B, 'back', spin(25, 2), BROKEN, 'back at 2 did not move'],
@@ -252,8 +257,8 @@ describe('observe jumps in ready and finished (rule 8)', () => {
       [R, { jumpTo: [0] }, at(35, 0), ready(LONG, K(35, 5), 0), 'Home'],
       [R, { jumpTo: [34] }, at(35, 34), ready(LONG, K(35, upTo(5, 34)), 34), 'End: forward stays enabled in ready'],
       [R, { jumpTo: [2] }, at(35, 2), SAME, 'a click on the step already shown'],
-      [ready(LONG, K(30, 0), -1), { jumpTo: [0] }, at(30, 0), ready(LONG, K(30, 1), 0), 'Home at index -1 shows step 0'],
-      [ready(LONG, K(30, 0), -1), { jumpTo: [1] }, at(30, 1), ready(LONG, K(30, [1]), 1), 'ArrowRight from the 0 shown at index -1 (B11): step 0 never shown'],
+      [ready(LONG, K(30, 1), 0), { jumpTo: [0] }, at(30, 0), SAME, 'Home on step 0, shown since it arrived'],
+      [ready(LONG, K(30, 1), 0), { jumpTo: [1] }, at(30, 1), ready(LONG, K(30, 2), 1), 'ArrowRight from step 0 (B11): step 1, nothing skipped'],
       [finished(HELLO, HELLO_LINES, 1), { jumpTo: [0] }, ended(HELLO_LINES, 0), finished(HELLO, HELLO_LINES, 0), 'the slider works after the end'],
       [finished(LONG, K(20, 5), 2), { jumpTo: [19] }, ended(L(20), 19), finished(LONG, K(20, upTo(5, 19)), 19), 'End after the end: forward disabled'],
     ]);
@@ -269,7 +274,7 @@ describe('observe jumps in ready and finished (rule 8)', () => {
       [R, { jumpTo: [10] }, at(36, 10), BROKEN, 'a jump added a step'],
       [R, { jumpTo: [10] }, at(35, 10, { active: false }), BROKEN, 'a jump ended the session'],
       [R, { jumpTo: [10] }, at(35, 10, { backDisabled: true }), BROKEN, 'back disabled at 10'],
-      [ready(LONG, K(30, 0), -1), { jumpTo: [0] }, at(30, 0, { line: null }), BROKEN, 'Home at index -1 must show step 0'],
+      [ready(LONG, K(30, 1), 0), { jumpTo: [0] }, at(30, 0, { line: null }), BROKEN, 'step 0 lost its line (B11)'],
       [finished(HELLO, HELLO_LINES, 1), { jumpTo: [0] }, ended(HELLO_LINES, 1), BROKEN, 'the slider did not move after the end'],
     ]);
   });
@@ -318,8 +323,7 @@ describe('observe stepThenPlay at the latest step (rule 7)', () => {
       [F, 'other', busy(L(5)), SAME, 'still nothing'],
       [F, 'other', moving, SAME, 'still moving'],
       [ready(LONG, [], -1), 'stepThenPlay', busy([]), fetchingThenPlay(LONG, [], -1), 'the first step on a fresh session'],
-      [fetchingThenPlay(LONG, [], -1), 'other', { ...view([3], 0), line: null, ...off }, SAME, 'the first step added, no line yet'],
-      [fetchingThenPlay(LONG, [], -1), 'other', { ...view([3], 0), line: null, ...off, index: -1 }, SAME, 'the first step added, index still -1'],
+      [fetchingThenPlay(LONG, [], -1), 'other', { ...view([3], 0), ...off }, buffering(LONG, [3], 0, 1), 'step 0 shown on its line at once (B11), the buffer about to start'],
     ]);
   });
   it('then takes the step and starts a buffer from the new number of steps', () => {
@@ -364,6 +368,8 @@ describe('observe stepThenPlay at the latest step (rule 7)', () => {
       [F, 'other', at(37, 5), BROKEN, '31 after the new step'],
       [F, 'other', { ...moving, backDisabled: false, forwardDisabled: false }, BROKEN, 'the fetch is over but the page never moved'],
       [fetchingThenPlay(COUNTER, L3, 2), 'other', view(L3, 2), BROKEN, 'the step did nothing and counter.c reads no input'],
+      [fetchingThenPlay(LONG, [], -1), 'other', { ...view([3], 0), line: null, ...off }, BROKEN, 'step 0 arrived without its line (B11)'],
+      [fetchingThenPlay(LONG, [], -1), 'other', { ...view([3], 0), line: null, ...off, index: -1 }, BROKEN, 'step 0 arrived, the index still -1 (B11)'],
     ]);
   });
 });
@@ -375,7 +381,7 @@ describe('observe Play and stepThenPlay after the end (rule 9)', () => {
       [finished(HELLO, HELLO_LINES, 0), 'play', ended(HELLO_LINES, 0), SAME, 'Play is disabled below the latest step too'],
       [finished(HELLO, HELLO_LINES, 0), 'stepThenPlay', ended(HELLO_LINES, 1), finished(HELLO, HELLO_LINES, 1), 'forward to step 1'],
       [finished(HELLO, HELLO_LINES, 1), 'stepThenPlay', ended(HELLO_LINES), SAME, 'forward at the end'],
-      [finished(HELLO, [null, null], -1), 'stepThenPlay', ended(HELLO_LINES, 0), finished(HELLO, [4, null], 0), 'forward onto a loaded step'],
+      [finished(HELLO, [4, null], 0), 'stepThenPlay', ended(HELLO_LINES, 1), finished(HELLO, HELLO_LINES, 1), 'forward onto a loaded step'],
       [finished(HELLO, HELLO_LINES, 1), 'play', { ...ended(HELLO_LINES), buffering: true }, BROKEN, 'a spinner after the end'],
       [finished(HELLO, HELLO_LINES, 0), 'stepThenPlay', ended(HELLO_LINES, 0), BROKEN, 'forward below the latest step did not move'],
     ]);
@@ -412,10 +418,9 @@ describe('observe a whole walk through long.c', () => {
     let s = expectObserve(NO_SESSION, 'other', BLANK, ready(LONG, [], -1), 'Compile', session(1, LONG));
     for (const [action, page, expected, why] of [
       ['play', spinning([], -1), buffering(LONG, [], -1, 0), 'Play on a fresh session'],
-      ['other', spin(12, -1), buffering(LONG, K(12, 0), -1, 0), 'half way'],
-      ['other', at(30, -1), ready(LONG, K(30, 0), -1), 'completed'],
-      ['play', at(30, -1), SAME, '31 ahead'],
-      ['forward', at(30, 0), ready(LONG, K(30, 1), 0), 'step 0'],
+      ['other', spin(12, 0), buffering(LONG, K(12, 1), 0, 0), 'half way: step 0 shown as soon as it arrived (B11)'],
+      ['other', at(30, 0), ready(LONG, K(30, 1), 0), 'completed'],
+      ['play', at(30, 0), SAME, '30 ahead'],
       [{ jumpTo: [1] }, at(30, 1), ready(LONG, K(30, 2), 1), 'ArrowRight to step 1'],
       ['play', spin(31, 1), buffering(LONG, K(31, 2), 1, 30), '29 ahead: a buffer from 30'],
       ['forward', spin(45, 2), buffering(LONG, K(45, 3), 2, 30), 'forward in the buffer'],

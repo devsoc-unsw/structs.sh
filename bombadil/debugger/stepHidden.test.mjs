@@ -31,15 +31,15 @@ describe('a hidden line', () => {
     table([
       [ready(COUNTER, L3, 2), 'forward', hidden(view(L4, 3)), ready(COUNTER, L3_UNSEEN, 3), 'step 3 arrived'],
       [ready(COUNTER, [], -1), 'forward', hidden(view([2], 0)), ready(COUNTER, [null], 0), 'the first step arrived'],
+      [ready(COUNTER, [], -1), 'forward', hidden(view([2], 0, { forwardDisabled: true })), ready(COUNTER, [null], 0), 'the first step shown at once (B11), the buttons still catching up'],
     ]);
   });
   it('allows a session to start and to wait for its first step', () => {
     table([
       [ready(COUNTER, L3, 2), 'other', hidden(BLANK), ready(COUNTER, [], -1, 2), 'another file was opened while compiling', session(2, COUNTER)],
       [ready(COUNTER, [], -1), 'forward', hidden(busy([])), fetching(COUNTER, [], -1), 'the first step is being fetched'],
-      [ready(COUNTER, [], -1), 'forward', hidden(view([2], 0, { forwardDisabled: true })), fetching(COUNTER, [], -1), 'the first step was added, not shown yet'],
       [fetching(COUNTER, L3, 2), 'other', hidden(view(L4, 2, { backDisabled: true, forwardDisabled: true })), SAME, 'step 3 was added, not shown yet'],
-      [ready(LONG, [], -1), 'play', hidden(spinning(LONG_LINES.slice(0, 5), 0, { forwardDisabled: false })), buffering(LONG, known(LONG_LINES, 5, 0), -1, 0), 'before the first step the slider says 0 (B11)'],
+      [ready(LONG, [], -1), 'play', hidden(spinning(LONG_LINES.slice(0, 5), 0, { forwardDisabled: false })), buffering(LONG, known(LONG_LINES, 5, 0), 0, 0), 'step 0 shown as soon as it arrived (B11), its line still unknown'],
     ]);
   });
   it('hides nothing else: a wrong step, end, button or buffer still breaks', () => {
@@ -53,6 +53,8 @@ describe('a hidden line', () => {
       [finished(COUNTER, L3, 2), 'other', hidden(view(L3, 2)), BROKEN, 'the ended session runs again'],
       [ready(COUNTER, L3, 1), 'other', hidden(view(L3, 1, { backDisabled: true })), BROKEN, 'Step back is disabled at step 1'],
       [ready(COUNTER, L3, 2), 'other', hidden(spinning(L3, 2)), BROKEN, 'a buffer started by itself'],
+      [ready(COUNTER, [], -1), 'forward', hidden(view([2], -1, { forwardDisabled: true })), BROKEN, 'the first step arrived, the slider still at -1 (B11)'],
+      [ready(LONG, [], -1), 'play', hidden(spinning(LONG_LINES.slice(0, 5), -1)), BROKEN, '5 steps loaded, the slider still at -1 (B11)'],
     ]);
   });
 });

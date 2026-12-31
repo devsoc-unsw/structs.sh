@@ -152,7 +152,7 @@ describe('observe while the buttons catch up', () => {
 
 describe('observe while the page moves to a step that has arrived', () => {
   const off = { backDisabled: true, forwardDisabled: true };
-  // The page adds the step, then moves to it. With no steps before it, the slider already shows 0.
+  // The page adds the step, then moves to it. With no steps before it, step 0 shows at once (B11).
   const added = (extra = {}) => ({ ...view(L4, 2), ...off, ...extra });
   const firstAdded = (extra = {}) => ({ ...view([2], 0), line: null, ...off, ...extra });
   it('is still fetching, whatever variables show', () => {
@@ -161,13 +161,13 @@ describe('observe while the page moves to a step that has arrived', () => {
       [fetching(COUNTER, L3, 2), 'other', added(), SAME, 'the same while fetching'],
       [fetching(COUNTER, [2, 3, { line: 4, variables: ['int i'] }], 2), 'other', added({ variables: ['int j'] }), SAME, 'the variables shown are not compared in this moment'],
       [fetching(COUNTER, L3, 2), 'other', added({ variables: ['int j'] }), SAME, 'step 2\'s list is not known, and what shows in this moment is not remembered as its own'],
-      [ready(COUNTER, [], -1), 'forward', firstAdded(), fetching(COUNTER, [], -1), 'the first step: no line yet'],
-      [fetching(COUNTER, [], -1), 'other', firstAdded({ index: -1 }), SAME, 'the first step, index not yet shown as 0'],
     ]) expectObserve(state, action, page, expected, why);
   });
   it('then takes the step', () => {
     expectObserve(fetching(COUNTER, L3, 2), 'other', view(L4, 3), ready(COUNTER, L4, 3), 'the page has moved to it');
     expectObserve(fetching(COUNTER, [], -1), 'other', view([2], 0), ready(COUNTER, [2], 0), 'the first step has its line');
+    expectObserve(ready(COUNTER, [], -1), 'forward', { ...view([2], 0), ...off }, ready(COUNTER, [2], 0), 'step 0 shown on its line at once (B11), the buttons still catching up');
+    expectObserve(fetching(COUNTER, [], -1), 'other', { ...view([2], 0), ...off }, ready(COUNTER, [2], 0), 'step 0 shown on its line at once (B11), the buttons still catching up');
   });
   it('breaks when the page has not moved and is no longer fetching, or shows something else', () => {
     for (const [state, page, why] of [
@@ -177,7 +177,11 @@ describe('observe while the page moves to a step that has arrived', () => {
       [fetching(COUNTER, L3, 2), added({ line: 6 }), 'another line than step 2 had'],
       [fetching(COUNTER, L3, 2), added({ index: 1, line: 3 }), 'the page moved back by itself'],
       [fetching(COUNTER, [], -1), firstAdded({ forwardDisabled: false }), 'the fetch is over but the first step has no line'],
+      [fetching(COUNTER, [], -1), firstAdded(), 'step 0 arrived without its line, even with both buttons disabled (B11)'],
+      [fetching(COUNTER, [], -1), firstAdded({ index: -1 }), 'step 0 arrived, the slider still at -1 (B11)'],
     ]) expectObserve(state, 'other', page, BROKEN, why);
+    expectObserve(ready(COUNTER, [], -1), 'forward', firstAdded(), BROKEN, 'step 0 arrived without its line, even with both buttons disabled (B11)');
+    expectObserve(ready(COUNTER, [], -1), 'forward', firstAdded({ index: -1 }), BROKEN, 'step 0 arrived, the slider still at -1 (B11)');
   });
 });
 
@@ -297,16 +301,17 @@ describe('observe compares the variables of the step shown', () => {
     expectObserve(s, 'forward', withVars(view(UNSEEN, 1), T), ready(COUNTER, filled(filled(UNSEEN, 1, T), 0, []), 1), 'step 1 shows total again');
     expectObserve(s, 'forward', withVars(view(UNSEEN, 1), TI), BROKEN, 'step 1 was first seen with total, now total, i');
   });
-  it('allows only an empty list while no step is shown (index -1)', () => {
+  it('allows only an empty list while no step exists (index -1)', () => {
     const loaded = [null, null];
     table([
       [ready(HELLO, [], -1), 'other', withVars(BLANK, []), SAME, 'after Compile the list is empty'],
-      [ready(HELLO, loaded, -1), 'other', withVars(view(HELLO_LINES, -1), []), SAME, 'steps are loaded but none is shown'],
-      [ready(HELLO, loaded, -1), 'other', view(HELLO_LINES, -1), SAME, 'the list is not on screen'],
+      [ready(HELLO, [], -1), 'forward', withVars(view([4], 0), T), ready(HELLO, [v(4, T)], 0), 'step 0 arrived and is shown with its list'],
+      [ready(HELLO, loaded, -1), 'other', withVars(view(HELLO_LINES, -1), []), BROKEN, 'steps are loaded but none is shown (B11), even with an empty list'],
+      [ready(HELLO, loaded, -1), 'other', view(HELLO_LINES, -1), BROKEN, 'steps are loaded but none is shown (B11), the list not on screen'],
       [ready(HELLO, [], -1), 'other', withVars(BLANK, T), BROKEN, 'a variable listed before any step'],
       [ready(HELLO, loaded, -1), 'other', withVars(view(HELLO_LINES, -1), T), BROKEN, 'a loaded step\'s variable listed though no step is shown (B9)'],
       [fetching(HELLO, [], -1), 'other', withVars(busy([]), T), BROKEN, 'a variable listed while the first step is fetched'],
-      [finished(HELLO, loaded, -1), 'other', withVars(ended(HELLO_LINES, -1), T), BROKEN, 'a variable listed after the end, with no step shown'],
+      [finished(HELLO, [], -1), 'other', withVars(ended([]), T), BROKEN, 'a variable listed after an end with no step'],
       [ready(COUNTER, KNOWN, 2), 'other', withVars(BLANK, TI), BROKEN, 'a new session still lists the old one\'s variables', session(2, HELLO)],
     ]);
   });

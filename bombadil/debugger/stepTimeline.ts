@@ -107,9 +107,6 @@ export function moved<T extends Live>(state: T, action: StepAction): T {
 export const isLineOf = (line: number | null, lineCount: number): line is number =>
   line !== null && Number.isInteger(line) && line >= 1 && line <= lineCount;
 
-/** The step the page shows: before the first step the slider says 0 (or -1) with no line (B11). With the line hidden the slider is taken at its word. */
-export const shownIndexOf = (page: StepPage): number => (page.index <= 0 && page.line === null ? -1 : page.index);
-
 /** `steps` with loaded but unseen steps appended up to `count`. */
 export function withLoaded(steps: readonly Step[], count: number): readonly Step[] {
   if (count <= steps.length) return steps;

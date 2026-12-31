@@ -65,7 +65,7 @@ and remove any temporary action-generator workaround recorded below.
   - **Found by:** `2b.1` probes on `/debugger`; `steppingConsistent` fails within seconds when the gate is removed.
   - **Repro:** Compile `linked_list.c`, step forward to index 7 (inside `prepend`), then step back to index 1. The list still shows `head`, `value` and `n`; at index 1 it had shown `list` and `done`.
   - **Root cause:** `Configuration.tsx` lists `latestProgramState.variables` rather than the current step's.
-  - **Fix:** the list shows the variables of the step shown, and none while no step is shown (after Compile, or after Play on a fresh session, B11). `stepWatch.ts` compares every step's list with the one first seen there.
+  - **Fix:** the list shows the variables of the step shown, and none while no step is shown (after Compile). `stepWatch.ts` compares every step's list with the one first seen there.
 
 - **B10. A step that arrives after the slider moved lands on the wrong step.** (Fixed in #303.)
   - **Found by:** `2b.1` probes on `/debugger`; in `2b.2` a temporary `stepThenSlide` action (`Step forward`, then `Home` on the slider in the same tick) made `steppingConsistent` fail within 42s of a live `debugger-timeline` run (`expected step 30 of 30, shown step 1 of 30`).
@@ -73,11 +73,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `fetchNextStep` in `Controls.tsx` calls `stepForward()` once the step arrives, which moves on from wherever the index is by then instead of jumping to the new step.
   - **Fix:** the page moves on to the new step only if it still shows the step the fetch started from; otherwise it stays on the step chosen, with the new one loaded. The `stepThenSlide` action in `timelineActions.ts` clicks `Step forward` and moves the slider in the same tick, and `fetchWatch.ts` checks where the page ends. While a step is fetched the spec still only waits: a real slider move could come before or after the step, and land elsewhere.
 
-- **B11. After `Play` on a fresh session the slider says step 0 while no step is shown.** (Minor.)
+- **B11. After `Play` on a fresh session the slider says step 0 while no step is shown.** (Fixed.)
   - **Found by:** `2b.2` probes on `/debugger`.
   - **Repro:** Compile a program and click `Play` before any step. The timeline has 30 steps but the index stays -1: the slider's `aria-valuenow` (and thumb) say 0, no line is highlighted and `Step back` is disabled. Pressing `ArrowRight` on the slider then goes to step 1, so step 0 is never shown.
   - **Root cause:** `Controls.tsx` passes `currentIndex` (-1) to the MUI slider as its value, which MUI clamps to its minimum, 0, for display and as the base for key presses.
-  - **Temporary gate:** none needed: `stepWatch.ts` expects the slider to say 0 (or -1) with no line before the first step is shown, and `sliderJumps.ts` moves keys from the value shown.
+  - **Fix:** the store shows the first step as it arrives: `pushOrReplaceLatestStep` moves the index from -1 to 0 in the same update that adds the step. `stepWatch.ts` now expects the slider to match the step shown exactly, and `bufferWatch.ts` expects a buffer on a fresh session to show step 0.
 
 - **B12. The console's caret offset is not reset by Enter.** (Fixed in #297.)
   - **Found by:** `2b.3` probes on `/debugger`; `consoleInputKept` fails within 10s of a live `debugger-console` run when the gate is removed (the mirror showed `24 24 8` for the input `24 8`).

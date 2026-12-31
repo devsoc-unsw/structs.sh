@@ -8,7 +8,6 @@ import { DEBUGGER_SELECTORS } from './debuggerExtractor.ts';
 import { CUSTOM_ACTIONS } from './editorExtractor.ts';
 import { stepButton } from './stepActions.ts';
 import { isBuffering, readStepPage, STEP_ICONS } from './stepExtractor.ts';
-import { shownIndexOf } from './stepTimeline.ts';
 import { BUFFER_STEPS } from './stepWatch.ts';
 
 /** A custom action gives up waiting for a buffer after this; bufferSettles judges a buffer that never ends. */
@@ -67,7 +66,7 @@ function untilBufferOver(doc: Document): Promise<void> {
  */
 export const playThenEnter = registerCustomAction(CUSTOM_ACTIONS.playThenEnter, async (doc: Document, _win: Window, after: number) => {
   const page = readStepPage(doc);
-  const startsBuffer = page !== null && page.max + 1 - shownIndexOf(page) < BUFFER_STEPS;
+  const startsBuffer = page !== null && page.max + 1 - page.index < BUFFER_STEPS;
   clickPlay(doc);
   await microtasks(after);
   pressEnter(doc);

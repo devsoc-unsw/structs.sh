@@ -1,6 +1,8 @@
 // Play, the buffer it starts and slider jumps, as stepWatch.ts's observe
-// follows them. Play never moves the index: it loads up to BUFFER_STEPS more
-// steps, which stay unseen (line null) until shown. While the spinner shows,
+// follows them. Once a step is shown Play keeps the index: it loads up to
+// BUFFER_STEPS more steps, which stay unseen (line null) until shown. On a
+// fresh session (index -1) the first step to arrive is shown at once (B11).
+// While the spinner shows,
 // the slider ignores jumps and only forward and back move the index. A buffer
 // that stops early with Play enabled found the program waiting for input.
 import {
@@ -8,7 +10,6 @@ import {
   BUFFER_STEPS,
   latestOf,
   moved,
-  shownIndexOf,
   withIndex,
   withLoaded,
   withStatus,
@@ -22,8 +23,7 @@ import {
 
 /** The index the page moved to, if it is one of `allowed`, else the state's own. */
 function settledIndex(state: Live, allowed: readonly number[], page: StepPage): number {
-  const shown = shownIndexOf(page);
-  return allowed.includes(shown) ? shown : state.index;
+  return allowed.includes(page.index) ? page.index : state.index;
 }
 
 /** Forward and back during a buffer. At the latest step known, forward worked only if a step had arrived by then. */
@@ -59,8 +59,9 @@ export function inBuffer(state: Buffering, action: WatchedAction, page: StepPage
   if (page.max > from + BUFFER_STEPS - 1) {
     return broken(requestId, `expected a buffer from ${from} steps to load at most ${BUFFER_STEPS}, shown ${page.max + 1} steps`);
   }
-  const next = movedInBuffer(state, action, page);
   const count = page.max + 1;
+  const initial = state.index === -1 && count > 0 ? withIndex(state, 0) : state;
+  const next = movedInBuffer(initial, action, page);
   const loaded: Buffering = count === next.steps.length ? next : { ...next, steps: withLoaded(next.steps, count) };
   if (page.buffering || isAboutToStart(loaded, page)) return loaded;
   if (!page.active) {
@@ -83,14 +84,15 @@ export function playFrom(state: Plain, page: StepPage, early: EarlyStop): Live |
   return inBuffer({ status: 'buffering', requestId, program, steps, index, from: steps.length }, 'other', page, early);
 }
 
-/** Ctrl+C during a buffer: the session ends with at least the steps known and at most the buffer's, the index unmoved. */
+/** Ctrl+C during a buffer: the session ends with at least the steps known and at most the buffer's, the index unmoved unless the first step arrived. */
 export function stoppedInBuffer(state: Buffering, page: StepPage): Live | Broken {
   const { requestId, from } = state;
   const latest = latestOf(state);
   if (page.max < latest || page.max > from + BUFFER_STEPS - 1) {
     return broken(requestId, `expected Ctrl+C in a buffer from ${from} steps to keep from ${latest + 1} to ${from + BUFFER_STEPS} steps, shown ${page.max + 1}`);
   }
-  return withStatus({ ...state, steps: withLoaded(state.steps, page.max + 1) }, 'stopped');
+  const index = state.index === -1 && page.max >= 0 ? 0 : state.index;
+  return withStatus({ ...state, steps: withLoaded(state.steps, page.max + 1), index }, 'stopped');
 }
 
 /**
@@ -122,8 +124,6 @@ export function fetchedThenPlay(state: Plain, page: StepPage, mayWait: boolean):
 
 /** A slider jump outside a buffer: the page must be at one of the indexes it allows. */
 export function jumped(state: Plain, jumpTo: readonly number[], page: StepPage): Plain | Broken {
-  const shown = shownIndexOf(page);
-  if (jumpTo.includes(shown)) return withIndex(state, shown);
-  const where = page.index <= 0 && page.line === null ? `${page.index} without a line` : `${page.index}`;
-  return broken(state.requestId, `expected the slider to land on step ${jumpTo.join(' or ')}, shown step ${where}`);
+  if (jumpTo.includes(page.index)) return withIndex(state, page.index);
+  return broken(state.requestId, `expected the slider to land on step ${jumpTo.join(' or ')}, shown step ${page.index}`);
 }
