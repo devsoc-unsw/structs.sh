@@ -129,14 +129,22 @@ describe('useSavedTries: tries another tab saved, seen from storage (B66)', () =
   });
 
   it('clears a failed-save warning only when the same tries reach storage', async () => {
-    const savedTries = { current: QUICKSORT_TRIES.slice(0, 2) };
+    // The first two tries have different inputs but the same score.
+    const [first, second, last] = DRIFT_TRIES;
+    const savedTries = { current: DRIFT_TRIES.slice(0, 2) };
+    const scoring: PlayState = {
+      ...SCORING,
+      input: last.input,
+      scores: scoresOf(savedTries.current),
+    };
+    const ended: PlayState = { stage: 'ended', scores: scoresOf(DRIFT_TRIES), share: 'idle' };
     const releaseHeld = vi.fn();
-    const held = async () => ({ score: 31, tries: QUICKSORT_TRIES, saved: false });
+    const held = async () => ({ score: last.score, tries: DRIFT_TRIES, saved: false });
     const dispatch = vi.fn();
     const { result, rerender } = renderHook(
       ({ play, storedTries }: { play: PlayState; storedTries: SavedTry[] }) =>
         useSavedTries({
-          crumb: QUICKSORT_12,
+          crumb: DRIFT_26,
           play,
           storedTries,
           savedTries,
@@ -148,15 +156,22 @@ describe('useSavedTries: tries another tab saved, seen from storage (B66)', () =
           onRecordTries: async () => false,
           onRestoreInput: vi.fn(),
         }),
-      { initialProps: { play: SCORING as PlayState, storedTries: savedTries.current } }
+      { initialProps: { play: scoring as PlayState, storedTries: savedTries.current } }
     );
     await act(async () => {});
-    rerender({ play: READY, storedTries: [...QUICKSORT_TRIES].reverse() });
-    expect(result.current.saveFailed, 'same count, different tries: warning stays').toBe(true);
-    rerender({ play: READY, storedTries: structuredClone(QUICKSORT_TRIES) });
-    expect(result.current.saveFailed, 'another tab saved the same final try: warning clears').toBe(
-      false
-    );
+    const expectWarning = (storedTries: SavedTry[], difference: string) => {
+      rerender({ play: ended, storedTries });
+      expect(result.current.saveFailed, `drift #26, ${difference}: save warning stays`).toBe(true);
+    };
+    expectWarning([second, second, last], 'only the first input differs');
+    expectWarning([first, first, last], 'only the second input differs');
+    expectWarning([first, second, first], 'only the last try differs');
+    expectWarning([last, second, first], 'same tries in reverse order');
+    rerender({ play: ended, storedTries: structuredClone(DRIFT_TRIES) });
+    expect(
+      result.current.saveFailed,
+      'another tab saved all three tries in order: warning clears'
+    ).toBe(false);
     expect(dispatch.mock.calls, 'identical save should not replay the try').toHaveLength(1);
   });
 
