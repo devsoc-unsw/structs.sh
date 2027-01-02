@@ -201,8 +201,13 @@ const outcome = (shown: string[], { prompt = PROMPT, items = ITEMS } = {}) => ({
   items,
 });
 
-describe('a command counts only as a whole word', () => {
+describe('B27: an unknown command says so', () => {
   test.each([
+    'foo',
+    'cat hello.c',
+    'CD work',
+    'LS',
+    'Pwd',
     'lsfoo',
     'touchy a.c',
     'touchy',
@@ -213,13 +218,33 @@ describe('a command counts only as a whole word', () => {
     'cdwork',
     'cdx work',
     'pwdx',
-    'pwd x',
-    'clear x',
-    'LS',
-  ])('"%s" does nothing and prints nothing', (line) => {
+    'echo hi',
+    'pwdd',
+    'clearx',
+  ])('"%s" prints "<first word>: command not found" and changes nothing', (line) => {
+    const { what, result } = enterLines(line);
+    const command = line.split(' ')[0];
+    expect(result, what).toEqual(outcome([`${PROMPT}${line}`, `${command}: command not found`]));
+  });
+
+  test.each(['', '   '])('the blank line %j prints only the prompt', (line) => {
     const { what, result } = enterLines(line);
     expect(result, what).toEqual(outcome([`${PROMPT}${line}`]));
   });
+
+  test.each([
+    { line: 'pwd x', command: 'pwd' },
+    { line: 'pwd  -L', command: 'pwd' },
+    { line: 'clear x', command: 'clear' },
+  ])(
+    '"$line" prints "too many arguments", and neither prints cwd nor clears',
+    ({ line, command }) => {
+      const { what, result } = enterLines('pwd', line);
+      expect(result, what).toEqual(
+        outcome([`${PROMPT}pwd`, '/root', `${PROMPT}${line}`, `${command}: too many arguments`])
+      );
+    }
+  );
 });
 
 describe('spaces around a command and its argument do not count', () => {
@@ -230,7 +255,8 @@ describe('spaces around a command and its argument do not count', () => {
     { line: 'ls  work', out: ['main.c'] },
     { line: ' mkdir sp', items: [...ITEMS, 'root/sp/'] },
     { line: 'mkdir  d', items: [...ITEMS, 'root/d/'] },
-    { line: '  mkdir   b c  ', items: [...ITEMS, 'root/b c/'] },
+    { line: '  mkdir   b   c  ', items: [...ITEMS, 'root/b/', 'root/c/'] },
+    { line: 'mkdir a b', items: [...ITEMS, 'root/a/', 'root/b/'] },
     { line: 'touch  c.c', items: [...ITEMS, 'root/c.c'] },
     { line: ' touch  c.c   d.c ', items: [...ITEMS, 'root/c.c', 'root/d.c'] },
     { line: 'rm  a.c', items: ITEMS.slice(1) },
@@ -284,14 +310,27 @@ describe('ls ignores leading options', () => {
 describe('each command and its message is on its own line', () => {
   test.each([
     { line: 'mkdir a/b', out: 'mkdir: cannot create directory a/b' },
-    { line: 'mkdir work', out: 'failed to create a new directory, directory exists' },
-    { line: 'mkdir a.c', out: 'failed to create a new directory, directory exists' },
+    { line: 'mkdir work', out: 'mkdir: work: File exists' },
+    { line: 'mkdir a.c', out: 'mkdir: a.c: File exists' },
     { line: 'touch a/b', out: "Unable to create file: '/' cannot exists in a file name." },
     { line: 'rm /', out: 'rm: /: is not a file' },
     { line: 'cd nope/', out: 'cd: nope/: No such file or directory' },
   ])('"$line", then pwd', ({ line, out }) => {
     const { what, result } = enterLines(line, 'pwd');
     expect(result, what).toEqual(outcome([`${PROMPT}${line}`, out, `${PROMPT}pwd`, '/root']));
+  });
+});
+
+describe('B27: mkdir reports each name on its own line and makes the rest', () => {
+  test.each([
+    { line: 'mkdir a a', out: ['mkdir: a: File exists'], made: ['root/a/'] },
+    { line: 'mkdir work notes', out: ['mkdir: work: File exists'], made: ['root/notes/'] },
+    { line: 'mkdir a/b notes', out: ['mkdir: cannot create directory a/b'], made: ['root/notes/'] },
+  ])('"$line"', ({ line, out, made }) => {
+    const { what, result } = enterLines(line);
+    expect(result, what).toEqual(
+      outcome([`${PROMPT}${line}`, ...out], { items: [...ITEMS, ...made] })
+    );
   });
 });
 

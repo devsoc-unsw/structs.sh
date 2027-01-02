@@ -52,15 +52,16 @@ function lsWord(arg: string, { output }: ShellResult): string {
 /** Words for the trace, so a run's coverage can be counted. */
 function commandWords(line: string, result: ShellResult, before: Loaded, cwd: Path): string[] {
   const { verb, arg } = parseLine(line);
-  const changed = result.tree !== before.tree;
   const spaced = /^\s+\S|\S\s{2,}\S/.test(line) ? ['spaced'] : [];
   switch (verb) {
     case '':
       return ['blank'];
     case 'ls':
       return [lsWord(arg, result), ...spaced];
-    case 'mkdir':
-      return [arg === '' ? 'noOperand' : changed ? 'mkdir' : 'mkdirRefused', ...spaced];
+    case 'mkdir': {
+      const made = itemsIn(result.tree, cwd) - itemsIn(before.tree, cwd);
+      return [arg === '' ? 'noOperand' : made === 0 ? 'mkdirRefused' : made === 1 ? 'mkdir' : 'mkdirTwo', ...spaced];
+    }
     case 'touch': {
       const made = itemsIn(result.tree, cwd) - itemsIn(before.tree, cwd);
       return [arg === '' ? 'noOperand' : made === 0 ? 'touchTaken' : made === 1 ? 'touch' : 'touchTwo', ...spaced];

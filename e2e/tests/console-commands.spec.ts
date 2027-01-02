@@ -52,12 +52,26 @@ test.describe('console commands', () => {
   test('a mkdir error is on a line of its own, and so is the next prompt', async ({ debuggerPage }) => {
     await openFiles(debuggerPage, FILES, ['root']);
     const refused = [`${ROOT}mkdir a/b`, 'mkdir: cannot create directory a/b'];
-    const taken = [`${ROOT}mkdir work`, 'failed to create a new directory, directory exists'];
+    const taken = [`${ROOT}mkdir work`, 'mkdir: work: File exists'];
     await debuggerPage.typeLine('mkdir a/b');
     await expect.poll(() => shownConsole(debuggerPage), consoleOf('typed mkdir a/b')).toEqual({ lines: refused, typing: `${ROOT}▮` });
     await debuggerPage.typeLine('mkdir work');
     await expect.poll(() => shownConsole(debuggerPage), consoleOf('typed mkdir a/b, then mkdir work (taken)')).toEqual({ lines: [...refused, ...taken], typing: `${ROOT}▮` });
     await debuggerPage.typeLine('pwd');
     await expect.poll(() => shownConsole(debuggerPage), consoleOf('typed mkdir a/b, mkdir work, then pwd')).toEqual({ lines: [...refused, ...taken, `${ROOT}pwd`, '/root'], typing: `${ROOT}▮` });
+  });
+
+  test('unknown commands report command not found and mkdir splits operands like touch', async ({ debuggerPage }) => {
+    await openFiles(debuggerPage, FILES, ['root']);
+    await debuggerPage.typeLine('cat a.c');
+    const unknown = [`${ROOT}cat a.c`, 'cat: command not found'];
+    await expect.poll(() => shownConsole(debuggerPage), consoleOf('typed unknown command cat a.c')).toEqual({ lines: unknown, typing: `${ROOT}▮` });
+
+    await debuggerPage.typeLine('mkdir alpha beta');
+    await expect.poll(() => paneRows(debuggerPage), paneAfter(', typed mkdir alpha beta')).toBe('root[open] a.c work[closed] alpha[closed] beta[closed]');
+    await expect.poll(() => shownConsole(debuggerPage), consoleOf('typed cat a.c, then mkdir alpha beta')).toEqual({
+      lines: [...unknown, `${ROOT}mkdir alpha beta`],
+      typing: `${ROOT}▮`,
+    });
   });
 });

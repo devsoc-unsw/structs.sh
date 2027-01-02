@@ -56,41 +56,32 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
     const { fileSystem } = useUserFsStateStore.getState();
     const { appendConsoleChunks } = useGlobalStore.getState();
 
-    // Error checking
-    if (newDirName.length === 0) {
+    const dirs = newDirName.split(/\s+/).filter(Boolean);
+    if (dirs.length === 0) {
       appendConsoleChunks('mkdir: missing operand\n');
       return;
     }
 
-    if (newDirName.includes('/')) {
-      appendConsoleChunks(`mkdir: cannot create directory ${newDirName}\n`);
-      return;
-    }
-
-    if (isReservedEntryName(newDirName)) {
-      appendConsoleChunks(`mkdir: cannot create directory ${newDirName}\n`);
-      return;
-    }
-
-    if (!fileSystem.doesDirExists(currWorkingDir)) {
-      appendConsoleChunks(`mkdir: ${newDirName}: No such file or directory\n`);
-      return;
-    }
-
-    const newFolder: IFileDirNode = {
-      name: newDirName,
-      path: `${currWorkingDir}/${newDirName}`,
-      type: 'dir',
-      children: {},
-      parentPath: currWorkingDir,
-    };
-
-    if (!fileSystem.addDir(newFolder)) {
-      appendConsoleChunks('failed to create a new directory, directory exists\n');
-      return;
-    }
-
-    fileSystem.saveChanges();
+    dirs.forEach((dir) => {
+      if (dir.includes('/') || isReservedEntryName(dir)) {
+        appendConsoleChunks(`mkdir: cannot create directory ${dir}\n`);
+        return;
+      }
+      if (!fileSystem.doesDirExists(currWorkingDir)) {
+        appendConsoleChunks(`mkdir: ${dir}: No such file or directory\n`);
+        return;
+      }
+      const newFolder: IFileDirNode = {
+        name: dir,
+        path: `${currWorkingDir}/${dir}`,
+        type: 'dir',
+        children: {},
+        parentPath: currWorkingDir,
+      };
+      if (!fileSystem.addDir(newFolder)) {
+        appendConsoleChunks(`mkdir: ${dir}: File exists\n`);
+      }
+    });
   },
   changeDir: (dirPath) => {
     const { currWorkingDir, updatePrefixPath } = get();
@@ -148,8 +139,9 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
     const { fileSystem } = useUserFsStateStore.getState();
     const { appendConsoleChunks } = useGlobalStore.getState();
 
-    // Error handling
-    if (newFileName.length === 0) {
+    // Handle creating multiple files at the same time
+    const files = newFileName.split(/\s+/).filter(Boolean);
+    if (files.length === 0) {
       appendConsoleChunks('touch: missing operand\n');
       return;
     }
@@ -158,8 +150,6 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
       appendConsoleChunks(`Unable to create file: '/' cannot exists in a file name.\n`);
       return;
     }
-    // Handle creating multiple files at the same time
-    const files = newFileName.split(/\s+/).filter(Boolean);
     if (!fileSystem.doesDirExists(currWorkingDir)) {
       files.forEach((file) => appendConsoleChunks(`touch: ${file}: No such file or directory\n`));
       return;

@@ -86,10 +86,12 @@ describe('submitted at the prompt', () => {
   it('the echo keeps the draft exactly, spaces included', () => {
     expectNext(atPrompt({ draft: '  pwd  ' }), submitted(), atPrompt({ shown: text([echo('root', '  pwd  '), '/root']) }), 'the echo is the input\'s value; the command is trimmed');
   });
-  it('a blank line, an unknown command or an empty ls print only the echo', () => {
+  it('a blank line or an empty ls print only the echo', () => {
     expectNext(atPrompt(), submitted(), atPrompt({ shown: text([echo('root', '')]) }), 'measured: an empty line is echoed as the prompt alone');
-    expectNext(atPrompt({ draft: 'foo' }), submitted(), atPrompt({ shown: text([echo('root', 'foo')]) }), 'measured (B27): nothing more');
     expectNext(atPrompt({ cwd: 'root/empty', draft: 'ls' }), submitted(), atPrompt({ cwd: 'root/empty', shown: text([echo('root/empty', 'ls')]) }), 'ls of an empty folder prints only a newline, an empty line, dropped');
+  });
+  it('an unknown command prints "command not found" on its own line after the echo (B27)', () => {
+    expectNext(atPrompt({ draft: 'foo' }), submitted(), atPrompt({ shown: text([echo('root', 'foo'), 'foo: command not found']) }), 'B27: the first word is named, as a terminal does');
   });
   it('the whole line runs wherever the caret is, which then starts over (B12)', () => {
     expectNext(atPrompt({ draft: 'pwd', caret: 1 }), submitted(), atPrompt({ shown: text([echo('root', 'pwd'), '/root']) }), 'Enter with p▮wd');
@@ -105,7 +107,7 @@ describe('submitted at the prompt', () => {
     ], 'cd changes cwd silently');
   });
   it('a message ends its line, so the next echo is on its own (B24)', () => {
-    const exists = 'failed to create a new directory, directory exists';
+    const exists = 'mkdir: work: File exists';
     play(atPrompt({ draft: 'mkdir work' }), [
       [submitted(), atPrompt({ shown: text([echo('root', 'mkdir work'), exists]) })],
       [typed('pwd'), atPrompt({ draft: 'pwd', shown: text([echo('root', 'mkdir work'), exists]) })],

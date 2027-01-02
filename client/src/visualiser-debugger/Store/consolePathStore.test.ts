@@ -108,6 +108,16 @@ describe('when the working folder was deleted', () => {
       run: () => shell().createNewDir('d'),
       out: 'mkdir: d: No such file or directory\n',
     },
+    {
+      command: 'mkdir a b (B27: one message per name)',
+      run: () => shell().createNewDir('a b'),
+      out: 'mkdir: a: No such file or directory\nmkdir: b: No such file or directory\n',
+    },
+    {
+      command: 'mkdir __proto__ d (B27: the reserved name is refused first)',
+      run: () => shell().createNewDir('__proto__ d'),
+      out: 'mkdir: cannot create directory __proto__\nmkdir: d: No such file or directory\n',
+    },
   ])('$command prints an error and stores nothing', ({ command, run, out }) => {
     startInDeletedWork();
     run();
@@ -405,11 +415,52 @@ describe('ls PATH', () => {
 test.each([
   { name: 'work', what: 'a folder' },
   { name: 'a.c', what: 'a file' },
-])('mkdir $name, taken by $what, prints a whole line and changes nothing', ({ name }) => {
+])('mkdir $name, taken by $what, says "File exists" and changes nothing', ({ name, what }) => {
   startIn('root');
   shell().createNewDir(name);
-  expect(printed(), `in root, mkdir ${name} (taken): printed`).toBe(
-    'failed to create a new directory, directory exists\n'
+  expect(printed(), `in root, mkdir ${name} (taken by ${what}): printed (B27)`).toBe(
+    `mkdir: ${name}: File exists\n`
   );
-  expect(stored(), `in root, mkdir ${name} (taken): stored items`).toBe(list(ALL));
+  expect(stored(), `in root, mkdir ${name} (taken by ${what}): stored items`).toBe(list(ALL));
+});
+
+describe('B27: mkdir splits its argument at whitespace, as touch does', () => {
+  const EXISTS = (name: string) => `mkdir: ${name}: File exists\n`;
+  const CANNOT = (name: string) => `mkdir: cannot create directory ${name}\n`;
+  test.each([
+    { arg: 'a b', out: '', made: ['root/a/', 'root/b/'] },
+    { arg: '  b   c  ', out: '', made: ['root/b/', 'root/c/'] },
+    { arg: 'a a', out: EXISTS('a'), made: ['root/a/'] },
+    { arg: 'work notes', out: EXISTS('work'), made: ['root/notes/'] },
+    { arg: 'a.c', out: EXISTS('a.c'), made: [] },
+    { arg: 'a/b notes', out: CANNOT('a/b'), made: ['root/notes/'] },
+    {
+      arg: '. .. __proto__ notes',
+      out: CANNOT('.') + CANNOT('..') + CANNOT('__proto__'),
+      made: ['root/notes/'],
+    },
+  ])('in root, mkdir "$arg"', ({ arg, out, made }) => {
+    startIn('root');
+    shell().createNewDir(arg);
+    const where = `in root (a.c, work/main.c, work/sub), mkdir ${JSON.stringify(arg)}`;
+    expect(printed(), `${where}: printed, one message per refused or taken name`).toBe(out);
+    expect(stored(), `${where}: stored items, one folder per new name`).toBe(
+      list([...ALL, ...made])
+    );
+  });
+
+  test.each(['', '   '])('mkdir %j says "missing operand" and creates nothing', (arg) => {
+    startIn('root');
+    shell().createNewDir(arg);
+    const where = `in root, mkdir ${JSON.stringify(arg)}`;
+    expect(printed(), `${where}: printed`).toBe('mkdir: missing operand\n');
+    expect(stored(), `${where}: stored items`).toBe(list(ALL));
+  });
+});
+
+test('B27: touch of only whitespace says "missing operand" and creates nothing', () => {
+  startIn('root');
+  shell().createNewFile('   ');
+  expect(printed(), 'in root, touch "   ": printed').toBe('touch: missing operand\n');
+  expect(stored(), 'in root, touch "   ": stored items').toBe(list(ALL));
 });

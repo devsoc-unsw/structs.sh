@@ -19,7 +19,8 @@ describe('isGated', () => {
   it('only mkdir and touch of a digits-only name', () => {
     for (const name of ['2', '12', '001']) assert.equal(isDigitsOnly(name), true, `skip numeric name ${show(name)} to preserve key order`);
     expectGated(['mkdir 2', 'mkdir  12', ' mkdir 001 ', 'touch 12', 'touch a.c 12', '  touch  2   a.c'], true, 'the item would be stored before the others, the model appends it');
-    expectGated(['mkdir 2 a', 'mkdir a2', 'mkdir 2/3', 'touch 2/3 4', 'touch 2.c'], false, 'nothing with a digits-only name is made');
+    expectGated(['mkdir 2 a', 'mkdir a 12', 'mkdir 2/3 4'], true, 'B27: mkdir splits at spaces, so a digits-only folder (2, 12 or 4) would be made; 2/3 alone is refused, but 4 beside it is not');
+    expectGated(['mkdir a2', 'mkdir 2/3', 'touch 2/3 4', 'touch 2.c'], false, 'nothing with a digits-only name is made');
     expectGated(['rm 2', 'cd 2', 'ls 2', 'mkdirx 2', 'touchy 2', 'pwd 2', '2'], false, 'nothing is made');
   });
   it('B21: . and .. are still typed, like __proto__, since only digits are gated', () => {
@@ -55,8 +56,18 @@ describe('shellCommands', () => {
         assert.ok(commands[verb].includes(`${verb} ${name}`), `${verb} should exercise ${name} in root`);
       }
     }
-    const mixed = commands.touchTwo.filter((line) => line.split(' ').slice(1).filter(isRefused).length === 1);
-    assert.ok(mixed.length > 0, `touch should pair a refused name with a valid one in root; got ${show(commands.touchTwo)}`);
+    for (const group of ['touchTwo', 'mkdirTwo']) {
+      const mixed = (commands[group] ?? []).filter((line) => line.split(' ').slice(1).filter(isRefused).length === 1);
+      assert.ok(mixed.length > 0, `${group} should pair a refused name with a valid one in root (B27: mkdir splits its names as touch does); got ${show(commands[group])}`);
+    }
+  });
+  it('types mkdir, mkdirTaken, mkdirSlash and spaced mkdir with one name each, since mkdir splits at spaces (B27)', () => {
+    for (const cwd of ['root', 'root/work', 'root/empty']) {
+      const commands = shellCommands(T, cwd, null);
+      const lines = ['mkdir', 'mkdirTaken', 'mkdirSlash', 'makeSpaced'].flatMap((kind) => commands[kind]).filter((line) => line.trim().startsWith('mkdir '));
+      const several = lines.filter((line) => line.trim().split(/\s+/).length !== 2);
+      assert.deepEqual(several, [], `in ${cwd}, mkdir lines of these kinds naming more than one folder (B27: each would make or refuse several)`);
+    }
   });
   for (const [name, group] of [['root', 'cdRoot'], ['..', 'cdUp']]) {
     it(`keeps cd ${name} in the navigation group even with a child named ${name}`, () => {
@@ -91,10 +102,11 @@ describe('shellCommands', () => {
           /** Makes the names not refused, with one refusal per refused name, in typed order. */
           const makes = () => changed === names.some((name) => !isRefused(name)) && r.output === refusal;
           const expectations = {
-            mkdir: makes,
-            mkdirTaken: () => !changed && r.output === 'failed to create a new directory, directory exists\n',
-            mkdirSlash: () => !changed && line.includes('/') && r.output.startsWith('mkdir: cannot create directory '),
-            makeSpaced: () => isOdd(line) && makes(),
+            mkdir: () => names.length === 1 && makes(),
+            mkdirTwo: () => names.length === 2 && makes(),
+            mkdirTaken: () => !changed && names.length === 1 && r.output === `mkdir: ${names[0]}: File exists\n`,
+            mkdirSlash: () => !changed && names.length === 1 && line.includes('/') && r.output === `mkdir: cannot create directory ${names[0]}\n`,
+            makeSpaced: () => isOdd(line) && names.length === 1 && makes(),
             noOperand: () => !changed && r.output === `${line.trim()}: missing operand\n`,
             touch: makes,
             touchTwo: () => names.length === 2 && makes(),
@@ -125,8 +137,8 @@ describe('shellCommands', () => {
             spaced: () => line !== line.trim() && (r.output !== '' || r.clears),
             pwd: () => r.output === `/${cwd}\n`,
             clear: () => r.clears,
-            unknown: () => !changed && r.output === '' && r.cwd === cwd,
-            almost: () => /^(ls|mkdir|touch|rm|cd|pwd)\w/.test(line) && !changed && r.output === '' && r.cwd === cwd,
+            unknown: () => !changed && r.output === `${verb}: command not found\n` && r.cwd === cwd,
+            almost: () => /^(ls|mkdir|touch|rm|cd|pwd)\w/.test(line) && !changed && r.output === `${verb}: command not found\n` && r.cwd === cwd,
             blank: () => !changed && r.output === '' && r.cwd === cwd,
           };
           assert.ok(expectations[kind](), `${where} should do what ${kind} says; got ${show(r)}`);

@@ -43,13 +43,14 @@ type Prompt = Extract<ShellWatch, { status: 'prompt' }>;
 const MAX_ROWS = 9;
 /** Items in the working folder before rm is likelier than making more. */
 const CROWDED = 8;
-const MAKING: readonly CommandKind[] = ['mkdir', 'touch', 'touchTwo', 'makeSpaced'];
+const MAKING: readonly CommandKind[] = ['mkdir', 'mkdirTwo', 'touch', 'touchTwo', 'makeSpaced'];
 const REMOVING: readonly CommandKind[] = ['rm', 'rmInFolder', 'rmOpenFile', 'rmSpaced', 'rmSlashes'];
 /** Typed after a command now and then, then erased with Backspace. */
 const STRAY = '#';
 
 const KIND_WEIGHTS: readonly [CommandKind, number][] = [
   ['mkdir', 6],
+  ['mkdirTwo', 2],
   ['mkdirTaken', 4],
   ['mkdirSlash', 2],
   ['makeSpaced', 3],

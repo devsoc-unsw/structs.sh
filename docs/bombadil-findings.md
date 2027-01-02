@@ -165,11 +165,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Root cause:** `consolePathStore.changeDir` checks the path with `findNodeByPath` and `doesDirExists`, which drop empty segments, but keeps `${currWorkingDir}/${dirPath}` as typed.
   - **Fix:** `cd`, `ls` and `rm` drop the empty parts of a path, and `cd /` goes to `root`. `shellCommands.ts` types such paths.
 
-- **B27. The console's messages and argument handling are inconsistent.** (Minor.)
+- **B27. The console's messages and argument handling are inconsistent.** (Fixed.)
   - **Found by:** `2c.2` probes on `/debugger`.
   - **Repro:** an unknown command (`foo`, `cat hello.c`) says nothing at all, not `command not found`; `touch a b` makes two files, `mkdir a b` one folder called `a b`. (#245 fixed `rm` of a missing file to print `No such file exists`.)
   - **Root cause:** `Console.tsx` ignores unknown commands; `createNewFile` splits its argument at spaces and `createNewDir` does not.
-  - **Temporary gate:** none. `shellRun.ts` expects it. When fixing B27, change `shellRun.ts` and its tests to the new messages.
+  - **Fix:** an unknown command prints `<command>: command not found`, and `pwd` or `clear` with an argument prints `<command>: too many arguments`. `mkdir` splits its argument at spaces as `touch` does, makes or refuses each name on its own, and answers `mkdir: <name>: File exists` for a name already taken. `shellRun.ts` expects these messages, and `shellCommands.ts` types `mkdir` with two names.
 
 - **B28. A command after a leading space does nothing.** (Fixed in #301.)
   - **Found by:** `2c.2` implementation, by a probe on the production build; with the gate removed, `consoleShown` fails in a live `debugger-shell` run (` pwd`: expected `/root`, shown nothing).

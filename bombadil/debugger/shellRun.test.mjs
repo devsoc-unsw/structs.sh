@@ -2,9 +2,10 @@
 // tree, the working folder (cwd) and the console (2c.2): verbs are whole words
 // and spaces around arguments are ignored (B23, B28), every message ends its line
 // (B24), rm, ls PATH and cd find exactly the path named (B22) and drop its empty
-// parts (B26), and in a working folder deleted in the pane nothing can be made
-// (B14). `output` is exactly what the page prints after the echo, newlines
-// included.
+// parts (B26), in a working folder deleted in the pane nothing can be made
+// (B14), and unknown commands, extra arguments and mkdir's names are reported
+// as a terminal would, mkdir splitting its argument as touch does (B27).
+// `output` is exactly what the page prints after the echo, newlines included.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { EMPTY_TEXT } from './filesWatch.ts';
@@ -23,6 +24,11 @@ const expectRun = (tree, cwd, line, expected, why) => {
 };
 /** The line changes nothing and prints nothing. */
 const expectNothing = (tree, cwd, line, why) => expectRun(tree, cwd, line, result(tree, cwd), why);
+/** The line's first word is no command: it says so and changes nothing (B27). */
+const expectNotFound = (tree, cwd, line, why) => {
+  const verb = line.trim().split(/\s+/)[0];
+  expectRun(tree, cwd, line, result(tree, cwd, { output: `${verb}: command not found\n` }), `B27: ${why}`);
+};
 const newFile = (name) => file(name, EMPTY_TEXT);
 const newFolder = (name) => folder(name);
 
@@ -31,7 +37,8 @@ const NOT_A_FILE = (path) => `rm: ${path}: is not a file\n`;
 const NO_SUCH_FILE = (path) => `rm: ${path}: No such file exists\n`;
 const NO_SUCH = (path) => `cd: ${path}: No such file or directory\n`;
 const NOT_A_DIR = (path) => `cd: ${path}: Not a directory\n`;
-const EXISTS = 'failed to create a new directory, directory exists\n';
+const EXISTS = (name) => `mkdir: ${name}: File exists\n`;
+const CANNOT_MKDIR = (name) => `mkdir: cannot create directory ${name}\n`;
 const NOT_LISTED = (path) => `ls: ${path}: No such file or directory\n`;
 const MISSING = (verb) => `${verb}: missing operand\n`;
 const SLASH_IN_FILE = 'Unable to create file: \'/\' cannot exists in a file name.\n';
@@ -106,8 +113,10 @@ describe('clear and pwd', () => {
     expectRun(T, 'root/work/sub', ' pwd ', result(T, 'root/work/sub', { output: '/root/work/sub\n' }), 'the line is trimmed first');
     expectRun(T, 'root/my dir', 'pwd', result(T, 'root/my dir', { output: '/root/my dir\n' }), 'spaces in cwd are printed as they are');
   });
-  it('pwd and clear with anything after them are unknown commands', () => {
-    for (const line of ['pwd x', 'clear x', 'pwd  -L']) expectNothing(T, 'root', line, 'measured: pwd and clear take no arguments; anything else is only echoed');
+  it('pwd and clear with anything after them print "VERB: too many arguments" and do nothing else (B27)', () => {
+    for (const [line, verb] of [['pwd x', 'pwd'], ['clear x', 'clear'], ['pwd  -L', 'pwd']]) {
+      expectRun(T, 'root', line, result(T, 'root', { output: `${verb}: too many arguments\n` }), 'B27: pwd and clear take no arguments; no cwd printed, nothing cleared');
+    }
   });
 });
 
@@ -157,7 +166,7 @@ describe('ls', () => {
     expectRun(T, 'root', 'ls work -l', result(T, 'root', { output: NOT_LISTED('work -l') }), 'only leading words are options');
   });
   it('lsfoo is an unknown command, not ls (B23)', () => {
-    expectNothing(T, 'root', 'lsfoo', 'B23: a verb counts only as a whole word');
+    expectNotFound(T, 'root', 'lsfoo', 'B23: a verb counts only as a whole word');
   });
 });
 
@@ -165,18 +174,26 @@ describe('mkdir', () => {
   it('creates an empty folder last in cwd and prints nothing', () => {
     expectRun(T, 'root', 'mkdir notes', result(withChild(T, 'root', newFolder('notes')), 'root'), 'measured: the new folder is stored last');
     expectRun(T, 'root/work/sub', 'mkdir d', result(withChild(T, 'root/work/sub', newFolder('d')), 'root/work/sub'), 'it goes into cwd');
-    expectRun(T, 'root', 'mkdir 日本 🙂', result(withChild(T, 'root', newFolder('日本 🙂')), 'root'), 'unicode names are kept');
     expectRun(T, 'root', 'mkdir Work', result(withChild(T, 'root', newFolder('Work')), 'root'), 'names are compared exactly: Work is not work');
   });
-  it('the name is all the rest, inner spaces kept, outer whitespace dropped', () => {
-    expectRun(T, 'root', 'mkdir b c', result(withChild(T, 'root', newFolder('b c')), 'root'), 'measured: mkdir b c makes one folder "b c"');
-    expectRun(T, 'root', 'mkdir   b   c   ', result(withChild(T, 'root', newFolder('b   c')), 'root'), 'whitespace inside the name is kept, around it dropped');
+  /** T with a new empty folder for each of `names`, last in `cwd`, in order. */
+  const withFolders = (cwd, ...names) => names.reduce((tree, name) => withChild(tree, cwd, newFolder(name)), T);
+  it('splits its argument at whitespace, as touch does: one folder per name, in order (B27)', () => {
+    expectRun(T, 'root', 'mkdir b c', result(withFolders('root', 'b', 'c'), 'root'), 'B27: mkdir b c makes two folders b and c, not one called "b c"');
+    expectRun(T, 'root', 'mkdir   b   c   ', result(withFolders('root', 'b', 'c'), 'root'), 'B27: runs of whitespace between and around the names make no empty names');
+    expectRun(T, 'root', 'mkdir 日本 🙂', result(withFolders('root', '日本', '🙂'), 'root'), 'B27: two unicode names, two folders');
     expectRun(T, 'root', 'mkdir  d', result(withChild(T, 'root', newFolder('d')), 'root'), 'B23: two spaces after mkdir still name "d", not " d"');
   });
-  it('a taken name (folder or file) prints a message and creates nothing (B24)', () => {
-    expectRun(T, 'root', 'mkdir work', result(T, 'root', { output: EXISTS }), 'a folder of that name exists');
-    expectRun(T, 'root', 'mkdir top.c', result(T, 'root', { output: EXISTS }), 'a file of that name exists');
-    expectRun(T, 'root/work', 'mkdir sub', result(T, 'root/work', { output: EXISTS }), 'taken in cwd');
+  it('a taken name (folder or file) prints "mkdir: NAME: File exists" and creates nothing (B24, B27)', () => {
+    expectRun(T, 'root', 'mkdir work', result(T, 'root', { output: EXISTS('work') }), 'B27: a folder of that name exists; the message names it');
+    expectRun(T, 'root', 'mkdir top.c', result(T, 'root', { output: EXISTS('top.c') }), 'B27: a file of that name exists, so "File exists", not "directory exists"');
+    expectRun(T, 'root/work', 'mkdir sub', result(T, 'root/work', { output: EXISTS('sub') }), 'B27: taken in cwd');
+  });
+  it('each name gets its own message, in typed order, and the rest are still made (B27)', () => {
+    expectRun(T, 'root', 'mkdir a a', result(withFolders('root', 'a'), 'root', { output: EXISTS('a') }), 'B27: the second a is taken by the first');
+    expectRun(T, 'root', 'mkdir work notes', result(withFolders('root', 'notes'), 'root', { output: EXISTS('work') }), 'B27: work is taken, notes is new');
+    expectRun(T, 'root', 'mkdir a/b notes', result(withFolders('root', 'notes'), 'root', { output: CANNOT_MKDIR('a/b') }), 'B27: a slash refuses only its own name');
+    expectRun(T, 'root', 'mkdir . .. __proto__ notes', result(withFolders('root', 'notes'), 'root', { output: ['.', '..', '__proto__'].map(CANNOT_MKDIR).join('') }), 'B27: one refusal per reserved name, then notes is made');
   });
   it('a name with "/" prints "mkdir: cannot create directory NAME" and creates nothing (B24)', () => {
     for (const name of ['a/b', '/x', 'x/', 'work/new']) {
@@ -187,7 +204,7 @@ describe('mkdir', () => {
     for (const line of ['mkdir', 'mkdir   ', '  mkdir']) expectRun(T, 'root', line, result(T, 'root', { output: MISSING('mkdir') }), 'no folder called mkdir (B23)');
   });
   it('mkdirx is an unknown command (B23)', () => {
-    expectNothing(T, 'root', 'mkdirx', 'B23: a verb counts only as a whole word');
+    expectNotFound(T, 'root', 'mkdirx', 'B23: a verb counts only as a whole word');
   });
 });
 
@@ -218,7 +235,7 @@ describe('touch', () => {
     for (const line of ['touch', 'touch   ', ' touch']) expectRun(T, 'root', line, result(T, 'root', { output: MISSING('touch') }), 'no file called touch');
   });
   it('touchy is an unknown command (B23)', () => {
-    for (const line of ['touchy', 'touchy a.c']) expectNothing(T, 'root', line, 'B23: a verb counts only as a whole word');
+    for (const line of ['touchy', 'touchy a.c']) expectNotFound(T, 'root', line, 'B23: a verb counts only as a whole word');
   });
 });
 
@@ -261,7 +278,7 @@ describe('rm', () => {
     for (const line of ['rm', 'rm   ', ' rm']) expectRun(T, 'root', line, result(T, 'root', { output: MISSING('rm') }), 'no file is named');
   });
   it('rmdir is an unknown command (B23)', () => {
-    for (const line of ['rmdir work', 'rmx top.c']) expectNothing(T, 'root', line, 'B23: a verb counts only as a whole word');
+    for (const line of ['rmdir work', 'rmx top.c']) expectNotFound(T, 'root', line, 'B23: a verb counts only as a whole word');
   });
 });
 
@@ -306,15 +323,18 @@ describe('cd', () => {
     expectNothing(T, 'root', 'cd', 'already in root');
   });
   it('cdwork and CD are unknown commands (B23)', () => {
-    for (const line of ['cdwork', 'cdx work', 'CD work']) expectNothing(T, 'root/work', line, 'B23: a verb counts only as a whole word; CD is not cd');
+    for (const line of ['cdwork', 'cdx work', 'CD work']) expectNotFound(T, 'root/work', line, 'B23: a verb counts only as a whole word; CD is not cd');
   });
 });
 
 describe('unknown commands and blank lines', () => {
-  it('are echoed and do nothing more', () => {
-    for (const line of ['foo', 'cat hello.c', 'CD work', 'LS', 'Pwd', '', '   ', 'echo hi', 'pwdd', 'clearx']) {
-      expectNothing(T, 'root', line, 'measured (B27): no "command not found"');
+  it('an unknown first word prints "WORD: command not found" and changes nothing (B27)', () => {
+    for (const line of ['foo', 'cat hello.c', 'CD work', 'LS', 'Pwd', 'echo hi', 'pwdd', 'clearx']) {
+      expectNotFound(T, 'root', line, 'the message names the first word only, as a terminal does');
     }
+  });
+  it('a blank line is echoed and does nothing more', () => {
+    for (const line of ['', '   ']) expectNothing(T, 'root', line, 'measured: no command was named, so there is nothing to report');
   });
 });
 
@@ -335,6 +355,11 @@ describe('a working folder deleted in the pane (B14 fixed)', () => {
     expectRun(DEAD, 'root/work', 'touch a/b', result(DEAD, 'root/work', { output: SLASH_IN_FILE }), 'slash check comes before dead-folder check');
     expectRun(DEAD, 'root/work', 'mkdir d', result(DEAD, 'root/work', { output: 'mkdir: d: No such file or directory\n' }), 'mkdir in a dead folder');
     expectRun(DEAD, 'root/work', 'mkdir a/b', result(DEAD, 'root/work', { output: 'mkdir: cannot create directory a/b\n' }), 'slash check comes before dead-folder check');
+  });
+  it('mkdir of several names prints one message per name, in typed order (B27)', () => {
+    const gone = (name) => `mkdir: ${name}: No such file or directory\n`;
+    expectRun(DEAD, 'root/work', 'mkdir a b', result(DEAD, 'root/work', { output: gone('a') + gone('b') }), 'B27: each name is split off and reported');
+    expectRun(DEAD, 'root/work', 'mkdir __proto__ d', result(DEAD, 'root/work', { output: CANNOT_MKDIR('__proto__') + gone('d') }), 'B27: a reserved name is refused before the dead folder is checked');
   });
   it('ls PATH still finds what is above the dead folder', () => {
     const names = 'lists empty hello.c top.c my file.c my dir\n';

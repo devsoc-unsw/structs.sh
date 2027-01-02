@@ -504,7 +504,10 @@ both before fuzzing deeper debugger workflows.
       show what a command did at once (B25).
     - `touch` and `mkdir` exercise object property names and reject `__proto__`.
       The generator (`shellCommands.ts`) never makes an item with a
-      digits-only name, because of key ordering. The model expects B27.
+      digits-only name, because of key ordering. Unknown commands report
+      `command not found`, `pwd` and `clear` with arguments report
+      `too many arguments`, and `mkdir` splits its operands at spaces like
+      `touch` (B27).
     - Run it as a seventh entry in the `bombadil-debugger` matrix.
   - **2c.3. `Configure` annotations. (Done in #202.)**
     - The client has only two roles, Linked List Node and Not Visualized:

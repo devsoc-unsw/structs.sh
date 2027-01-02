@@ -9,12 +9,14 @@ import { isAlive, parseLine } from './shellRun.ts';
 /** Whether a line would make an item with a digits-only name, whose place in the tree the model does not follow. */
 export function isGated(line: string): boolean {
   const { verb, arg } = parseLine(line);
-  if (verb === 'mkdir') return isDigitsOnly(arg);
+  // mkdir judges each name on its own; a `/` anywhere stops the whole touch.
+  if (verb === 'mkdir') return arg.split(/\s+/).some(isDigitsOnly);
   return verb === 'touch' && !arg.includes('/') && arg.split(/\s+/).some(isDigitsOnly);
 }
 
 export type CommandKind =
   | 'mkdir'
+  | 'mkdirTwo'
   | 'mkdirTaken'
   /** A `/` in the name: refused with a message. */
   | 'mkdirSlash'
@@ -119,10 +121,11 @@ export function shellCommands(tree: FolderNode, cwd: Path, openFile: Path | null
   ];
   const extraCdMissing = sampleFile ? [`${MISSING[1]}/${sampleFile}`, `../${sampleFile}`] : [];
   return {
-    mkdir: ok(fresh.map((name) => `mkdir ${name}`)),
-    mkdirTaken: ok(taken.map((name) => `mkdir ${name}`)),
-    mkdirSlash: ok(['a/b', '/x', ...folders.map((path) => `${path}/x`)].map((name) => `mkdir ${name}`)),
-    makeSpaced: ok([...fresh.flatMap((name) => spaced('mkdir', name)), ...single.flatMap((name) => spaced('touch', name))]),
+    mkdir: ok(single.map((name) => `mkdir ${name}`)),
+    mkdirTwo: ok([...fresh.filter((name) => /\s/.test(name)), ...single.slice(1).map((name, i) => `${single[i]} ${name}`)].map((names) => `mkdir ${names}`)),
+    mkdirTaken: ok(taken.filter((name) => !/\s/.test(name)).map((name) => `mkdir ${name}`)),
+    mkdirSlash: ok(['a/b', '/x', ...folders.filter((path) => !/\s/.test(path)).map((path) => `${path}/x`)].map((name) => `mkdir ${name}`)),
+    makeSpaced: ok([...single.flatMap((name) => spaced('mkdir', name)), ...single.flatMap((name) => spaced('touch', name))]),
     noOperand: ok(['mkdir', 'touch', 'rm', 'mkdir ', 'touch  ', ' rm']),
     touch: ok(single.map((name) => `touch ${name}`)),
     touchTwo: ok([...fresh.filter((name) => /\s/.test(name)), ...single.slice(1).map((name, i) => `${single[i]} ${name}`)].map((names) => `touch ${names}`)),
