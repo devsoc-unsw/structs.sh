@@ -1,6 +1,7 @@
 // The debugger's file manager as a pure reducer: the tree, which folders are
 // expanded, what is selected (the open file and the folder Create puts
 // things in) and the dialog open, from the clicks and keys the spec sends.
+import { isForbiddenName } from './filesNames.ts';
 import { childPath, isAtOrBelow, nodeAt, parentOf, withFolder, withoutNode } from './filesTree.ts';
 
 export { nodeAt, parentOf };
@@ -74,7 +75,7 @@ export function createOutcome(state: FilesWatch): CreateOutcome | null {
   if (state.status !== 'loaded' || state.dialog.status !== 'create') return null;
   const { name } = state.dialog;
   if (name.trim() === '') return 'blank';
-  if (name === '__proto__' || name.includes('/')) return 'invalid';
+  if (isForbiddenName(name) || name.includes('/')) return 'invalid';
   const folder = nodeAt(state.tree, createFolder(state.selection));
   if (folder?.kind !== 'folder') return 'nowhere';
   return folder.children.some((c) => c.name === name) ? 'exists' : 'creates';

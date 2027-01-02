@@ -1,5 +1,6 @@
 // What a line entered at the console's prompt should do (2c.2), as a pure
 // function of the tree and the working folder.
+import { isForbiddenName } from './filesNames.ts';
 import { childPath, nodeAt, parentOf, withFolder, withoutNode } from './filesTree.ts';
 import { EMPTY_TEXT, type FolderNode, type Path, type TreeNode } from './filesWatch.ts';
 
@@ -68,7 +69,7 @@ function ls(tree: FolderNode, cwd: Path, rest: string): ShellResult {
 
 function mkdir(tree: FolderNode, cwd: Path, name: string): ShellResult {
   if (name === '') return unchanged(tree, cwd, 'mkdir: missing operand\n');
-  if (name.includes('/') || name === '__proto__') return unchanged(tree, cwd, `mkdir: cannot create directory ${name}\n`);
+  if (name.includes('/') || isForbiddenName(name)) return unchanged(tree, cwd, `mkdir: cannot create directory ${name}\n`);
   const folder = nodeAt(tree, cwd);
   if (folder?.kind !== 'folder') return unchanged(tree, cwd, `mkdir: ${name}: No such file or directory\n`);
   if (folder.children.some((c) => c.name === name)) return unchanged(tree, cwd, 'failed to create a new directory, directory exists\n');
@@ -83,8 +84,8 @@ function touch(tree: FolderNode, cwd: Path, arg: string): ShellResult {
   if (folder?.kind !== 'folder') {
     return unchanged(tree, cwd, rawNames.map((name) => `touch: ${name}: No such file or directory\n`).join(''));
   }
-  const output = "Unable to create file: '__proto__' is not allowed.\n".repeat(rawNames.filter((name) => name === '__proto__').length);
-  const names = [...new Set(rawNames)].filter((name) => name !== '__proto__' && !folder.children.some((c) => c.name === name));
+  const output = rawNames.filter(isForbiddenName).map((name) => `Unable to create file: '${name}' is not allowed.\n`).join('');
+  const names = [...new Set(rawNames)].filter((name) => !isForbiddenName(name) && !folder.children.some((c) => c.name === name));
   return unchanged(appended(tree, cwd, names.map((name) => ({ kind: 'file', name, text: EMPTY_TEXT }))), cwd, output);
 }
 

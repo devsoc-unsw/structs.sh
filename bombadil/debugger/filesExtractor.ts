@@ -115,15 +115,11 @@ function wordOf(before: Loaded, after: Loaded, event: FilesEvent): string | null
 
 const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 
-/** Names clang reads as a folder, so such a file never compiles (B21). */
-export const FOLDER_NAMES: readonly string[] = ['.', '..'];
-
 /** The open file's name when it holds a valid program and can compile, else null. */
 export function openValidFile(watch: FilesWatch): string | null {
   const text = openText(watch);
   if (watch.status !== 'loaded' || watch.selection.status !== 'file' || text === null) return null;
-  const name = baseName(watch.selection.file);
-  return VALID_TEXTS.includes(text) && !FOLDER_NAMES.includes(name) ? name : null;
+  return VALID_TEXTS.includes(text) ? baseName(watch.selection.file) : null;
 }
 
 /** The compile after this state: a Compile click on a valid program, or its gcc line. */

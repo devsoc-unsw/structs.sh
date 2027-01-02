@@ -131,11 +131,11 @@ and remove any temporary action-generator workaround recorded below.
   - **Found by:** `2c.1` probes on `/debugger`.
   - **Fix:** #246 added a warning alert in `FileManager` while the last `localStorage` save failed, and deferred `CodeEditor` saves in a microtask so oversized pastes keep the previous saved copy. `filesStorage.ts` no longer allows an emptied intermediate save, and `saveWarningShown` in `filesProperties.ts` checks the alert appears on failed saves and clears once a save succeeds.
 
-- **B21. A file named `.` or `..` can be created but never compiles.** (Minor.)
+- **B21. A file named `.` or `..` can be created but never compiles.** (Fixed.)
   - **Found by:** the `2c.1` review, in a live run that only creates `..`, writes a valid program into it and clicks Compile.
   - **Repro:** create a file called `..`, open it, type a valid program and click Compile. The console shows `error reading '..': Is a directory` and no session starts.
-  - **Root cause:** `FileManager.tsx` accepts any name that is not blank, and the name is passed to clang as it is.
-  - **Temporary gate:** `openValidFile` in `bombadil/debugger/filesExtractor.ts` expects no session from such a file (`FOLDER_NAMES`); the tree and storage checks still cover it. When fixing B21, refuse the names in the create dialog, add them to `isForbiddenName` in `filesNames.ts` and remove that gate.
+  - **Root cause:** The file pane and console accepted `.` and `..` as ordinary names. Clang reads them as directories.
+  - **Fix:** The Create dialog, `touch` and `mkdir` reject both names. The dialog stays open for corrections, and `touch` still creates valid files in the same command. Bombadil tries both names and checks the refusal. The compile checks no longer exempt them.
 
 - **B22. [Fixed in #245] `rm` deletes a file that was not named.** (Work is lost, as serious as B14.)
   - **Found by:** `2c.2` probes on `/debugger`; with the gate removed, `treeStored` and `consoleShown` fail at once in a live `debugger-shell` run (`rm nope/main` removed `root/main` and printed nothing; `rm ../counter.c` removed `counter.c` from the working folder).

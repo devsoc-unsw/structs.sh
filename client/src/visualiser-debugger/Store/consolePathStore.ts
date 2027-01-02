@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { useUserFsStateStore } from './userFsStateStore';
 import { useGlobalStore } from './globalStateStore';
 import { IFileFileNode, IFileDirNode } from '../Component/FileTree/FS/IFileSystem';
+import { isReservedEntryName } from '../Component/FileTree/FS/entryNames';
 
 interface ConsolePathState {
   prefix: string;
@@ -66,7 +67,7 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
       return;
     }
 
-    if (newDirName === '__proto__') {
+    if (isReservedEntryName(newDirName)) {
       appendConsoleChunks(`mkdir: cannot create directory ${newDirName}\n`);
       return;
     }
@@ -164,8 +165,8 @@ const useConsolePathStore = create<ConsolePathState>((set, get) => ({
       return;
     }
     files.forEach((file) => {
-      if (file === '__proto__') {
-        appendConsoleChunks(`Unable to create file: '__proto__' is not allowed.\n`);
+      if (isReservedEntryName(file)) {
+        appendConsoleChunks(`Unable to create file: '${file}' is not allowed.\n`);
         return;
       }
       const newFile: IFileFileNode = {

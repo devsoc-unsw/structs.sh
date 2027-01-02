@@ -217,6 +217,29 @@ describe('mkdir and touch in an existing folder', () => {
   });
 });
 
+describe('B21: . and .. are never the name of a new file or folder', () => {
+  test.each(['.', '..'])('mkdir %s prints its message and creates nothing', (name) => {
+    startIn('root');
+    shell().createNewDir(name);
+    expect(printed(), `in root, mkdir ${name}: printed`).toBe(
+      `mkdir: cannot create directory ${name}\n`
+    );
+    expect(stored(), `in root, mkdir ${name}: stored items`).toBe(list(ALL));
+  });
+
+  test('touch refuses each . and .. and creates the names beside them', () => {
+    startIn('root');
+    shell().createNewFile('a.b . .hidden .. ... .');
+    const refused = (name: string) => `Unable to create file: '${name}' is not allowed.\n`;
+    expect(printed(), 'in root, touch a.b . .hidden .. ... .: printed').toBe(
+      refused('.') + refused('..') + refused('.')
+    );
+    expect(stored(), 'in root, touch a.b . .hidden .. ... .: stored items').toBe(
+      list([...ALL, 'root/a.b', 'root/.hidden', 'root/...'])
+    );
+  });
+});
+
 describe('cd', () => {
   test.each([
     { path: 'nope', out: 'cd: nope: No such file or directory\n', prompt: 'structs.sh/root % ' },

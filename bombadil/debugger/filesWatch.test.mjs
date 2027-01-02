@@ -221,7 +221,7 @@ describe('transition on confirmed in a create dialog', () => {
   });
   it('keeps the Create dialog open after a rejected name', () => {
     for (const what of ['file', 'folder']) {
-      for (const name of ['__proto__', 'a/b']) {
+      for (const name of ['__proto__', 'a/b', '.', '..']) {
         expectSame(createIn(ROOT_SELECTED, what, name), CONFIRMED, `invalid ${what} name ${show(name)} stays available for correction`);
       }
     }

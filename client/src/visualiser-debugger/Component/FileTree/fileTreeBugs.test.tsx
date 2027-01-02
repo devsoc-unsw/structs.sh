@@ -309,18 +309,29 @@ describe('B17: prototype names, __proto__, and root inside root', () => {
     expect(stored(), 'after __proto__ attempts: stored items').toBe('root/a.c');
   });
 
-  test.each(['File', 'Folder'] as const)(
-    'file pane rejects Create %s "__proto__" with an alert and keeps the dialog open',
-    (kind) => {
+  test.each(
+    (['File', 'Folder'] as const).flatMap((kind) =>
+      ['__proto__', '.', '..'].map((name) => ({ kind, name }))
+    )
+  )(
+    'file pane rejects Create $kind "$name" with an alert and keeps the dialog editable',
+    ({ kind, name }) => {
       showPaneAndEditor({ 'a.c': 'A' });
       clickRows('root');
-      create(kind, '__proto__');
-      const where = `root selected, Create ${kind} "__proto__"`;
-      expect(alerts.length, `${where}: alert count (alerts: ${JSON.stringify(alerts)})`).toBe(1);
-      expect(nameField().value, `${where}: Create dialog stays open with "__proto__"`).toBe(
-        '__proto__'
-      );
+      create(kind, name);
+      const where = `root selected, Create ${kind} "${name}"`;
+      expect(alerts, `${where}: alerts`).toEqual([`The name "${name}" is not allowed.`]);
+      expect(nameField().value, `${where}: Create dialog stays open with "${name}"`).toBe(name);
       expect(stored(), `${where}: stored items`).toBe('root/a.c');
+
+      act(() => {
+        fireEvent.change(nameField(), { target: { value: `${name}c` } });
+      });
+      click(button('Create'));
+      const made = `root/${name}c${kind === 'Folder' ? '/' : ''}`;
+      expect(stored(), `${where}, then corrected to "${name}c": stored items`).toBe(
+        `root/a.c, ${made}`
+      );
     }
   );
 

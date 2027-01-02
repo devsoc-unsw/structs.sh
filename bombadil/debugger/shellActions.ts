@@ -28,9 +28,8 @@ import {
   rowClicks,
   setupActions,
 } from './filesActions.ts';
-import { filesCell, FOLDER_NAMES } from './filesExtractor.ts';
+import { filesCell, openValidFile } from './filesExtractor.ts';
 import { literal } from './filesNames.ts';
-import { VALID_TEXTS } from './filesPrograms.ts';
 import { isAtOrBelow } from './filesTree.ts';
 import { createFolder, EMPTY_TEXT, folderSelected, nodeAt, openText, visibleRows, type FilesWatch, type Path } from './filesWatch.ts';
 import { isGated, shellCommands, type CommandKind } from './shellCommands.ts';
@@ -160,9 +159,7 @@ function paneActions(watch: Loaded, shell: Prompt): [number, ActionGenerator<Act
   const open = openFile(watch);
   const text = openText(watch);
   const folderMode = folderSelected(selection);
-  const name = open?.slice(open.lastIndexOf('/') + 1) ?? '';
-  // B21: a file named `.` or `..` never compiles.
-  const compiles = text !== null && VALID_TEXTS.includes(text) && !FOLDER_NAMES.includes(name) && !isCompilerLoading();
+  const compiles = openValidFile(watch) !== null && !isCompilerLoading();
   return [
     [tooMany ? 1 : 4, rowClicks((r) => r.kind === 'folder' && !expanded.includes(r.path))],
     [tooMany ? 8 : 1, rowClicks((r) => r.kind === 'folder' && expanded.includes(r.path) && r.path !== 'root')],

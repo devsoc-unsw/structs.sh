@@ -2,15 +2,15 @@
 // model, and the few it never enters (isGated). shellRun.ts says what each
 // should do. Pure.
 import { nodeAt, parentOf } from './filesTree.ts';
-import { isForbiddenName, NAME_PIECES } from './filesNames.ts';
+import { isDigitsOnly, NAME_PIECES } from './filesNames.ts';
 import { EMPTY_TEXT, type FolderNode, type Path, type TreeNode } from './filesWatch.ts';
 import { isAlive, parseLine } from './shellRun.ts';
 
-/** Whether a line would make an item with a digits-only name, whose place in the tree the model does not follow (isForbiddenName). */
+/** Whether a line would make an item with a digits-only name, whose place in the tree the model does not follow. */
 export function isGated(line: string): boolean {
   const { verb, arg } = parseLine(line);
-  if (verb === 'mkdir') return isForbiddenName(arg);
-  return verb === 'touch' && !arg.includes('/') && arg.split(/\s+/).some(isForbiddenName);
+  if (verb === 'mkdir') return isDigitsOnly(arg);
+  return verb === 'touch' && !arg.includes('/') && arg.split(/\s+/).some(isDigitsOnly);
 }
 
 export type CommandKind =

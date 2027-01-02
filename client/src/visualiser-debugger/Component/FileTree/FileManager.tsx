@@ -18,6 +18,7 @@ import { useTreeVersionStore } from '@/visualiser-debugger/Store/treeVersionStor
 import Folder from './Folder';
 import './css/WorkspaceSelector.css';
 import { IFileDirNode, IFileFileNode, IFileType } from './FS/IFileSystem';
+import { isReservedEntryName } from './FS/entryNames';
 import {
   CLOSED_DIALOG,
   deleteDialogCopy,
@@ -60,8 +61,8 @@ const WorkspaceSelector = ({ onOpenFile }: { onOpenFile?: () => void }) => {
       alert('Names cannot contain "/".');
       return;
     }
-    if (name === '__proto__') {
-      alert('The name "__proto__" is not allowed.');
+    if (isReservedEntryName(name)) {
+      alert(`The name "${name}" is not allowed.`);
       return;
     }
     const parentDir = fileSystem.getDirFromPath(currFocusDirPath);

@@ -1,9 +1,10 @@
 import { IFileDirNode, IFileFileNode, IFileSystem, INITIAL_LOCAL_STORAGE_FS } from './IFileSystem';
+import { isReservedEntryName } from './entryNames';
 import { useSaveStatusStore } from '../../../Store/saveStatusStore';
 import { useTreeVersionStore } from '../../../Store/treeVersionStore';
 
 const isValidEntryName = (name: string): boolean =>
-  name.length > 0 && !name.includes('/') && name !== '__proto__';
+  name.length > 0 && !name.includes('/') && !isReservedEntryName(name);
 
 /**
  * Makes every item in the tree reachable by its path. Older versions stored wrong `path` and `parentPath` fields,

@@ -111,7 +111,7 @@ describe('getFileFromPath / getDirFromPath find the item at exactly the path, or
   });
 });
 
-describe('addFile, addDir and deleteFile act only on a parent that exists', () => {
+describe('addFile, addDir and deleteFile', () => {
   const tree = { 'a.c': 'A', work: { 'main.c': 'M' } };
   const before = ['root/a.c', 'root/work/', 'root/work/main.c'];
   const file = (name: string, parentPath: string): IFileFileNode => ({
@@ -127,6 +127,30 @@ describe('addFile, addDir and deleteFile act only on a parent that exists', () =
     type: 'dir',
     children: {},
     parentPath,
+  });
+
+  describe.each(['addFile', 'addDir'])('%s with dot names', (method) => {
+    test.each([
+      { name: '.', allowed: false },
+      { name: '..', allowed: false },
+      { name: '.hidden', allowed: true },
+      { name: '..c', allowed: true },
+      { name: '...', allowed: true },
+    ])('allows "$name": $allowed', ({ name, allowed }) => {
+      seedStorage(tree);
+      const fs = new LocalStorageFS();
+      const expected = storedTree();
+      if (allowed) {
+        expected.children[name] = method === 'addFile' ? file(name, 'root') : dir(name, 'root');
+      }
+
+      const result =
+        method === 'addFile' ? fs.addFile(file(name, 'root')) : fs.addDir(dir(name, 'root'));
+      const call = `${method}("${name}") in root`;
+      expect(result, `${call}: return value`).toBe(allowed);
+      expect(fs.getRootDirectory(), `${call}: in-memory tree`).toEqual(expected);
+      expect(storedTree(), `${call}: saved tree`).toEqual(expected);
+    });
   });
 
   test.each([

@@ -29,6 +29,7 @@ export const NAME_PIECES: readonly string[] = [
   'héllo.c',
   '日本.c',
   '🙂.c',
+  '.',
   '.hidden',
   'a.b.c',
   '..',
@@ -43,10 +44,11 @@ export const NAME_PIECES: readonly string[] = [
 /** Longest name typed. */
 export const MAX_NAME_LENGTH = 24;
 
-/** JS orders integer keys before the rest, while the model appends new entries. */
-export function isForbiddenName(name: string): boolean {
-  return /^\d+$/.test(name);
-}
+/** Only skip numeric inputs. JS orders integer keys first, while the model appends entries. */
+export const isDigitsOnly = (name: string): boolean => /^\d+$/.test(name);
+
+/** The pane and shell must refuse these names when creating entries. */
+export const isForbiddenName = (name: string): boolean => name === '.' || name === '..' || name === '__proto__';
 
 /** Regexp source matching exactly this text, for TypeText. */
 export const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

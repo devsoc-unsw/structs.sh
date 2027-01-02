@@ -134,6 +134,8 @@ describe('createOutcome', () => {
       [outcome(ROOT_SELECTED, '__proto__'), 'invalid', 'reserved file name'],
       [outcome(ROOT_SELECTED, 'a/b', TREE, 'folder'), 'invalid', 'a slash in a folder name'],
       [outcome(ROOT_SELECTED, '__proto__.c'), 'creates', 'only the exact reserved name fails'],
+      ...['.', '..'].flatMap((name) => ['file', 'folder'].map((what) => [outcome(ROOT_SELECTED, name, TREE, what), 'invalid', `B21: a ${what} named ${name} is refused`])),
+      ...['...', '.hidden', '..c', '.c'].map((name) => [outcome(ROOT_SELECTED, name), 'creates', 'B21: only exactly . and .. are refused']),
       [outcome(inFolder('root/gone'), 'x'), 'nowhere', 'selected folder does not exist in tree'],
     ]) expectResult('createOutcome', createOutcome, [state], expected, why);
   });

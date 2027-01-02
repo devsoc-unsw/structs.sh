@@ -15,7 +15,7 @@ import { debuggerCell } from './debuggerExtractor.ts';
 import { doubleConfirm as doubleConfirmAction, fillStorage, freeStorage, seedFiles, typeWithoutFile, writeProgram } from './filesCustom.ts';
 import { filesCell, openValidFile, type FilesModel } from './filesExtractor.ts';
 import { dialogButton, dialogOf, FILES_SELECTORS, isNameReady, nameFieldEnd, readRows, rowLabels } from './filesPage.ts';
-import { isForbiddenName, literal, MAX_NAME_LENGTH, NAME_PIECES } from './filesNames.ts';
+import { isDigitsOnly, literal, MAX_NAME_LENGTH, NAME_PIECES } from './filesNames.ts';
 import { PROGRAM_NAMES, VALID_TEXTS } from './filesPrograms.ts';
 import { createFolder, createOutcome, folderSelected, nodeAt, openText, parentOf, visibleRows, type Dialog, type FilesWatch, type Path, type Row } from './filesWatch.ts';
 
@@ -116,12 +116,12 @@ export function createDialogActions(watch: Loaded, dialog: Extract<Dialog, { sta
   const folder = createFolder(watch.selection);
   const { name } = dialog;
   const ready = filesTargets.current.nameReady;
-  const pieces = NAME_PIECES.filter((piece) => (name + piece).length <= MAX_NAME_LENGTH && !isForbiddenName(name + piece));
-  const canConfirm = createOutcome(watch) !== 'blank' && !isForbiddenName(name);
+  const pieces = NAME_PIECES.filter((piece) => (name + piece).length <= MAX_NAME_LENGTH && !isDigitsOnly(name + piece));
+  const canConfirm = createOutcome(watch) !== 'blank' && !isDigitsOnly(name);
   const typing = (names: readonly string[]) => actions((): ActionTemplate[] => names.map((piece) => ({ TypeText: { text: { Regexp: literal(piece) } } })));
   // Names already in the folder, so duplicates are refused now and then.
   const target = nodeAt(watch.tree, folder);
-  const taken = target?.kind === 'folder' ? target.children.map((c) => c.name).filter((n) => !isForbiddenName(n)) : [];
+  const taken = target?.kind === 'folder' ? target.children.map((c) => c.name).filter((n) => !isDigitsOnly(n)) : [];
   // Creating a folder over one with items must not empty it.
   const filled = target?.kind === 'folder' ? target.children.filter((c) => c.kind === 'folder' && c.children.length > 0).map((c) => c.name) : [];
   // Names of files in other folders, so two files share one.

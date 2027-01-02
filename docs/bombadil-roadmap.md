@@ -453,8 +453,8 @@ both before fuzzing deeper debugger workflows.
       Deleting an unrelated folder keeps the compile check active. The compile and
       engine defaults still apply.
     - Phone checks tap the Files toolbar during startup and target timeline button centres after the B64 and B65 fixes.
-      It skips digits-only names because of key ordering. `fileCompiles` expects
-      nothing of a file named `.` or `..` (B21).
+      It skips digits-only names because of key ordering. It tries `.` and `..`
+      in the Create dialog and checks that the name can be corrected (B21).
     - Run it as a sixth entry in the `bombadil-debugger` matrix.
   - **2c.2. Console shell commands. (Done in #200.)**
     - A new spec (`bombadil/specs/debugger-shell.ts`) skips the tour, writes

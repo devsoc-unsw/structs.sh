@@ -40,7 +40,7 @@ describe('names shared with Object.prototype and root', () => {
   const protoDir = 'mkdir: cannot create directory __proto__\n';
   const protoFile = "Unable to create file: '__proto__' is not allowed.\n";
   it('accepts ordinary names at root for folders and files', () => {
-    for (const name of ['root', 'constructor', 'toString', 'hasOwnProperty', '__proto__.c']) {
+    for (const name of ['root', 'constructor', 'toString', 'hasOwnProperty', '__proto__.c', '...', '.hidden', '..c']) {
       expectRun(T, 'root', `mkdir ${name}`, result(withChild(T, 'root', folder(name)), 'root'), 'the folder is a new child of root');
       expectRun(T, 'root', `touch ${name}`, result(withChild(T, 'root', newFile(name)), 'root'), 'the file is a new child of root');
     }
@@ -56,6 +56,17 @@ describe('names shared with Object.prototype and root', () => {
     expectRun(T, 'root', 'touch a.c __proto__ b.c __proto__', result(tree, 'root', { output: protoFile.repeat(2) }), 'one error per rejected name');
     expectRun(T, 'root', 'touch __proto__ a/b', result(T, 'root', { output: SLASH_IN_FILE }), 'slash invalidates the entire command first');
     expectRun(T, 'root/gone', 'touch __proto__', result(T, 'root/gone', { output: 'touch: __proto__: No such file or directory\n' }), 'missing cwd takes precedence for touch');
+  });
+  it('B21: mkdir rejects exactly . and .. as it does __proto__', () => {
+    for (const name of ['.', '..']) {
+      for (const cwd of ['root', 'root/gone']) expectRun(T, cwd, `mkdir ${name}`, result(T, cwd, { output: `mkdir: cannot create directory ${name}\n` }), 'clang would read the folder');
+    }
+  });
+  it('B21: touch rejects each . and .. and still creates adjacent valid files', () => {
+    const refused = (name) => `Unable to create file: '${name}' is not allowed.\n`;
+    const tree = ['a.c', '.hidden', '...'].reduce((t, name) => withChild(t, 'root', newFile(name)), T);
+    expectRun(T, 'root', 'touch a.c . .hidden .. ... .', result(tree, 'root', { output: refused('.') + refused('..') + refused('.') }), 'one error per refused name, in typed order');
+    expectRun(T, 'root', 'touch ..', result(T, 'root', { output: refused('..') }), 'a single refused name keeps the tree');
   });
 });
 
