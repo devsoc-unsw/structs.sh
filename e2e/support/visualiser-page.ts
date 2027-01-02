@@ -58,7 +58,8 @@ export class VisualiserPage {
       this.page.locator('#visualiser-canvas'),
       `${path}: the visualiser drawing (#visualiser-canvas) should be on the page; an unknown topic redirects to /`,
     ).toBeAttached();
-    await expect.poll(() => this.operations(), { message: `${path}: the Operations radio group should offer operations` }).not.toEqual([]);
+    // A bulk label read followed by a checked-radio lookup crashes Playwright Firefox on Windows.
+    await expect(this.operationRadios.first(), `${path}: the Operations radio group should offer operations`).toBeAttached();
     await this.waitForDrawingToSettle();
   }
 
@@ -134,12 +135,13 @@ export class VisualiserPage {
 
   // -------------------------------------------------------------- operations
 
+  private get operationRadios() {
+    return this.page.getByRole('radiogroup', { name: 'Operations' }).getByRole('radio');
+  }
+
   /** The engine commands offered for the current topic. */
   async operations(): Promise<string[]> {
-    const labels = await this.page
-      .getByRole('radiogroup', { name: 'Operations' })
-      .getByRole('radio')
-      .allTextContents();
+    const labels = await this.operationRadios.allTextContents();
     return labels.map((label) => this.command(label.trim()));
   }
 

@@ -18,7 +18,10 @@ const isShown = (element: Element, root: Element) => {
  * than removed so playback can rewind, and `getBBox()` would still count them.
  */
 export const visibleBounds = (svg: SVGSVGElement) => {
-  const toSvg = svg.getCTM()?.inverse();
+  // Firefox includes the camera's CSS transform in a shape's getCTM() but
+  // omits it on the root SVG. Screen coordinates include it on both, so
+  // converting back to drawing units cancels the current pan and zoom.
+  const toSvg = svg.getScreenCTM()?.inverse();
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -26,7 +29,7 @@ export const visibleBounds = (svg: SVGSVGElement) => {
   svg.querySelectorAll<SVGGraphicsElement>(SHAPES).forEach((shape) => {
     if (!isShown(shape, svg)) return;
     const box = shape.getBBox();
-    const ctm = shape.getCTM();
+    const ctm = shape.getScreenCTM();
     if (!ctm || !toSvg || (box.width === 0 && box.height === 0)) return;
     const matrix = toSvg.multiply(ctm);
     [

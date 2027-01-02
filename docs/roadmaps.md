@@ -135,11 +135,9 @@ Steps:
    and phone. Run them in Docker so fonts render the same everywhere, with
    one command to update the baselines when a change is meant.
 4. **Firefox and WebKit** run a [nightly subset](../e2e/README.md#firefox-and-webkit)
-   of the Chromium suite. The graph test edits edges at the vertex limit.
-   Before extending coverage, investigate the Firefox tab crash on Windows
-   in the [step-by-step edge test](../e2e/tests/graphs.spec.ts) and find a
-   portable way to test pasting in the phone keypad test. Playwright's
-   Firefox rejects the `clipboard-read` permission.
+   of the Chromium suite. The [graph tests](../e2e/tests/graphs.spec.ts)
+   step through adding and removing an edge, edit edges at the vertex
+   limit, and exercise cut, paste, keypad entry and Fit on a narrow screen.
 5. **Automate staging checks** after each deploy. Load the landing page, run an
    operation on each visualiser and step through hello world. Check CRUMBS
    stays hidden until launch, then check that today's puzzle loads.

@@ -25,6 +25,8 @@ workflow or its [Playwright config](cross-browser.config.ts). Firefox and
 WebKit share one production build with CRUMBS enabled. The tests exercise
 navigation, all seven visualisers, debugger input and output, and a CRUMBS
 puzzle. The narrow layout check uses a 390×844 viewport in both engines.
+The graph keypad test uses real cut and paste shortcuts. On Windows,
+another browser run using the clipboard at the same time can interfere.
 
 After installing dependencies and building wasm as above, run both engines
 from the repo root.

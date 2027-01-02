@@ -84,8 +84,10 @@ export class GraphPage {
     await b.fill('');
     await b.press('Enter');
     await expect(b, 'blank endpoint B is invalid').toHaveAttribute('aria-invalid', 'true');
-    await this.page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    await this.page.evaluate(() => navigator.clipboard.writeText('19'));
+    await b.fill('19');
+    await b.selectText();
+    await b.press('ControlOrMeta+x');
+    await expect(b, 'cut clears Vertex B before paste').toHaveValue('');
     await b.press('ControlOrMeta+v');
     await expect(b, 'paste in Vertex B').toHaveValue('19');
     const keys = this.page.getByRole('group', { name: 'Number keys' });
@@ -117,6 +119,7 @@ export class GraphPage {
     const stage = await this.page.locator('#visualiser-container').boundingBox();
     if (!zoom || !stage) throw new Error('Expected the zoom controls and graph on screen');
     expect(nodes.filter(n => stage.x + n.x + n.width / 2 > zoom.x), 'vertices clear the zoom column').toEqual([]);
+    return nodes[0].width;
   }
 
   async checkShared(labels: number[], edges: string[]) {
@@ -155,17 +158,16 @@ export class GraphPage {
     const start = await this.shell.progress();
     await this.shell.transport.stepForward();
     await expect.poll(() => this.shell.progress(), { message: 'Step forward advances playback' }).toBeGreaterThan(start);
-    await expect.poll(() => this.shell.transport.playButton(), { message: 'Playback stops at the next boundary' })
-      .toMatchObject({ name: expect.stringMatching(/^(Play|Replay)$/) });
+    await expect(
+      this.shell.transport.toolbar.getByRole('button', { name: /^(Play|Replay)$/ }),
+      'Playback stops at the next boundary',
+    ).toBeVisible();
     if (code) await this.expectCode(code);
   }
 
   async expectCode(code: keyof typeof codeLines) {
     const expected = codeLines[code];
-    await expect.poll(async () => {
-      const line = await this.shell.highlightedLine();
-      return { line, text: line && (await this.shell.codeListing())[line - 1] };
-    }, { message: `Step highlights line ${expected} containing ${code}` })
+    await expect.poll(() => this.shell.highlightedCode(), { message: `Step highlights line ${expected} containing ${code}` })
       .toEqual({ line: expected, text: expect.stringContaining(code) });
   }
 

@@ -53,14 +53,23 @@ export class DetailedVisualiserPage extends VisualiserPage {
     );
   }
 
+  /** Read the line number and its code together while stepping through an operation. */
+  async highlightedCode() {
+    if ((await this.codeList.count()) === 0) return null;
+    const marked = await this.codeList.evaluate((list) =>
+      Array.from(list.querySelectorAll(':scope > li')).flatMap((item, index) =>
+        item.getAttribute('aria-current') === 'step'
+          ? [{ line: index + 1, text: (item.querySelector('code')?.textContent ?? '').trim() }]
+          : [],
+      ),
+    );
+    if (marked.length > 1) throw new Error(`the code panel marks ${marked.length} lines as the current step (lines ${marked.map(item => item.line).join(', ')}); expected at most one`);
+    return marked[0] ?? null;
+  }
+
   /** The 1-based number of the code line marked as the current step (aria-current="step"), or null when none is. */
   async highlightedLine(): Promise<number | null> {
-    if ((await this.codeList.count()) === 0) return null;
-    const marked = await this.codeList
-      .getByRole('listitem')
-      .evaluateAll((items) => items.flatMap((item, index) => (item.getAttribute('aria-current') === 'step' ? [index + 1] : [])));
-    if (marked.length > 1) throw new Error(`the code panel marks ${marked.length} lines as the current step (lines ${marked.join(', ')}); expected at most one`);
-    return marked[0] ?? null;
+    return (await this.highlightedCode())?.line ?? null;
   }
 
   /**
