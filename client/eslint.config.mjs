@@ -34,6 +34,13 @@ const prettierConfig = defineConfig([
   },
 ]);
 
+const airbnbRestrictedSyntax = configs.react.recommended
+  .flatMap((config) => {
+    const entry = config.rules?.['no-restricted-syntax'];
+    return Array.isArray(entry) ? entry.slice(1) : [];
+  })
+  .filter((entry) => entry?.selector !== 'ForOfStatement');
+
 const overrideConfig = defineConfig([
   {
     linterOptions: { reportUnusedDisableDirectives: 'error' },
@@ -65,6 +72,7 @@ const overrideConfig = defineConfig([
       'no-unused-vars': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', ignoreRestSiblings: true }],
       'no-plusplus': 'off',
+      'no-restricted-syntax': ['error', ...airbnbRestrictedSyntax],
       'prettier/prettier': ['error', { endOfLine: 'auto' }],
     },
   },
@@ -231,11 +239,6 @@ const debuggerConfig = defineConfig([
     rules: { '@typescript-eslint/ban-ts-comment': ['error', { 'ts-ignore': true, 'ts-nocheck': true, 'ts-expect-error': 'allow-with-description' }] },
   },
 ]);
-
-const airbnbRestrictedSyntax = configs.react.recommended.flatMap((config) => {
-  const entry = config.rules?.['no-restricted-syntax'];
-  return Array.isArray(entry) ? entry.slice(1) : [];
-});
 
 const uiWidgetRoleConfig = defineConfig([
   {

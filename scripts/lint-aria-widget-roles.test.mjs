@@ -11,6 +11,7 @@ import { ESLint } from 'eslint';
 const repoRoot = path.resolve(import.meta.dirname, '..');
 const clientDir = path.join(repoRoot, 'client');
 const probeFile = path.join(clientDir, 'src/ui/Probe.tsx');
+const plainProbeFile = path.join(clientDir, 'src/Probe.ts');
 
 const eslint = new ESLint({
   cwd: clientDir,
@@ -20,7 +21,7 @@ const eslint = new ESLint({
       languageOptions: {
         parserOptions: {
           tsconfigRootDir: clientDir,
-          projectService: { allowDefaultProject: ['src/ui/Probe.tsx'] },
+          projectService: { allowDefaultProject: ['src/ui/Probe.tsx', 'src/Probe.ts'] },
         },
       },
     },
@@ -32,13 +33,13 @@ const show = (messages) =>
     ? JSON.stringify(messages.map(({ ruleId, line, message }) => ({ ruleId, line, message })))
     : '[]';
 
-async function lintRoleViolations(code) {
-  const [result] = await eslint.lintText(code, { filePath: probeFile });
+async function lintRestrictedSyntax(code, filePath = probeFile) {
+  const [result] = await eslint.lintText(code, { filePath });
   const fatal = result.messages.filter((m) => m.fatal);
   assert.deepEqual(
     fatal,
     [],
-    `ESLint failed to parse \`${code}\` at ${probeFile}: ${show(fatal)}`,
+    `ESLint failed to parse \`${code}\` at ${filePath}: ${show(fatal)}`,
   );
   return result.messages.filter((m) => m.ruleId === 'no-restricted-syntax');
 }
@@ -61,7 +62,7 @@ describe('client/eslint.config.mjs: structs/no-raw-aria-widget-roles', () => {
 
   for (const [label, code] of invalidCases) {
     it(`flags ${label}`, async () => {
-      const violations = await lintRoleViolations(code);
+      const violations = await lintRestrictedSyntax(code);
       assert.equal(
         violations.length,
         1,
@@ -77,11 +78,49 @@ describe('client/eslint.config.mjs: structs/no-raw-aria-widget-roles', () => {
 
   it('allows non-widget role in JSXExpressionContainer role={\'status\'} (control)', async () => {
     const code = "export const Banner = () => <div role={'status'} />;";
-    const violations = await lintRoleViolations(code);
+    const violations = await lintRestrictedSyntax(code);
     assert.deepEqual(
       violations,
       [],
       `non-widget role in \`${code}\` (src/ui/Probe.tsx) should produce no no-restricted-syntax violations, got ${show(violations)}`,
+    );
+  });
+});
+
+describe('client/eslint.config.mjs: no-restricted-syntax allows for..of', () => {
+  it('allows for..of loops in plain TS files and UI TSX files', async () => {
+    const tsCode = 'export const sum = (xs: number[]) => { let s = 0; for (const x of xs) s += x; return s; };';
+    const tsViolations = await lintRestrictedSyntax(tsCode, plainProbeFile);
+    assert.deepEqual(
+      tsViolations,
+      [],
+      `for..of in src/Probe.ts should produce no no-restricted-syntax violations, got ${show(tsViolations)}`,
+    );
+
+    const tsxCode = 'export const List = ({ xs }: { xs: number[] }) => { let s = 0; for (const x of xs) s += x; return <div>{s}</div>; };';
+    const tsxViolations = await lintRestrictedSyntax(tsxCode, probeFile);
+    assert.deepEqual(
+      tsxViolations,
+      [],
+      `for..of in src/ui/Probe.tsx should produce no no-restricted-syntax violations, got ${show(tsxViolations)}`,
+    );
+  });
+
+  it('still rejects for..in and labeled statements', async () => {
+    const forInCode = 'export const keys = (o: Record<string, number>) => { const out: string[] = []; for (const k in o) out.push(k); return out; };';
+    const forInViolations = await lintRestrictedSyntax(forInCode, plainProbeFile);
+    assert.equal(
+      forInViolations.length,
+      1,
+      `for..in in src/Probe.ts should still report 1 no-restricted-syntax violation, got ${show(forInViolations)}`,
+    );
+
+    const labelCode = 'export const f = () => { outer: while (false) { break outer; } };';
+    const labelViolations = await lintRestrictedSyntax(labelCode, plainProbeFile);
+    assert.equal(
+      labelViolations.length,
+      1,
+      `labeled statement in src/Probe.ts should still report 1 no-restricted-syntax violation, got ${show(labelViolations)}`,
     );
   });
 });
