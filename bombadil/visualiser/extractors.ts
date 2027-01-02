@@ -227,8 +227,8 @@ export type StageSnapshot = {
 const VISIBLE_SHAPES = 'circle, ellipse, line, path, polygon, polyline, rect, text, image';
 const NON_RENDERED_SVG = 'defs, marker, clipPath, mask, pattern, symbol';
 
-/** Whether `svg` holds any shown non-empty shape that Stage's camera will fit. */
-function hasVisibleSvgShapes(svg: SVGSVGElement, win: Window): boolean {
+/** The shown non-empty shapes in `svg` that Stage's camera will fit, one at a time. */
+export function* visibleSvgShapes(svg: SVGSVGElement, win: Window): Generator<SVGGraphicsElement> {
   for (const shape of Array.from(svg.querySelectorAll<SVGGraphicsElement>(VISIBLE_SHAPES))) {
     if (shape.closest(NON_RENDERED_SVG)) continue;
     let shown = true;
@@ -241,9 +241,13 @@ function hasVisibleSvgShapes(svg: SVGSVGElement, win: Window): boolean {
     }
     if (!shown) continue;
     const box = shape.getBBox();
-    if (box.width > 0 && box.height > 0) return true;
+    if (box.width > 0 && box.height > 0) yield shape;
   }
-  return false;
+}
+
+/** Whether `svg` holds any shown non-empty shape, stopping at the first. */
+function hasVisibleSvgShapes(svg: SVGSVGElement, win: Window): boolean {
+  return !visibleSvgShapes(svg, win).next().done;
 }
 
 /** Reads the `style.transform` React last passed to `element`, before CSSOM drops invalid values. */
@@ -255,11 +259,11 @@ function reactIntendedTransform(element: Element): string {
   return typeof props?.style?.transform === 'string' ? props.style.transform : '';
 }
 
-/** The stage: theme, the drawing's camera transform and how much is drawn. */
-export const stageCell = extract((state): StageSnapshot => {
-  const doc = state.document;
-  const themeAttr = doc.querySelector('[data-theme]')?.getAttribute('data-theme');
-  const svg = doc.querySelector(SELECTORS.drawing)?.querySelector('svg') ?? null;
+/** The drawing's camera transform, and whether it holds NaN or Infinity or went missing once fitted. */
+export function readCameraTransform(svg: SVGSVGElement | null): {
+  cameraTransform: string;
+  hasInvalidCameraTransform: boolean;
+} {
   const cameraTransform = svg?.style.transform ?? '';
   const intendedTransform = svg ? reactIntendedTransform(svg) : '';
   // Stage renders `{ opacity: 0 }` while unfitted and `{ transform: ... }` once
@@ -268,13 +272,23 @@ export const stageCell = extract((state): StageSnapshot => {
   // checking React's intended prop catches post-fit NaN/Infinity updates too.
   const missingFittedTransform = svg !== null && svg.style.opacity !== '0' && cameraTransform === '';
   return {
-    theme: themeAttr === 'light' || themeAttr === 'dark' ? themeAttr : 'unknown',
-    hasSvg: svg !== null,
     cameraTransform: intendedTransform || cameraTransform,
     hasInvalidCameraTransform:
       hasInvalidCssTransform(intendedTransform) ||
       hasInvalidCssTransform(cameraTransform) ||
       missingFittedTransform,
+  };
+}
+
+/** The stage: theme, the drawing's camera transform and how much is drawn. */
+export const stageCell = extract((state): StageSnapshot => {
+  const doc = state.document;
+  const themeAttr = doc.querySelector('[data-theme]')?.getAttribute('data-theme');
+  const svg = doc.querySelector(SELECTORS.drawing)?.querySelector('svg') ?? null;
+  return {
+    theme: themeAttr === 'light' || themeAttr === 'dark' ? themeAttr : 'unknown',
+    hasSvg: svg !== null,
+    ...readCameraTransform(svg),
     hasVisibleShapes: svg ? hasVisibleSvgShapes(svg, state.window) : false,
     hasDialog: doc.querySelector(SELECTORS.dialog) !== null,
   };

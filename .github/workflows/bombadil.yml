@@ -380,12 +380,54 @@ jobs:
           retention-days: 7
 
   # A 390x844 phone: the header collapses into StructureNav's More menu, and
-  # the stacked workspace scrolls vertically.
+  # the stacked workspace scrolls vertically. Every topic runs its own spec,
+  # navigation switches topics, and the resize spec also turns the phone to
+  # 844x390, narrows it to 320x568 and widens it to desktop, also mid-run.
   bombadil-phone:
-    name: bombadil-phone
+    name: bombadil-phone (${{ matrix.name }})
     needs: bombadil-build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: visualiser-nav
+            spec: visualiser-nav
+            path: /visualiser/linked-lists
+            allow_path: /visualiser/*
+          - name: visualiser-linked-lists
+            spec: visualiser-linked-lists
+            path: /visualiser/linked-lists
+            allow_path: /visualiser/linked-lists*
+          - name: visualiser-bst
+            spec: visualiser-bst
+            path: /visualiser/binary-search-trees
+            allow_path: /visualiser/binary-search-trees*
+          - name: visualiser-avl
+            spec: visualiser-avl
+            path: /visualiser/avl-trees
+            allow_path: /visualiser/avl-trees*
+          - name: visualiser-sorting
+            spec: visualiser-sorting
+            path: /visualiser/sorting-algorithms
+            allow_path: /visualiser/sorting-algorithms*
+          - name: visualiser-hash-tables
+            spec: visualiser-hash-tables
+            path: /visualiser/hash-tables
+            allow_path: /visualiser/hash-tables*
+          - name: visualiser-heaps
+            spec: visualiser-heaps
+            path: /visualiser/heaps
+            allow_path: /visualiser/heaps*
+          - name: visualiser-graphs
+            spec: visualiser-graphs
+            path: /visualiser/graphs
+            allow_path: /visualiser/graphs*
+          - name: visualiser-resize
+            spec: visualiser-resize
+            path: /visualiser/linked-lists
+            allow_path: /visualiser/*
     env:
       TIME_LIMIT: ${{ github.event_name == 'pull_request' && '20s' || inputs.time_limit || '60s' }}
     steps:
@@ -401,42 +443,18 @@ jobs:
           name: bombadil-client-build
           path: client/build
 
-      - name: Explore visualiser navigation on a phone
+      - name: Explore ${{ matrix.name }} on a phone
         run: >-
           node bombadil/run.mjs --skip-build --no-sandbox --viewport phone
-          --spec bombadil/specs/visualiser-nav.ts
-          --path /visualiser/linked-lists --allow-path "/visualiser/*"
+          --spec "bombadil/specs/${{ matrix.spec }}.ts"
+          --path "${{ matrix.path }}" --allow-path "${{ matrix.allow_path }}"
           --time-limit "$TIME_LIMIT"
-          --output bombadil/traces/phone-visualiser-nav.bin
-
-      - name: Explore sorting on a phone
-        run: >-
-          node bombadil/run.mjs --skip-build --no-sandbox --viewport phone
-          --spec bombadil/specs/visualiser-sorting.ts
-          --path /visualiser/sorting-algorithms --allow-path "/visualiser/sorting-algorithms*"
-          --time-limit "$TIME_LIMIT"
-          --output bombadil/traces/phone-visualiser-sorting.bin
-
-      - name: Explore heaps on a phone
-        run: >-
-          node bombadil/run.mjs --skip-build --no-sandbox --viewport phone
-          --spec bombadil/specs/visualiser-heaps.ts
-          --path /visualiser/heaps --allow-path "/visualiser/heaps*"
-          --time-limit "$TIME_LIMIT"
-          --output bombadil/traces/phone-visualiser-heaps.bin
-
-      - name: Explore graphs on a phone
-        run: >-
-          node bombadil/run.mjs --skip-build --no-sandbox --viewport phone
-          --spec bombadil/specs/visualiser-graphs.ts
-          --path /visualiser/graphs --allow-path "/visualiser/graphs*"
-          --time-limit "$TIME_LIMIT"
-          --output bombadil/traces/phone-visualiser-graphs.bin
+          --output "bombadil/traces/phone-${{ matrix.name }}.bin"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: bombadil-traces-phone
+          name: bombadil-traces-phone-${{ matrix.name }}
           path: bombadil/traces
           retention-days: 7
 

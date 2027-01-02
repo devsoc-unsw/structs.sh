@@ -119,7 +119,7 @@ and remove any temporary action-generator workaround recorded below.
   - **Found by:** `2c.1` probes on `/debugger`; with the gate removed, `treeStored` (`root: expected a folder without data`) and `openFileShown` fail at once in a live `debugger-files` run.
   - **Repro:** load `/debugger`, type into the empty editor, and reload: the text comes back in the empty editor. Compile only says `No file being selected`.
   - **Root cause:** `CodeEditor.tsx` looks up `currFocusFilePath` `''`, which `getFileFromPath` resolves to the root folder, and saves edits into it.
-  - **Fix:** `openFileShown` checks that Ace is empty and read-only with no file open, and editable when a file is open. `typeWithoutFile` tries typing through Ace’s input handler. `treeStored` rejects any folder with a `data` field.
+  - **Fix:** `openFileShown` checks that Ace is empty and read-only with no file open, and editable when a file is open. `typeWithoutFile` tries typing through Ace's input handler. `treeStored` rejects any folder with a `data` field.
 
 - **B19. The bundled `linked_list_delete.c` has a wrong `parentPath`.** (Fixed in #262.)
   - **Found by:** `2c.1` probes on `/debugger`.
@@ -199,7 +199,7 @@ and remove any temporary action-generator workaround recorded below.
   - **Found by:** `2c.3` probes on `/debugger`; with the gate removed, `drawingShown` fails in a live `debugger-configure` run (back at a step made before the change: the old Next Node's chains are drawn).
   - **Repro:** compile `annotate.c`, step past line 37, change Next Node to `prev` and step back: the earlier step shows the old nodes and labels.
   - **Root cause:** `Controls.tsx` parses only `latestProgramState`, and `pushOrReplaceLatestStep` (`frontendStateStore.ts`) replaces only the last entry; earlier steps keep the drawing they were parsed with.
-  - **Fix:** `VisualizerMain.tsx` now derives the shown step's graph from the displayed step's `programState` and current `userAnnotation` via `useMemo` (instead of `Controls.tsx` reparsing only `latestProgramState`), so any displayed step — including earlier steps stepped back to or edited in place — immediately reflects current settings. The `fresh` gate in `bombadil/debugger/configExtractor.ts` is gone, so every step is compared.
+  - **Fix:** `VisualizerMain.tsx` now derives the shown step's graph from the displayed step's `programState` and current `userAnnotation` via `useMemo` (instead of `Controls.tsx` reparsing only `latestProgramState`), so any displayed step, including earlier steps stepped back to or edited in place, immediately reflects current settings. The `fresh` gate in `bombadil/debugger/configExtractor.ts` is gone, so every step is compared.
 
 - **B33. The Configure section headers cannot be used with the keyboard.** (Minor.) (Fixed in #304.)
   - **Found by:** `2c.3` probes on `/debugger`.
@@ -395,7 +395,7 @@ and remove any temporary action-generator workaround recorded below.
 
 - **B64. The session notification intercepts taps on the phone Files toolbar.** (Fixed in #271.)
   - **Found by:** [the phone debugger-files check of #260](https://github.com/gyoumi/structs.sh/actions/runs/52046027812/job/160926240800). The session started on the same step as Create folder. `dialogShown` expected a folder dialog and found none.
-  - **Repro:** at 390×844 on `/debugger`, compile a valid program, immediately switch to Files and tap Create folder as “Debug session started.” appears. In Chromium the tap at (304, 145) hits the alert. The same tap after it clears opens Create New Folder.
+  - **Repro:** at 390×844 on `/debugger`, compile a valid program, immediately switch to Files and tap Create folder as "Debug session started." appears. In Chromium the tap at (304, 145) hits the alert. The same tap after it clears opens Create New Folder.
   - **Root cause:** the alert spans y=116–164 over the toolbar. It can appear after a button passes the hit test and before the tap lands.
   - **Fix:** The notification lets taps through and has no close button. The phone regression checks that all three toolbar controls are reachable while the notification is visible, then taps Create folder and verifies its dialog opens. Bombadil can create files and folders and delete entries during startup.
 
@@ -440,3 +440,9 @@ and remove any temporary action-generator workaround recorded below.
   - **Repro:** it depends on timing: a run on one stage has to stop within 1 ms of its end. The toolbar then says Replay and the last step, but the slider stays just short of its end.
   - **Root cause:** the controller counts a run as complete from 1 ms before its end, while the slider's progress was worked out from the time alone. Since B58's fix it shows 100 only at exactly 100%. Two stages already showed 100 once complete (`dualSessionState.ts`).
   - **Fix:** a complete run's progress is 100 (`sampleOf`, `client/src/visualiser/sessionSnapshot.ts`).
+
+- **B72. The Speed menu clips its last speeds on a 320x568 phone when the toolbar is near the middle of the screen.**
+  - **Found by** `popupInsideViewport` in `visualiser-resize.ts` on `/visualiser/hash-tables`. With the Speed button centred at y=208, the last option extended below the window.
+  - **Reproduce it** by opening a visualiser at 320x568, scrolling the Speed button to y=208 and opening Speed. The menu opens below the button at a height of 325px. Its 361px of content scrolls inside a 321px area, leaving the last speed at y=561 to 592. At y=284 the menu opens above the button at a height of 249px and shows about seven of the eleven speeds.
+  - **Cause** The eleven speeds need about 365px in a single column, plus an 8px offset. The four-column layout in `Transport.module.css` applies only up to 520px high. In taller windows with too little space on either side of the button, Base UI limits the menu height and enables scrolling.
+  - **Temporary exception** In `bombadil/visualiser/resizePopupChecks.ts`, `isB72SpeedClip` allows vertical clipping only above 520px in height with less than 373px on both sides of the button. The menu must sit entirely on screen, lie wholly on a side with the maximum available space without overlapping the trigger, contain eleven options that fit horizontally, allow vertical scrolling with `auto` or `scroll`, and use the larger available space with at most 24px left for positioning. These observations earn no Speed menu coverage. Remove the exception once the menu adapts to the available space.
