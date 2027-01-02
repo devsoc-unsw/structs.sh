@@ -1,7 +1,7 @@
 name: E2E
 # scripts/e2e-tested-result.mjs finds the runs that tested a PR by this name. The
-# number comes before the title, so no title can pass for another kind of run.
-run-name: ${{ github.event.action == 'edited' && !github.event.changes.base && 'E2E (text edit)' || github.event.pull_request && format('E2E {0} - {1}', github.event.pull_request.number, github.event.pull_request.title) || 'E2E' }}
+# PR number and base SHA come first so the title cannot change the match.
+run-name: ${{ github.event.action == 'edited' && !github.event.changes.base && 'E2E (text edit)' || github.event.pull_request && format('E2E {0} {1} - {2}', github.event.pull_request.number, github.event.pull_request.base.sha, github.event.pull_request.title) || 'E2E' }}
 
 on:
   pull_request:
@@ -161,9 +161,10 @@ jobs:
         if: github.event.action == 'edited' && !github.event.changes.base
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR: ${{ github.event.pull_request.number }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/e2e-tested-result.mjs "$HEAD_SHA" "$PR"
+        run: node scripts/e2e-tested-result.mjs "$HEAD_SHA" "$PR" "$BASE_SHA"
 
       - name: Check every shard and the release image passed, or weren't needed
         if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}

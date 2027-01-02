@@ -235,10 +235,10 @@ describe('e2e.yml: required check e2e', () => {
   });
 
   it('repeats the result of the run that tested the commit on a title or description edit', () => {
-    assertText('run-name', read(workflow, 'run-name'), `\${{ ${TEXT_EDIT} && 'E2E (text edit)' || github.event.pull_request && format('E2E {0} - {1}', github.event.pull_request.number, github.event.pull_request.title) || 'E2E' }}`);
+    assertText('run-name', read(workflow, 'run-name'), `\${{ ${TEXT_EDIT} && 'E2E (text edit)' || github.event.pull_request && format('E2E {0} {1} - {2}', github.event.pull_request.number, github.event.pull_request.base.sha, github.event.pull_request.title) || 'E2E' }}`);
     const { step, script } = onlyRunStep('e2e', TEXT_EDIT);
-    assertText('e2e, text edit script', script, 'node scripts/e2e-tested-result.mjs "$HEAD_SHA" "$PR"');
-    assertEnv('e2e', step, { HEAD_SHA: 'github.event.pull_request.head.sha', PR: 'github.event.pull_request.number', GITHUB_TOKEN: 'github.token' });
+    assertText('e2e, text edit script', script, 'node scripts/e2e-tested-result.mjs "$HEAD_SHA" "$PR" "$BASE_SHA"');
+    assertEnv('e2e', step, { HEAD_SHA: 'github.event.pull_request.head.sha', BASE_SHA: 'github.event.pull_request.base.sha', PR: 'github.event.pull_request.number', GITHUB_TOKEN: 'github.token' });
     assertText('e2e, text edit continue-on-error', read(step, 'continue-on-error'), undefined);
     const permissions = read(job('e2e'), 'permissions');
     for (const scope of ['actions', 'contents']) assertText(`e2e, permission ${scope}`, read(permissions, scope), 'read');
